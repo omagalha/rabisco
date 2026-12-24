@@ -55,6 +55,7 @@ export class UI {
         return;
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
       case 'swipe': cfg.swipe = i; break;
+      case 'graficos': cfg.graficos = i; break; // 0 automático, 1 alto, 2 médio, 3 baixo
       case 'liga': { const k = v as 'tremor' | 'vibrar'; cfg[k] = !cfg[k]; break; }
       case 'tut': { const s = active(); if (s) { s.tut = false; persist(); this.tutMsg = true; } break; }
     }
@@ -108,6 +109,7 @@ export class UI {
     const sw = (n: string, k: 'tremor' | 'vibrar') => `<div class="line"><span>${n}</span><button data-a="liga:${k}" aria-pressed="${cfg[k]}">${cfg[k] ? 'Ligado' : 'Desligado'}</button></div>`;
     return `<section class="panel"><header><span></span><h2>Ajustes</h2><button class="main" data-a="cfg-ok">Pronto</button></header>${vol('Música', 'musica')}${vol('Efeitos', 'efeitos')}
       <div class="line"><span>Sensibilidade do gesto</span><div class="opts">${['Baixa', 'Média', 'Alta'].map((n, i) => `<button data-a="swipe:${i}" aria-pressed="${cfg.swipe === i}">${n}</button>`).join('')}</div></div>
+      <div class="line"><span>Gráficos</span><div class="opts">${['Auto', 'Alto', 'Médio', 'Baixo'].map((n, i) => `<button data-a="graficos:${i}" aria-pressed="${cfg.graficos === i}">${n}</button>`).join('')}</div></div>
       <div class="pair">${sw('Tremor', 'tremor')}${'vibrate' in navigator ? sw('Vibração', 'vibrar') : ''}</div>
       ${active() ? `<div class="line"><span>Tutorial</span><button data-a="tut">${this.tutMsg ? 'Volta na próxima' : 'Ver de novo'}</button></div>` : ''}</section>`;
   }

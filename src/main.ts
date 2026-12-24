@@ -25,7 +25,8 @@ function fit() {
 }
 function start(g: Game, chase = true) { game = g; g.era.on = chase; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
 const meter = new Hud(); let shown = -1;
-const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; };
+let auto = 0, graf = -1; // no automático, o nível desce sozinho se o aparelho não acompanhar
+const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; if (graf !== cfg.graficos) { graf = cfg.graficos; auto = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0; before = slowFor = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto); view.resize(); } };
 
 const ui = new UI($('ui'), {
   play() { sfx.recomeca(); const s = active(); start(new Game(false, !s?.tut)); mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin)); },
@@ -76,6 +77,7 @@ function tick(dt: number) {
     for (let i = 0; i < 2; i++) { const on = rig.planted[i]; if (on && !planted[i]) game.footfall((i ? rig.legB : rig.legF)[3].x); planted[i] = on; }
     if (rig.pins[0].w > .45 || rig.pins[1].w > .45) game.contato(); // mão encostou na caixa
   }
+  if (mode !== 'boot') preparar(); // trocou o nível: refaz as faixas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1);
   if (mode === 'boot') {
     bootT += dt; const arte = (ready >= FONTS.length && kitPronto()) || bootT > 4 ? preparar() : 0, real = bootT > 9 ? 1 : (1 + ready + arte * 2) / (3 + FONTS.length); // fontes primeiro: os cenários têm texto
@@ -104,11 +106,14 @@ function clock(t: number) {
   if (raw > smooth * 1.6 || raw < smooth * .55) { smooth += (raw - smooth) * .12; debt = 0; return raw; }
   smooth += (raw - smooth) * .06; debt += raw - smooth; const fix = debt * .12; debt -= fix; return smooth + fix;
 }
-// Qualidade adaptativa: se o aparelho não sustenta 60 quadros, desenha com menos pixels. Se não ajudar, volta.
+// Gráficos no automático: a cada 30 quadros confere o ritmo. Muito lento desce na hora; um pouco lento, na segunda vez.
+// Se descer não ajudar (economia de bateria, tela de 30 quadros), volta e não tenta mais.
+let folga = 0;
 function adapt() {
-  if (hi || mode !== 'play') return; const a = [...HIST].sort((x, y) => x - y), med = a[45];
-  if (before) { if (med > before * .93 && view.quality < 1) { view.quality = Math.min(1, view.quality / .8); view.resize(); slowFor = -99; } before = 0; return; }
-  slowFor = med > .0195 ? slowFor + 1 : Math.min(0, slowFor); if (slowFor > 1 && view.quality > .6) { before = med; slowFor = 0; view.quality *= .8; view.resize(); }
+  if (hi % 30 || mode !== 'play' || cfg.graficos || slowFor < 0) return; const a: number[] = []; for (let k = 0; k < 30; k++) a.push(HIST[(hi - k + 90) % 90]); a.sort((x, y) => x - y); const med = a[15];
+  if (folga) { folga--; return; } // deixa o novo nível assentar antes de medir
+  if (before) { if (med > before * .93 && med < .095) { view.setNivel(--auto); slowFor = -1; } before = 0; if (slowFor < 0) return; }
+  slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; folga = 1; view.setNivel(++auto); }
 }
 carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
 const q = new URLSearchParams(location.search), api = { tick, start, view, anim: () => anim, time: () => time, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };

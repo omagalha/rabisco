@@ -8,7 +8,7 @@ import { DERROTA, Eraser, type Pose } from './eraser';
 import { THEMES } from './render';
 
 export interface Part { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; c: string }
-const MAXP = 120;
+const MAXP = 120, FX = { poeira: 0, respingo: 1, pincel: 2, arco: 3, giz: 4, linhas: 5, pingos: 6, estrela: 7, anel: 8, vel: 9, risco: 10, ret: 11 };
 export interface Ono { x: number; y: number; s: string; t: number; r: number; n: number; forte: boolean; ruim: boolean }
 // Som escrito de cada manobra na página de quadrinhos
 const ONO: Record<Move, string> = { speed: 'VUP!', kong: 'TUM!', lazy: 'FLOP!', dash: 'ZUUM!', wallrun: 'TAP TAP!', climb: 'HUP!', flip: 'VUUSH!', roll: 'TUMP!', slide: 'SHHHH!', precision: 'TOC!', jump: 'HOP!' };
@@ -79,15 +79,27 @@ export class Game {
   private vaultN = -1;
   contato() { if (!this.demo && this.p.st === 'vault' && this.vaultN !== this.p.serial) { this.vaultN = this.p.serial; sfx.mover('vault'); } }
   private pag = 0;
+  // Efeitos de tinta reaproveitados. k = desenho no atlas; cor vazia = tinta da página
+  fxs = Array.from({ length: 12 }, () => ({ x: 0, y: 0, k: 0, tam: 0, t: 9, dur: 1, r: 0, cor: '', al: 1 })); private fxN = 0;
+  private fx(k: number, dx: number, dy: number, tam: number, dur: number, cor = '', r = 0, al = .8) { const q = this.fxs[this.fxN = (this.fxN + 1) % 12]; q.k = k; q.x = this.p.x + dx; q.y = this.p.y + dy; q.tam = tam; q.dur = dur; q.t = 0; q.cor = cor; q.r = r; q.al = al; }
+  private efeito(s: State, pouso: boolean) {
+    const p = this.p; if (pouso && (s === 'roll' || p.impact > 650)) { this.fx(FX.poeira, -26, 26, 120, .6, '', 0, .5); this.fx(FX.linhas, -4, 44, 104, .34); }
+    if (s === 'slide') this.fx(this.pageAt(p.x) === 1 ? FX.giz : FX.vel, -78, 24, 130, .4, '', 0, .6);
+    else if (s === 'vault') { if (p.move === 'dash') this.fx(FX.vel, -80, 74, 140, .42, '', 0, .7); else if (p.move === 'kong') this.fx(FX.poeira, -30, 40, 90, .4, '', 0, .4); }
+    else if (s === 'climb' && p.move === 'wallrun') this.fx(FX.pincel, -34, 60, 130, .45, this.cor, -.95, .7);
+    else if (s === 'air' && p.vy > 0) { if (p.trick) this.fx(FX.arco, -34, 62, 140, .5, this.cor, -.2); else if (p.nextObs()?.kind !== 'd') this.fx(FX.pingos, -30, 26, 80, .4, '', 0, .6); }
+  }
   onos: Ono[] = Array.from({ length: 7 }, () => ({ x: 0, y: 0, s: '', t: 0, r: 0, n: 0, forte: false, ruim: false })); private onoN = 0;
   // Fica um pouco atrás do corredor: nunca na frente do próximo obstáculo
   private ono(s: string, forte: boolean, ruim = false) { if (!s || this.pageAt(this.p.x) !== 2) return; const u = this.onos[(this.onoN + 6) % 7]; if (u.s === s && u.t < .45) return; const q = this.onos[this.onoN % 7]; q.n = ++this.onoN; q.s = s; q.t = 0; q.forte = forte; q.ruim = ruim; q.x = this.p.x - 46; q.y = this.p.y + (this.p.st === 'climb' ? 150 : 96); q.r = (q.n & 1 ? -1 : 1) * .1; }
   private lands = 0;
   private act(s: State) {
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
-    if (!this.demo) this.som(s, this.p.landed !== this.lands);
+    const novo = this.p.landed !== this.lands;
+    if (!this.demo) this.som(s, novo);
     if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
     if (s === 'slide' || s === 'roll') this.ono(ONO[s], false); else if (s === 'vault' || s === 'climb' || (s === 'air' && this.p.vy > 0 && this.p.nextObs()?.kind !== 'd')) this.ono(ONO[this.p.move], !!(this.p.cur ?? this.p.nextObs())?.perfect);
+    this.efeito(s, novo);
     if (s === 'run') this.burst(4, 70);
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
@@ -95,11 +107,13 @@ export class Game {
     const r = this.flow.hit(perfect), top = r.subiu && this.flow.stage === MAX; if (perfect) this.perfects++;
     this.score += r.pontos; this.era.hit(perfect, r.recuo, this.flow.stage); if (top) { this.sinceMax = 0; this.kick = -.3; }
     this.pop(NOME[move], perfect && this.combo % 5 === 0, false, perfect ? 'perfeito' : '');
+    if (top) this.fx(FX.anel, 0, 66, 230, .6, this.cor); else if (perfect && this.combo % 5 === 0) this.fx(FX.anel, 0, 66, 160, .45, this.cor); else if (perfect && this.pageAt(this.p.x) !== 2) this.fx(this.combo & 1 ? FX.estrela : FX.respingo, -24, 80, 118, .42, this.cor);
     if (perfect) { this.burst(10, 260, THEMES[this.pageAt(this.p.x)].accent); }
     if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); else if (perfect) sfx.perfeito(this.combo); if (o.hint && o.kind === 'd') this.tutDone = true; }
   }
   private error(why: Causa, cedo: boolean) {
     if (!this.demo) { if (why !== 'buraco') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
+    if (why !== 'buraco') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
     this.ono(ONO_ERRO[why], true, true); this.flow.fail(); this.errors++; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
     this.pop(txt, false, true, a || b); if (why === 'parede') { const q = this.pops[this.pops.length - 1]; q.x -= 88; q.y += 34; } if (why === 'buraco') { this.over = 'fell'; this.motivo = cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; this.fallSom = false; return; }
     this.era.miss(why === 'parede'); this.shake = 7; const [ix, iy] = why === 'parede' ? [420, 0] : why === 'peito' || why === 'pes' ? [300, 0] : why === 'testa' ? [150, 190] : why === 'duro' ? [0, -400] : [190, -120]; this.impX += ix; this.impY += iy; this.burst(12, 240); if (why === 'parede') { this.flow.mult = 1; this.kick = .16; }
@@ -137,7 +151,7 @@ export class Game {
     const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
-    for (const q of this.onos) q.t += dt;
+    for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;
     this.shake *= Math.exp(-dt * 9);
     for (const q of this.parts) if (q.life > 0) { q.life -= dt; q.vy -= 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
     for (const q of this.pops) { q.life -= dt * 1.3; q.x += p.speed * .6 * dt; } if (this.pops.length && this.pops[0].life <= 0) this.pops.shift();

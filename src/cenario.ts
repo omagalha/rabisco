@@ -1,9 +1,15 @@
 import { ALTURA } from './camera';
-import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp';
+import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp'; import urlEfeitos from './kit/efeitos.webp';
 // Kit visual do Thales: desenhos escolhidos entram nas mesmas faixas, tingidos com a cor da camada. Depois de pronta, a faixa custa o mesmo por quadro.
-const KIT: Record<string, HTMLImageElement> = {}; let kitPend = 3;
-for (const [n, u] of [['c', urlCaderno], ['p', urlPlanta], ['q', urlQuadrinhos]]) { const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = u; } // se a imagem falhar, a página fica só com o desenho por código
+const KIT: Record<string, HTMLImageElement> = {}; let kitPend = 4;
+for (const [n, u] of [['c', urlCaderno], ['p', urlPlanta], ['q', urlQuadrinhos], ['e', urlEfeitos]]) { const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = u; } // se a imagem falhar, a página fica só com o desenho por código
 export const kitPronto = () => kitPend <= 0;
+// Efeitos do kit, tingidos uma vez por cor e reaproveitados
+const TINTAS = new Map<string, HTMLCanvasElement>();
+export function decalque(k: number, cor: string) {
+  const id = k + cor; let c = TINTAS.get(id); if (c || !KIT.e) return c; if (TINTAS.size > 48) TINTAS.clear(); c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d')!; g.drawImage(KIT.e, (k % 4) * 192, Math.floor(k / 4) * 192, 192, 192, 0, 0, 192, 192);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = cor; g.fillRect(0, 0, 192, 192); TINTAS.set(id, c); return c;
+}
 // Cenários: cada página é um mundo com três camadas (longe, meio, perto) desenhadas uma única vez em faixas que se repetem.
 // Regras: tudo aqui é mais claro que o traço do jogo, fica atrás de plataformas e obstáculos e perde força perto do chão.
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -172,27 +178,29 @@ const CAMADAS: Camada[][] = [
 ];
 
 // As faixas são pintadas uma por quadro na tela de carregamento e servem a todas as corridas
-const FAIXAS: HTMLCanvasElement[] = [], TOTAL = 9;
+let FAIXAS: HTMLCanvasElement[] = [], nivel = 0, feitas = 0; const TOTAL = 9;
+// Níveis de gráficos: 0 alto (três camadas), 1 médio (sem a mais distante), 2 baixo (só a do meio, em faixas menores)
+const usa = (c: number) => nivel === 0 || (nivel === 1 ? c > 0 : c === 1);
+export function graficos(n: number) { if (n === nivel) return; if ((n === 2) !== (nivel === 2)) FAIXAS = []; nivel = n; feitas = 0; for (let i = 0; i < TOTAL; i++) if (!usa(i % 3)) delete FAIXAS[i]; }
 function faixa(i: number, c: number) {
-  const n = i * 3 + c; if (FAIXAS[n]) return FAIXAS[n]; const K = CAMADAS[i][c], cv = document.createElement('canvas'); cv.width = Math.round(K.w * K.q); cv.height = Math.round(K.h * K.q); const g = cv.getContext('2d')!, l = new Lapis(g, K.cor, K.fill, K.larg);
-  for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, K.q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
-  g.setTransform(1, 0, 0, K.q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
+  const n = i * 3 + c; if (FAIXAS[n]) return FAIXAS[n]; const K = CAMADAS[i][c], Q = K.q * (nivel === 2 ? .6 : 1), cv = document.createElement('canvas'); cv.width = Math.round(K.w * Q); cv.height = Math.round(K.h * Q); const g = cv.getContext('2d')!, l = new Lapis(g, K.cor, K.fill, K.larg);
+  for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, Q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
+  g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
 }
-let feitas = 0;
-export const preparar = () => { if (feitas < TOTAL) { faixa(Math.floor(feitas / 3), feitas % 3); feitas++; } return feitas / TOTAL; };
+export const preparar = () => { while (feitas < TOTAL && !usa(feitas % 3)) feitas++; if (feitas < TOTAL) { faixa(Math.floor(feitas / 3), feitas % 3); feitas++; } return feitas / TOTAL; };
 
 // s = pixels por unidade; x, y = centro da câmera. Longe quase não anda; perto anda metade do chão. O zoom da câmera não afeta o fundo.
-export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: number, x: number, y: number, tempo: number, leve: boolean, menu: boolean, corte: number) {
+export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: number, x: number, y: number, tempo: number, menu: boolean, corte: number) {
   const s = H / ALTURA, vw = W / s, fim = corte / s; // abaixo do corte só há chão: não vale a pena pintar
   g.save(); g.setTransform(s, 0, 0, s, 0, 0);
   CAMADAS[i].forEach((K, c) => {
-    if ((leve && c === 0) || (menu && c === 2)) return; // no menu, nada atrás do título
-    const im = faixa(i, c), o = x * K.f + c * 370, dy = Math.tanh(y / 420) * SOBRA * (.3 + .35 * c) - SOBRA + (c === 2 ? 20 : 0); let k = Math.floor(o / K.w); for (let X = k * K.w - o; X < vw; X += K.w) { const x0 = Math.max(0, X), x1 = Math.min(vw, X + K.w); const y0 = Math.max(0, -dy), y1 = Math.min(K.h, fim - dy); if (x1 > x0 && y1 > y0) g.drawImage(im, (x0 - X) / K.w * im.width, y0 * K.q, (x1 - x0) / K.w * im.width, (y1 - y0) * K.q, x0, dy + y0, x1 - x0, y1 - y0); }
-    if (i === 1 && c === 1) for (const [gx, gy, br] of [[330, 120, 190], [1260, 160, 220]]) for (let r = -1; r < 2; r++) { // o gancho dos guindastes balança
+    if (!usa(c) || (menu && c === 2)) return; // no menu, nada atrás do título
+    const im = faixa(i, c), o = x * K.f + c * 370, dy = Math.tanh(y / 420) * SOBRA * (.3 + .35 * c) - SOBRA + (c === 2 ? 20 : 0); let k = Math.floor(o / K.w); for (let X = k * K.w - o; X < vw; X += K.w) { const x0 = Math.max(0, X), x1 = Math.min(vw, X + K.w); const y0 = Math.max(0, -dy), y1 = Math.min(K.h, fim - dy); if (x1 > x0 && y1 > y0) g.drawImage(im, (x0 - X) / K.w * im.width, y0 * im.height / K.h, (x1 - x0) / K.w * im.width, (y1 - y0) * im.height / K.h, x0, dy + y0, x1 - x0, y1 - y0); }
+    if (i === 1 && c === 1 && nivel < 2) for (const [gx, gy, br] of [[330, 120, 190], [1260, 160, 220]]) for (let r = -1; r < 2; r++) { // o gancho dos guindastes balança
       const X = gx + br * .62 + (k + r) * K.w - o; if (X < -40 || X > vw + 40) continue; const Y = gy + dy, a = Math.sin(tempo * .9 + gx) * .12, q = 74, hx = X + Math.sin(a) * q, hy = Y + Math.cos(a) * q; g.strokeStyle = K.cor; g.lineWidth = 1.8; g.beginPath(); g.moveTo(X, Y); g.lineTo(hx, hy); g.lineTo(hx - 22, hy + 14); g.moveTo(hx, hy); g.lineTo(hx + 22, hy + 14); g.rect(hx - 26, hy + 14, 52, 9); g.stroke();
     }
   });
-  if (i === 0) for (let n = 0; n < 2; n++) { // aviões de papel planando
+  if (i === 0 && nivel < 2) for (let n = 0; n < 2; n++) { // aviões de papel planando
     const V = vw + 420, u = (tempo * (34 + n * 15) - x * (.34 + n * .1) + n * 560) % V, X = (u + V) % V - 150, Y = 84 + n * 62 + Math.sin(tempo * .8 + n * 2) * 16, r = Math.cos(tempo * .8 + n * 2) * .16; g.strokeStyle = '#a9a495'; g.lineWidth = 2; g.fillStyle = '#fffdf6';
     g.save(); g.translate(X, Y); g.rotate(r); g.beginPath(); aviao(g, 0, 0, .95 + n * .25); g.fill(); g.stroke(); g.setLineDash([7, 9]); g.globalAlpha = .6; g.beginPath(); g.moveTo(-40, 2); g.quadraticCurveTo(-80, 16, -124, 2); g.stroke(); g.restore();
   }

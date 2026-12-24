@@ -48,7 +48,7 @@ export function open(api: Api, play: boolean) {
   const probe = (raw: number, cpu: number) => {
     raws[i] = raw * 1000; cpus[i] = cpu; i = (i + 1) % H; if (++n % 15) return;
     const k = Math.min(n, H), s = Array.from(raws.subarray(0, k)).sort((a, b) => a - b), avg = s.reduce((a, b) => a + b, 0) / k, cm = cpus.subarray(0, k).reduce((a, b) => a + b, 0) / k, g = api.game, late = s.filter(v => v > s[k >> 1] * 1.6).length;
-    box.textContent = `FPS ${(1000 / avg).toFixed(0)}   pior ${s[k - 1].toFixed(1)} ms   atrasados ${late}/${k}\nintervalo ${s[k >> 1].toFixed(1)} ms   CPU ${cm.toFixed(2)} ms\nvelocidade ${g.p.speed.toFixed(0)}   ${g.p.st} (${g.p.move})\nFlow ${STAGES[g.flow.stage].nome}  x${g.combo}\nborracha ${FASES[g.era.fase]} (${g.era.modo})   folga ${g.era.gap.toFixed(0)}   perigo ${(g.era.danger * 100).toFixed(0)}%\npartículas ${g.alive}   resolução ${(api.view.quality * 100).toFixed(0)}%`;
+    box.textContent = `FPS ${(1000 / avg).toFixed(0)}   pior ${s[k - 1].toFixed(1)} ms   atrasados ${late}/${k}\nintervalo ${s[k >> 1].toFixed(1)} ms   CPU ${cm.toFixed(2)} ms\nvelocidade ${g.p.speed.toFixed(0)}   ${g.p.st} (${g.p.move})\nFlow ${STAGES[g.flow.stage].nome}  x${g.combo}\nborracha ${FASES[g.era.fase]} (${g.era.modo})   folga ${g.era.gap.toFixed(0)}   perigo ${(g.era.danger * 100).toFixed(0)}%\npartículas ${g.alive}   gráficos ${['alto', 'médio', 'baixo'][api.view.nivel]}`;
   };
   return { step, probe };
 }
