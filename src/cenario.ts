@@ -1,4 +1,9 @@
 import { ALTURA } from './camera';
+import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp';
+// Kit visual do Thales: desenhos escolhidos entram nas mesmas faixas, tingidos com a cor da camada. Depois de pronta, a faixa custa o mesmo por quadro.
+const KIT: Record<string, HTMLImageElement> = {}; let kitPend = 3;
+for (const [n, u] of [['c', urlCaderno], ['p', urlPlanta], ['q', urlQuadrinhos]]) { const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = u; } // se a imagem falhar, a página fica só com o desenho por código
+export const kitPronto = () => kitPend <= 0;
 // Cenários: cada página é um mundo com três camadas (longe, meio, perto) desenhadas uma única vez em faixas que se repetem.
 // Regras: tudo aqui é mais claro que o traço do jogo, fica atrás de plataformas e obstáculos e perde força perto do chão.
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -21,6 +26,11 @@ class Lapis {
   hach(p: P[], passo = 7, larg = 1.1, cor = this.cor, al = .8, dir = 1) {
     const g = this.g, X = p.map(q => q[0]), Y = p.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), h = y1 - y0; g.save(); g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.clip();
     this.tinta(cor, larg, al); g.beginPath(); for (let x = x0 - h; x < x1 + h; x += passo) if (dir > 0) this.L(x, y1, x + h, y0, .9); else this.L(x, y0, x + h, y1, .9); g.stroke(); g.restore();
+  }
+  // desenho do kit: atlas, coluna, linha, posição e tamanho. "fundo" preenche a silhueta antes, para tapar o que está atrás
+  kit(a: string, col: number, lin: number, x: number, y: number, t: number, al = 1, cor = this.cor, passadas = 1) {
+    const im = KIT[a]; if (!im) return; const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d')!; for (let i = 0; i < passadas; i++) g.drawImage(im, col * 192, lin * 192, 192, 192, 0, 0, 192, 192);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = cor; g.fillRect(0, 0, 192, 192); this.g.globalAlpha = al; this.g.drawImage(c, x, y, t, t); this.g.globalAlpha = 1;
   }
   txt(s: string, x: number, y: number, t: number, cor = this.cor, rot = 0, fonte = 'Patrick Hand', al: CanvasTextAlign = 'left') { const g = this.g; g.save(); g.translate(x, y); g.rotate(rot); g.font = `${t}px '${fonte}'`; g.textAlign = al; g.fillStyle = cor; g.fillText(s, 0, 0); g.restore(); }
   curva(p: P[], larg = this.larg, cor = this.cor, traco: number[] = []) { const g = this.g; this.tinta(cor, larg); g.setLineDash(traco); g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); const u = p[p.length - 1]; g.lineTo(u[0], u[1]); g.stroke(); g.setLineDash([]); }
@@ -56,9 +66,9 @@ function objetos(l: Lapis) {
   l.linhas([[770, C - 176, 730, C + 20], [776, C - 176, 736, C + 20], [776, C - 176, 830, C + 10], [782, C - 176, 836, C + 10]]); l.arco(776, C - 184, 12, 0, TAU, l.fill); l.linhas([[776, C - 212, 776, C - 196]], 5); l.arco(776, C - 60, 90, .5, 2.2, null, 90, 2, VERM);
   livros(l, 890, C, 3); // globo
   l.arco(952, C - 142, 50, 0, TAU, l.fill); l.arco(952, C - 142, 20, 0, TAU, null, 50, 1.4); l.linhas([[904, C - 150, 1000, C - 150], [914, C - 118, 990, C - 118]], 1.4); l.arco(952, C - 142, 60, -1.2, 1.9); l.linhas([[946, C - 84, 942, C - 78], [926, C - 78, 980, C - 78]], 4);
-  lapisGrande(l, 1080, C, 120); l.ret(1140, C - 150, 40, 200); l.linhas(Array.from({ length: 13 }, (_, i) => [1140, C - 138 + i * 14, 1140 + (i % 4 ? 9 : 18), C - 138 + i * 14]), 1.3); // régua curta
-  // mochila
-  l.poli([[1250, C + 20], [1250, C - 90], [1266, C - 128], [1340, C - 128], [1358, C - 90], [1358, C + 20]]); l.arco(1304, C - 128, 20, Math.PI, TAU); l.ret(1270, C - 50, 68, 60); l.linhas([[1262, C - 78, 1346, C - 78]], 3, VERM); l.hach([[1338, C - 120], [1358, C - 90], [1358, C + 20], [1338, C + 20]], 7, 1);
+  l.ret(1160, C - 150, 40, 200); l.linhas(Array.from({ length: 13 }, (_, i) => [1160, C - 138 + i * 14, 1160 + (i % 4 ? 9 : 18), C - 138 + i * 14]), 1.3); // régua curta
+  l.poli([[1262, C], [1258, C - 110], [1300, C - 150], [1360, C - 140], [1378, C - 20], [1370, C]], l.fill, 0); l.kit('c', 1, 2, 1222, C - 180, 190, 1, l.cor, 2);
+  l.kit('c', 2, 1, 1010, C - 128, 130, 1, l.cor, 2);
   livros(l, 1420, C, 4); lapisGrande(l, 1566, C, 210); lapisGrande(l, 1600, C, 130, 22, l.cor);
 }
 function aviao(g: { moveTo(x: number, y: number): void; lineTo(x: number, y: number): void }, x: number, y: number, k: number) { const p = (a: number, b: number, m = false) => g[m ? 'moveTo' : 'lineTo'](x + a * k, y + b * k); p(34, 0, true); p(-30, -20); p(-16, 2); p(34, 0); p(-18, 20); p(-16, 2); p(-18, 20); p(-6, 9); }
@@ -68,13 +78,13 @@ function rabiscos(l: Lapis) {
   // casa e sol de criança
   l.arco(420, 92, 18, 0, TAU, null, 18, 2.6); l.linhas(Array.from({ length: 9 }, (_, i) => { const a = i * .7; return [420 + Math.cos(a) * 25, 92 + Math.sin(a) * 25, 420 + Math.cos(a) * 37, 92 + Math.sin(a) * 37]; }), 2.4); l.ret(480, 130, 60, 46, null); l.linhas([[472, 130, 510, 98], [510, 98, 548, 130]]); l.ret(502, 148, 15, 28, null, 2);
   T('x² + 2x = 15', 640, 176, 28, .03); T('x = 3', 664, 206, 28, .03); l.arco(686, 198, 36, 0, TAU, null, 17, 2.4, VERM);
-  // foguete
-  l.poli([[850, 150], [842, 106], [862, 74], [882, 106], [874, 150]], null); l.arco(862, 110, 8); l.linhas([[842, 126, 828, 152], [828, 152, 850, 148], [882, 126, 896, 152], [896, 152, 874, 148]]); l.linhas([[854, 156, 850, 174], [862, 156, 862, 184], [870, 156, 874, 174]], 2.6, VERM);
+  l.kit('c', 0, 2, 800, 66, 128, 1, l.cor, 2);
   // conta armada
   T('348', 1010, 104, 30); T('+ 275', 988, 132, 30); l.linhas([[984, 142, 1056, 142]], 2.6); T('623', 1010, 170, 30);
   // dinossauro
   l.curva([[1160, 170], [1190, 164], [1204, 128], [1212, 92], [1240, 84], [1258, 96], [1238, 108], [1232, 130], [1262, 140], [1300, 158], [1340, 142], [1300, 178], [1262, 176], [1160, 170]], 2.6); l.linhas([[1206, 172, 1204, 192], [1220, 174, 1220, 192], [1252, 176, 1252, 192], [1266, 174, 1268, 192]]); l.arco(1238, 93, 2); l.linhas([[1208, 104, 1198, 96], [1204, 120, 1194, 112], [1200, 138, 1190, 132]], 2, VERM);
-  T('√144 = 12', 1430, 122, 30, -.04); l.arco(1480, 176, 20, 0, 5.4); l.arco(1480, 176, 13, .6, 6); l.arco(1480, 176, 7, 1, 7);
+  T('√144 = 12', 1400, 122, 30, -.04); l.arco(1480, 176, 20, 0, 5.4); l.arco(1480, 176, 13, .6, 6); l.arco(1480, 176, 7, 1, 7);
+  l.kit('c', 0, 1, 318, 96, 82, 1, l.cor, 2); l.kit('c', 3, 2, 1070, 66, 104, 1, l.cor, 2);
   // jogo da velha e estrela
   l.linhas([[1622, 80, 1622, 146], [1644, 80, 1644, 146], [1600, 102, 1666, 102], [1600, 124, 1666, 124]]); l.arco(1633, 113, 7); l.linhas([[1604, 84, 1616, 97], [1616, 84, 1604, 97], [1648, 128, 1660, 141], [1660, 128, 1648, 141]]); l.linhas([[1600, 82, 1668, 146]], 3, VERM);
   T('nota 10!', 1748, 176, 30, -.1, VERM); l.linhas([[1748, 186, 1836, 176], [1752, 192, 1830, 184]], 2.4, VERM);
@@ -103,15 +113,14 @@ function medidas(l: Lapis) {
   cota(40, 250, 112, '12,40 m'); // cúpula geodésica
   l.arco(145, 212, 86, Math.PI, TAU); l.linhas([[59, 212, 231, 212]]); for (const r of [.33, .66]) l.arco(145, 212, 86 * r, Math.PI, TAU, null, 86, 1.2); l.linhas([[74, 164, 216, 164], [100, 140, 190, 140]], 1.2);
   l.txt('CORTE A–A\'', 330, 104, 24); l.txt('esc. 1:50', 332, 126, 18); l.linhas([[330, 132, 440, 132]], 1.4); l.txt('ver detalhe 3', 340, 188, 19, c, -.04); l.arco(470, 176, 22, 0, TAU, null, 22, 1.6); l.txt('3', 470, 183, 20, c, 0, 'Patrick Hand', 'center'); l.linhas([[448, 176, 492, 176]], 0.9);
+  l.kit('p', 1, 1, 1330, 86, 92, .9, l.cor, 4);
   // arco com linhas de construção
   l.arco(700, 200, 74, Math.PI, TAU); l.arco(700, 200, 58, Math.PI, TAU); l.linhas([[626, 200, 626, 226], [774, 200, 774, 226], [642, 200, 642, 226], [758, 200, 758, 226]]); const v: number[][] = [[700, 100, 700, 236], [606, 200, 794, 200]]; for (let i = 1; i < 9; i++) { const a = Math.PI * (1 + i / 9); v.push([700 + Math.cos(a) * 58, 200 + Math.sin(a) * 58, 700 + Math.cos(a) * 74, 200 + Math.sin(a) * 74]); } l.linhas(v, 1.1); l.txt('R = 3,20', 712, 176, 18, c, -.6);
-  cota(880, 1060, 98, '8,75 m'); // treliça
-  const t: number[][] = [[880, 178, 1060, 178], [880, 142, 1060, 142]]; for (let i = 0; i < 5; i++) t.push([880 + i * 36, 178, 898 + i * 36, 142], [898 + i * 36, 142, 916 + i * 36, 178]); l.linhas(t, 1.8); l.txt('viga V-12', 936, 200, 18);
+  cota(890, 1050, 90, '8,75 m'); l.kit('p', 3, 0, 870, 78, 200, 1, l.cor, 4);
   // transferidor e ângulo
   l.linhas([[1180, 200, 1330, 200], [1180, 200, 1290, 96]], 1.8); l.arco(1180, 200, 70, -.76, 0, null, 70, 1.5); l.txt('43°', 1252, 180, 22); l.arco(1180, 200, 120, -1.1, .05, null, 120, .9);
   l.txt('N', 1450, 98, 26, c, 0, 'Caveat Brush', 'center'); l.arco(1450, 140, 30); l.poli([[1450, 106], [1460, 142], [1450, 134], [1440, 142]], c, 1.4); l.linhas([[1450, 134, 1450, 172], [1418, 140, 1482, 140]], 1.2);
-  // cubo isométrico e nível
-  l.poli([[1600, 116], [1646, 140], [1600, 164], [1554, 140]], null, 1.7); l.linhas([[1554, 140, 1554, 190], [1646, 140, 1646, 190], [1600, 164, 1600, 214], [1554, 190, 1600, 214], [1646, 190, 1600, 214]], 1.7); l.linhas([[1600, 90, 1600, 116], [1646, 140, 1676, 124], [1554, 140, 1524, 124]], .9); l.linhas([[1740, 150, 1850, 150], [1752, 138, 1764, 150], [1776, 138, 1764, 150], [1752, 138, 1776, 138]], 1.6); l.txt('+2,70', 1784, 144, 22);
+  l.kit('p', 1, 2, 1540, 74, 156, 1, l.cor, 4); l.linhas([[1740, 150, 1850, 150], [1752, 138, 1764, 150], [1776, 138, 1764, 150], [1752, 138, 1776, 138]], 1.6); l.txt('+2,70', 1784, 144, 22);
 }
 
 // ——— 3. Quadrinhos ———
@@ -140,18 +149,20 @@ function rua(l: Lapis) {
 }
 function cidade(l: Lapis) {
   const b = [[20, 130, 170], [190, 96, 120], [330, 120, 200], [540, 100, 100], [700, 140, 90], [890, 120, 214], [1200, 130, 160], [1420, 110, 230]]; for (const [i, [x, w, h]] of b.entries()) predio(l, x, 440, w, h + 60, i + 3);
+  l.poli([[1100, 222], [1140, 204], [1180, 222], [1180, 296], [1100, 296]], l.fill, 0); l.ret(1066, 340, 146, 120, l.fill, 0); l.kit('q', 1, 2, 1038, 184, 200, 1, '#d9921b');
+  l.poli([[1582, 335], [1635, 335], [1635, 290], [1686, 290], [1686, 318], [1736, 318], [1736, 460], [1582, 460]], l.fill, 0); l.kit('q', 0, 0, 1560, 206, 190, 1, '#d9921b');
   // muro grafitado
   const y = 322; l.poli([[690, y - 34], [880, y - 50], [880, 440], [690, 440]]); l.curva([[712, y + 8], [724, y - 22], [742, y - 14], [728, y + 4], [752, y + 10], [764, y - 28], [782, y - 26], [772, y + 6], [800, y + 6], [806, y - 34], [832, y - 30], [826, y + 2], [858, y - 4]], 6); l.curva([[706, y + 20], [780, y + 26], [866, y + 6]], 3);
 }
 
 const CAMADAS: Camada[][] = [
   [
-    { w: 1520, h: 560, q: 1.15, f: .1, v: .05, cor: '#e0dccf', fill: '#f8f5ea', larg: 1.8, pinta(l) { for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) patio(l, i * 380 + (r & 1) * 190 + 95, 262 + r * 95, i * 5 + r * 2); } },
+    { w: 1520, h: 560, q: 1.15, f: .1, v: .05, cor: '#e0dccf', fill: '#f8f5ea', larg: 1.8, pinta(l) { for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) patio(l, i * 380 + (r & 1) * 190 + 95, 262 + r * 95, i * 5 + r * 2); l.kit('c', 2, 2, 120, 60, 190, 1, '#d6d1c3', 2); l.kit('c', 2, 2, 860, 84, 160, 1, '#d6d1c3', 2); } },
     { w: 1660, h: 560, q: 1.5, f: .27, v: .11, cor: '#cbc6b7', fill: '#faf7ec', larg: 2.2, pinta: objetos },
     { w: 1900, h: 260, q: 1.5, f: .5, v: .2, cor: '#b9b4a6', fill: '#f7f3e6', larg: 2.4, pinta: rabiscos },
   ], [
     { w: 1500, h: 560, q: 1.15, f: .1, v: .05, cor: '#326aa8', fill: '#1b4b86', larg: 1.4, pinta(l) { for (let i = 0; i < 15; i++) torre(l, i * 100 + hash(i + 2) * 30, 430, 38 + hash(i * 3) * 34, 120 + 190 * hash(i * 7 + 1), i); const k: number[][] = []; for (let i = 0; i < 9; i++) k.push([0, 330 + i * 17, 1500, 330 + i * 17]); l.linhas(k, 1, l.cor, .7); } },
-    { w: 1720, h: 560, q: 1.5, f: .27, v: .11, cor: '#4279b6', fill: '#1f528f', larg: 1.9, pinta(l) { obra(l, 60, 450, 4, 6, 1); guindaste(l, 330, 450, 330, 190); obra(l, 620, 450, 3, 4, 2); torre(l, 800, 450, 80, 210, 2); obra(l, 960, 450, 5, 5, 3); guindaste(l, 1260, 450, 290, 220); obra(l, 1500, 450, 3, 6, 0); } },
+    { w: 1720, h: 560, q: 1.5, f: .27, v: .11, cor: '#4279b6', fill: '#1f528f', larg: 1.9, pinta(l) { obra(l, 60, 450, 4, 6, 1); guindaste(l, 330, 450, 330, 190); obra(l, 590, 520, 3, 5, 2); torre(l, 800, 450, 80, 210, 2); guindaste(l, 1260, 450, 290, 220); l.kit('p', 1, 0, 570, 196, 150, 1, l.cor, 4); l.kit('p', 0, 1, 1006, 160, 215, 1, l.cor, 4); l.kit('p', 2, 2, 1500, 170, 220, 1, l.cor, 4); } },
     { w: 1900, h: 270, q: 1.5, f: .5, v: .2, cor: '#6594c9', fill: '#1b4b86', larg: 1.9, pinta: medidas },
   ], [
     { w: 1500, h: 560, q: 1.15, f: .1, v: .05, cor: '#f2b52b', fill: '#fdd24a', larg: 1.8, pinta(l) { const k: number[][] = []; for (let i = 0; i < 40; i++) { const a = Math.PI * (1 + (i + hash(i) * .6) / 40), r = 150 + 90 * hash(i * 3); k.push([500 + Math.cos(a) * r, 330 + Math.sin(a) * r, 500 + Math.cos(a) * 620, 330 + Math.sin(a) * 620]); } l.linhas(k, 3); nuvemPontos(l, 880, 70, 300, 110); nuvemPontos(l, 1160, 120, 240, 80); nuvemPontos(l, 90, 80, 240, 90); morro(l, 180, 980, 470, 250, 1); morro(l, 960, 1660, 470, 190, 5); } },
