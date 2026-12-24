@@ -1,0 +1,119 @@
+import { buildLevel, type Level, type Obs } from './level';
+import { Player, type State } from './physics';
+import type { Dir } from './input';
+import { Flow, MAX } from './flow';
+import { NOME, type Move } from './parkour';
+import { sfx } from './audio';
+import { DERROTA, Eraser, type Pose } from './eraser';
+import { THEMES } from './render';
+
+export interface Part { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; c: string }
+const MAXP = 120;
+export const STEP = 1 / 120; // a física anda sempre em passos iguais, em qualquer tela
+
+export class Game {
+  level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean }[] = [];
+  p: Player; v: Player; private acc = 0; private was = { x: 0, y: 0, t: 0, u: 0, vy: 0, serial: 0 }; alpha = 1;
+  era = new Eraser(); er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
+  botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; perfects = 0; errors = 0; score = 0; shake = 0; scale = 1;
+  cor = '#e0322c'; over: '' | 'caught' | 'win' = ''; overT = 0;
+  constructor(public demo: boolean, public hints: boolean, src?: string) {
+    this.level = buildLevel(src);
+    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: w => this.error(w), act: s => this.act(s) }); this.v = Object.create(this.p) as Player; this.blend(1);
+    this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a);
+  }
+  // Avança o tempo real em passos fixos e devolve o jogador interpolado entre os dois últimos
+  advance(dt: number) {
+    this.acc = Math.min(this.acc + dt, .1); const w = this.was, p = this.p; // travou? descarta o excesso em vez de acelerar o jogo
+    while (this.acc >= STEP - 1e-9) { this.acc -= STEP; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; const e = this.era, o = this.erWas; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.update(STEP); }
+    this.blend(Math.max(0, this.acc / STEP));
+  }
+  private blend(a: number) {
+    const w = this.was, p = this.p, v = this.v, same = w.serial === p.serial, near = Math.abs(p.x - w.x) < 40 && Math.abs(p.y - w.y) < 40, k = near ? a : 1; this.alpha = a;
+    v.x = w.x + (p.x - w.x) * k; v.y = w.y + (p.y - w.y) * k; v.t = same ? w.t + (p.t - w.t) * a : p.t; v.u = same ? w.u + (p.u - w.u) * a : p.u; v.vy = same ? w.vy + (p.vy - w.vy) * a : p.vy; const e = this.era, o = this.erWas, r = this.er; r.x = o.x + (e.x - o.x) * a; r.y = o.y + (e.y - o.y) * a; r.tilt = o.tilt + (e.tilt - o.tilt) * a; r.squash = e.squash; r.wiped = o.wiped + (e.wiped - o.wiped) * a;
+  }
+  // Partículas reaproveitadas: nenhuma é criada durante a corrida
+  private emit(x: number, y: number, vx: number, vy: number, r: number, life: number, c: string) { const q = this.parts[this.nextPart]; this.nextPart = (this.nextPart + 1) % MAXP; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.r = r; q.life = q.max = life; q.c = c; }
+  get alive() { let n = 0; for (const q of this.parts) if (q.life > 0) n++; return n; }
+  get combo() { return this.flow.combo; } get best() { return this.flow.best; }
+  pageAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return Math.min(i, THEMES.length - 1); }
+  swipe(d: Dir) { if (!this.over) this.p.swipe(d); }
+  private pop(s: string, big = false, bad = false, sub = '') { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad }); }
+  private burst(n: number, up: number, c = THEMES[this.pageAt(this.p.x)].ink, x = this.p.x) {
+    for (let i = 0; i < n; i++) this.emit(x + Math.random() * 16 - 8, this.p.y + 3, this.p.speed * .5 + Math.random() * 180 - 130, Math.random() * up, 1 + Math.random() * 2.4, .3 + Math.random() * .3, c);
+  }
+  // Pingos de tinta a cada apoio do pé, mais fortes conforme o estágio
+  footfall(x: number) { const s = this.flow.stage; if (!this.demo && !this.over) sfx.passo(this.flow.level); if (s) this.burst(s, 50 + 28 * s, s > 2 && Math.random() < .5 ? this.cor : undefined, x); }
+  // Cada vai e vem solta farelo e som, mais fortes quanto mais perto
+  private rub(f: number) {
+    const e = this.era; if (!this.demo && e.end < 0 && e.fase >= 2) sfx.esfrega(e.danger); const n = Math.round(2 + 5 * f);
+    for (let i = 0; i < n; i++) this.emit(e.x - Math.random() * 70, e.y - 40 + Math.random() * 60, 120 - Math.random() * 260 + this.p.speed * .3, 90 - Math.random() * 60, 1.6 + Math.random() * 2, .5 + Math.random() * .3, i % 3 ? '#e0758b' : THEMES[this.pageAt(e.x)].soft);
+    if (e.end > .4 && e.end < 1.7) { const c = e.end > 1.25 ? this.cor : THEMES[this.pageAt(this.p.x)].ink; for (let i = 0; i < 7; i++) this.emit(this.p.x + Math.random() * 50 - 25, this.p.y + 15 + Math.random() * 80, Math.random() * 260 - 130, 60 + Math.random() * 160, 1.2 + Math.random() * 2.4, .55, c); }
+  }
+  kick = 0; alarm = false; // pedidos para a câmera e para a vibração do aparelho
+  private fase(n: number, a: number) {
+    if (n === 3 && a < 3) { this.alarm = true; if (!this.demo) sfx.perto(); }
+    if (a === 3 && n < 3 && !this.over) { this.pop('Por pouco!', true); this.kick = .35; }
+    else if (a === 2 && n < 2 && this.era.streak > 1) this.kick = .2;
+  }
+  // Cada movimento tem um som só. O vault espera a mão encostar (contato) e os passos esperam o pé (footfall).
+  private som(s: State, pousou: boolean) {
+    const p = this.p;
+    if (s === 'slide' || s === 'roll') sfx.mover(s); else if (s === 'climb') sfx.mover(p.move === 'wallrun' ? 'wall_run' : 'wall_climb');
+    else if (s === 'air') { if (p.vy > 0) { if (p.trick) sfx.mortal(); else sfx.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
+    else if (pousou && s !== 'stumble') sfx.pouso(p.impact);
+  }
+  private vaultN = -1;
+  contato() { if (!this.demo && this.p.st === 'vault' && this.vaultN !== this.p.serial) { this.vaultN = this.p.serial; sfx.mover('vault'); } }
+  private pag = 0;
+  private lands = 0;
+  private act(s: State) {
+    if (!this.demo) this.som(s, this.p.landed !== this.lands);
+    if (this.p.landed !== this.lands) { this.lands = this.p.landed; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
+    if (s === 'run') this.burst(4, 70);
+    if (s === 'air' || s === 'roll') this.burst(5, 120);
+  }
+  private clean(o: Obs, perfect: boolean, move: Move) {
+    const r = this.flow.hit(perfect), top = r.subiu && this.flow.stage === MAX; if (perfect) this.perfects++;
+    this.score += r.pontos; this.era.hit(perfect, r.recuo, this.flow.stage); if (top) { this.sinceMax = 0; this.kick = -.45; }
+    this.pop(NOME[move], perfect && this.combo % 5 === 0, false, perfect ? 'perfeito' : '');
+    if (perfect) { this.burst(10, 260, THEMES[this.pageAt(this.p.x)].accent); }
+    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); else if (perfect) sfx.perfeito(this.combo); if (o.hint && o.kind === 'd') this.tutDone = true; }
+  }
+  private error(why: string) {
+    if (!this.demo) { const p = this.p, n = p.lv.floors[p.fi + 1]; sfx.batida(why === 'caiu' ? 'buraco' : why === 'caiu duro' ? 'queda' : why === 'bateu' && n && n.y > p.y && n.x0 - p.x < 15 && n.x0 === p.floor.x1 ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
+    this.flow.fail(); this.errors++; this.era.miss(); this.shake = 14; this.pop(why, false, true); this.burst(12, 240);
+  }
+  // Joga sozinho: usado no fundo da tela inicial e nos testes.
+  private bot() {
+    const p = this.p, o = p.nextObs(), B = this.botT; if (!o) return; const t = p.timeTo(o);
+    if (p.st === 'air') { if (p.vy < -260 && p.rollAge < 0 && o.kind === 'd' && p.x > o.x0) p.swipe('down'); return; }
+    if (p.st !== 'run') return;
+    if (o.kind === 'b' ? t < B.b : false) p.swipe('down');
+    else if ((o.kind === 'h' && t < B.h) || (o.kind === 'g' && t < B.g) || (o.kind === 'w' && t < B.w)) p.swipe('up');
+  }
+  private waiting() { // câmera lenta na primeira vez de cada movimento
+    const p = this.p, o = p.nextObs(); if (!this.hints || !o?.hint) return false;
+    if (o.kind === 'd') return p.st === 'air' && p.x > o.x0 && p.rollAge < 0 && p.vy < -200;
+    return p.st === 'run' && p.timeTo(o) < (o.kind === 'g' ? .13 : .22);
+  }
+  lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) sfx.apagado(); }
+  get done() { return this.overT > (this.over === 'caught' ? DERROTA : 1.1); }
+  update(real: number) {
+    const want = this.waiting() ? .1 : 1; this.scale += (want - this.scale) * Math.min(1, real * 22);
+    const dt = real * this.scale, p = this.p;
+    if (this.demo) this.bot();
+    this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
+    if (!this.over) {
+      if (this.era.doomed && p.st !== 'fall' && p.st !== 'spawn' && p.st !== 'air' && p.st !== 'climb') this.lose();
+      else if (p.x > this.level.end) { this.over = 'win'; if (!this.demo) sfx.vitoria(); }
+    } else this.overT += dt;
+    if (this.over !== 'win') this.era.update(p, dt);
+    const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.demo && !this.over) sfx.pagina(); this.pag = pg; }
+    for (const o of this.level.obs) if (o.hit) o.hit += dt;
+    if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
+    this.shake *= Math.exp(-dt * 9);
+    for (const q of this.parts) if (q.life > 0) { q.life -= dt; q.vy -= 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+    for (const q of this.pops) { q.life -= dt * 1.3; q.x += p.speed * .6 * dt; } if (this.pops.length && this.pops[0].life <= 0) this.pops.shift();
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#f7f3e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rabisco</title>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud" hidden>
+    <div id="bar"><i></i></div>
+    <div id="flow"><b id="fname"></b><span id="fmult"></span>
+      <svg viewBox="0 0 120 14"><defs><clipPath id="cp"><rect id="ink" width="120" height="14"/></clipPath></defs>
+        <path id="f0" d="M3 8C18 2 30 11 48 6S84 11 117 6"/><path id="f1" clip-path="url(#cp)" d="M3 8C18 2 30 11 48 6S84 11 117 6"/></svg>
+    </div>
+    <div id="combo"></div>
+    <div id="news"></div>
+    <button id="pause" aria-label="Pausar">II</button>
+  </div>
+  <div id="ui" hidden></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

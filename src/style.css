@@ -1,0 +1,82 @@
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;background:#f7f3e6;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;font-family:'Patrick Hand',cursive;color:#1c1c22}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none}
+#bar{position:absolute;left:50%;top:16px;width:34%;height:8px;margin-left:-17%;border:2px solid #1c1c22;border-radius:6px;background:#fff}
+#bar i{display:block;height:100%;width:100%;transform-origin:0 0;transform:scaleX(0);background:#d6322c;border-radius:4px}
+#combo{position:absolute;right:max(76px,calc(env(safe-area-inset-right) + 70px));top:8px;font:38px/1 'Caveat Brush',cursive;color:#fff;background:#1c1c22;padding:4px 14px 6px;border-radius:10px;transform:rotate(-3deg)}
+#combo:empty{display:none}
+#combo[data-s="4"]{background:var(--cor)}
+#flow{position:absolute;left:max(14px,env(safe-area-inset-left));top:8px;width:138px;padding:3px 9px 4px;background:rgba(255,253,246,.9);border:2px solid #1c1c22;border-radius:9px 13px 8px 14px;transform:rotate(-1.5deg);display:grid;grid-template-columns:1fr auto;align-items:baseline;line-height:1}
+#flow b{font:400 19px/1.1 'Caveat Brush',cursive;white-space:nowrap}
+#flow span{font-size:16px}
+#flow svg{grid-column:1/3;width:100%;height:13px;display:block}
+#flow path{fill:none;stroke-linecap:round;stroke:#d9d3c3;stroke-width:5}
+#flow #f1{stroke:#1c1c22;stroke-width:7}
+#flow #ink{transition:transform .28s ease-out}
+#flow[data-s="3"] #f1,#flow[data-s="4"] #f1{stroke:var(--cor)}
+#flow[data-s="4"] b{color:var(--cor)}
+#news{position:absolute;left:50%;top:62px;width:0}
+#news div{position:absolute;left:-200px;width:400px;text-align:center;animation:aviso 1.05s ease-out forwards}
+#news b{font:400 42px/1 'Caveat Brush',cursive;color:#1c1c22;-webkit-text-stroke:7px #fffdf6;paint-order:stroke fill}
+#news svg{display:block;width:150px;height:12px;margin:2px auto 0}
+#news path{fill:none;stroke:var(--cor);stroke-width:6;stroke-linecap:round;stroke-dasharray:210;animation:risco .35s .08s ease-out both}
+#news .top{animation-duration:1.5s}
+#news .top b{position:relative;font-size:60px;color:var(--cor)}
+#news .top i{display:inline-block;font-style:normal;animation:letra .32s cubic-bezier(.2,1.7,.4,1) both}
+#news .top svg:last-child{position:relative;width:270px}
+#news .pingos{position:absolute;left:0;top:-24px;width:400px;height:110px;margin:0;animation:pingo .3s ease-out both}
+#news .pingos{fill:#1c1c22}
+@keyframes aviso{0%{opacity:0;transform:translateY(12px) rotate(-5deg) scale(.7)}14%{opacity:1;transform:rotate(-2deg) scale(1.08)}24%,72%{opacity:1;transform:rotate(-2deg)}100%{opacity:0;transform:translateY(-14px) rotate(-2deg)}}
+@keyframes risco{from{stroke-dashoffset:210}to{stroke-dashoffset:0}}
+@keyframes letra{from{opacity:0;transform:translateY(-26px) rotate(18deg) scale(1.7)}}
+@keyframes pingo{from{opacity:0;transform:scale(.3)}}
+#pause{position:absolute;right:max(14px,env(safe-area-inset-right));top:8px;width:48px;height:48px;padding:0;pointer-events:auto;font-size:18px}
+button{font:24px/1 'Patrick Hand',cursive;color:#1c1c22;background:#fff;border:3px solid #1c1c22;border-radius:12px 16px 11px 18px;padding:13px 20px;cursor:pointer}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid #d6322c;outline-offset:2px}
+button[aria-pressed=true],.main{background:#1c1c22;color:#fff}
+button:disabled{opacity:.4}
+#ui{position:absolute;inset:0;touch-action:pan-x pan-y}
+.logo{position:absolute;left:max(6%,env(safe-area-inset-left));top:5%;font:400 clamp(56px,19vmin,96px)/.9 'Caveat Brush',cursive;color:#d6322c;transform:rotate(-4deg)}
+.hit{position:absolute;left:4%;top:34%;bottom:5%;width:42%;background:none;border:0;display:flex;align-items:flex-end;justify-content:center;padding:0}
+.hit span{background:#fff;border:3px solid #1c1c22;border-radius:12px 16px 11px 18px;padding:10px 20px}
+.menu{position:absolute;right:max(6%,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:min(330px,42%);display:flex;flex-direction:column;gap:10px}
+.menu button{display:flex;align-items:center;justify-content:space-between;font-size:26px;padding:12px 20px;min-height:54px;text-align:left}
+small{font-size:17px;opacity:.75}
+.panel{position:absolute;right:max(4%,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:min(430px,54%);max-height:96%;overflow:auto;background:#fffdf6;border:3px solid #1c1c22;border-radius:18px 24px 16px 26px;padding:12px 18px 16px}
+.panel.wide{width:min(560px,66%)}
+h2{font:400 32px/1.1 'Caveat Brush',cursive;color:#d6322c;text-align:center}
+header{display:grid;grid-template-columns:92px 1fr 92px;align-items:center;gap:6px;margin-bottom:4px}
+header button{font-size:19px;height:44px;padding:0}
+.pair{display:flex;gap:18px}
+.pair .line{flex:1}
+h2.big{font-size:58px}
+h3{font-weight:400;font-size:18px;margin:6px 0 4px}
+.panel p{font-size:20px;line-height:1.3;margin:8px 0 4px;white-space:pre-line;text-align:center}
+.opts{display:flex;gap:6px}
+.opts button{flex:1;font-size:18px;padding:0 6px;height:44px;border-width:2px}
+.cores button{border-radius:50%;flex:0 0 44px;padding:0}
+.cores{justify-content:space-between}
+.cores button[aria-pressed=true]{outline:4px solid #1c1c22;outline-offset:2px}
+.row{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.row button{flex:1;max-width:220px}
+.stack{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:20px;margin-top:6px}
+.line button{font-size:18px;height:44px;padding:0 14px;border-width:2px}
+.line .opts{width:62%}
+.line .opts button{padding:0 4px}
+.vol{display:flex;align-items:center;gap:10px}
+.vol button{width:44px;padding:0;font-size:24px}
+.vol i{display:flex;gap:5px}
+.vol b{width:12px;height:24px;border:2px solid #1c1c22;border-radius:4px}
+.vol b.on{background:#d6322c}
+.slots{display:flex;gap:10px;margin-top:8px}
+.slot{flex:1;min-width:0;text-align:center}
+.card{width:100%;height:176px;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.card canvas{width:100%;height:104px}
+.card b{font-weight:400;font-size:22px}
+.vazio{border-style:dashed;background:none}
+.link{border:0;background:none;font-size:18px;height:44px;padding:0 8px;text-decoration:underline}

@@ -1,0 +1,301 @@
+import { MAX } from './flow';
+import type { Game } from './game';
+import type { Level, Obs } from './level';
+import type { Pt, Rig } from './skeleton';
+import { hexOf, type Skin } from './skins';
+import { Stick } from './stick';
+
+export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string }
+export const THEMES: Theme[] = [
+  { paper: '#f7f3e6', grid: '#c3d8e8', ink: '#1c1c22', accent: '#d6322c', fill: '#fffdf6', soft: '#b9b4a6' },
+  { paper: '#1b4b86', grid: '#2f639f', ink: '#f1f6ff', accent: '#ffb703', fill: '#255a99', soft: '#6e9acb' },
+  { paper: '#ffd440', grid: '#f9b52e', ink: '#17131c', accent: '#e0223a', fill: '#fff8e0', soft: '#e79a1c' },
+];
+const H = 480, GROUND = 338;
+// Cenário desenhado uma vez só: cada trecho de chão, obstáculo e rabisco vira um Path2D reaproveitado
+interface Chunk { x0: number; x1: number; y: number; line: Path2D; hatch: Path2D }
+type Pen = Path2D | CanvasRenderingContext2D;
+const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+export class Renderer {
+  private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
+  camX = 0; camY = 0; zoom = 1; quality = 1; private cw = 0; private ch = 0;
+  private cvx = 0; private cvy = 0; private vf = 0; private lastX = 0; private zv = 0; // câmera: velocidade própria, sem depender da taxa de quadros
+  private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new Map<Obs, Path2D[]>(); private doodles = new Map<number, Path2D>(); private dots: HTMLCanvasElement | null = null;
+  stick = new Stick(); tremor = true; private trail: (Pt & { t: number })[] = []; private time = 0;
+  constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
+  resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min(2, devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
+  get skin() { return this.stick.skin; } set skin(s: Skin) { this.stick.skin = s; }
+  snap(x: number, y: number) { this.camX = this.lastX = x; this.camY = y; this.cvx = this.vf = this.cvy = 0; this.stick.reset(); this.trail = []; }
+
+  private line(x0: number, y0: number, x1: number, y1: number, seed: number, amp = 1.6, g: Pen = this.g) {
+    const j = (k: number) => (hash(seed * 7.3 + k + this.boil * 31) - .5) * 2 * amp;
+    g.moveTo(x0 + j(1), y0 + j(2)); g.quadraticCurveTo((x0 + x1) / 2 + j(3) * 1.5, (y0 + y1) / 2 + j(4) * 1.5, x1 + j(5), y1 + j(6));
+  }
+  private box(x: number, y: number, w: number, h: number, seed: number, g: Pen = this.g) {
+    this.line(x, y, x + w, y, seed, 1.6, g); this.line(x + w, y, x + w, y + h, seed + 1, 1.6, g); this.line(x + w, y + h, x, y + h, seed + 2, 1.6, g); this.line(x, y + h, x, y, seed + 3, 1.6, g);
+  }
+
+  draw(gm: Game, rig: Rig, dt: number, time: number, focus = .33, close = 1) {
+    const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; if (this.built !== lv) this.build(lv);
+    const f = lv.floors[p.fi], nf = lv.floors[p.fi + 1];
+    const ty = p.st === 'air' && nf && nf.y < f.y && p.x > f.x1 - 5 ? nf.y : p.st === 'fall' ? f.y : p.st === 'climb' ? p.y : f.y + (p.y - f.y) * .25;
+    this.camera(p.x, ty, p.st === 'caught' ? 1.17 : 1 - .12 * fl - .05 * gm.era.danger, dt); if (gm.kick) { this.zv += gm.kick; gm.kick = 0; } // no perigo o quadro abre um pouco, para mostrar mais caminho
+    const s = this.h / H * this.zoom * close, vw = this.w / s, vh = this.h / s, sh = this.tremor ? gm.shake * .45 : 0;
+    const left = this.camX - vw * focus + Math.sin(time * 61) * sh, top = -this.camY - GROUND * vh / H + Math.sin(time * 47 + 1) * sh, right = left + vw;
+    g.setTransform(s, 0, 0, s, -left * s, -top * s); g.lineCap = g.lineJoin = 'round';
+
+    const E = gm.era; if (E.on && dt > 0 && gm.over !== 'caught') E.room += (Math.max(170, Math.min(460, p.x - left)) - E.room) * Math.min(1, dt * 4);
+    lv.pages.forEach((x0, i) => {
+      const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
+      g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.page(gm, i, a, b, top, vh, left); g.restore();
+    });
+    g.save(); if (E.on) { g.beginPath(); g.rect(Math.max(left, gm.er.wiped - 40), top, right + 20, vh); g.clip(); } this.inkTrail(gm, rig, dt); g.restore();
+    lv.pages.forEach((x0, i) => {
+      const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
+      if (E.on && a < gm.er.wiped + 24) { g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.wipe(gm, i, a, b, top, vh); g.restore(); }
+      if (i && x0 > left - 40) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x0 - 9, top, 9, vh); g.fillStyle = '#fff'; g.fillRect(x0 - 2, top, 5, vh); }
+    });
+    const th = THEMES[gm.pageAt(p.x)];
+
+    const reveal = p.st === 'spawn' ? Math.min(1, p.t / .35) : 1;
+    g.save(); if (reveal < 1) { g.beginPath(); g.rect(p.x - 80, -p.y - 130 * reveal, 160, 200); g.clip(); }
+    this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else this.stick.draw(g, rig, th); g.restore();
+
+    const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
+    g.textAlign = 'center';
+    for (const q of gm.pops) {
+      if (q.life <= 0) continue; const qx = q.x - p.speed * .6 * back;
+      g.globalAlpha = Math.min(1, q.life * 3); g.font = `${q.big ? 34 : 25}px 'Caveat Brush'`; g.lineWidth = 6;
+      const c = THEMES[gm.pageAt(q.x)]; g.strokeStyle = c.paper; g.fillStyle = q.bad ? c.ink : c.accent;
+      g.strokeText(q.s, qx, -q.y - (1 - q.life) * 30); g.fillText(q.s, qx, -q.y - (1 - q.life) * 30);
+      if (q.sub) { g.font = "19px 'Caveat Brush'"; g.fillStyle = c.ink; g.strokeText(q.sub, qx, -q.y - (1 - q.life) * 30 + 19); g.fillText(q.sub, qx, -q.y - (1 - q.life) * 30 + 19); }
+    }
+    g.globalAlpha = 1;
+  }
+
+  // Mola amortecida que acompanha a velocidade do corredor: parte e para sem degrau, igual a 30, 60 ou 120 quadros
+  private camera(x: number, y: number, z: number, dt: number) {
+    if (dt <= 0) return; const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, dx = x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = x; return; }
+    for (let i = 1; i <= n; i++) {
+      this.vf += (dx / dt - this.vf) * (1 - Math.exp(-h * 9)); const px = this.lastX + dx * i / n;
+      this.cvx += ((px - this.camX) * 70 + (this.vf - this.cvx) * 17) * h; this.camX += this.cvx * h;
+      this.cvy += ((y - this.camY) * 42 - this.cvy * 13) * h; this.camY += this.cvy * h;
+      this.zv += ((z - this.zoom) * 3.2 - this.zv * 3.6) * h; this.zoom += this.zv * h;
+    }
+    this.lastX = x;
+  }
+  private build(lv: Level) {
+    this.built = lv; this.chunks = []; this.obsPath.clear(); const W = 420;
+    for (const f of lv.floors) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
+      if (this.chunks.length > 400) break; const x1 = Math.min(f.x1, x0 + W), line = new Path2D(), hatch = new Path2D(), y = -f.y;
+      for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) { const l = 16 + hash(x) * 26; this.line(x, y + 7, Math.max(f.x0, x - l * .6), y + 7 + l, x, 1, hatch); }
+      for (let x = x0; x < x1; x += 140) this.line(x, y, Math.min(x + 140, x1), y, x, 1.1, line);
+      if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
+      this.chunks.push({ x0, x1, y, line, hatch });
+    }
+  }
+  private halftone(t: Theme) { // retícula da página amarela: uma faixa pronta, repetida
+    const c = document.createElement('canvas'), n = 24, k = 1.5; c.width = n * 20 * k; c.height = 560 * k; const g = c.getContext('2d')!; g.scale(k, k); g.fillStyle = t.grid; g.beginPath();
+    for (let y = 0; y < 24; y++) { const r = 1.5 + 6 * y / 21; for (let x = 0; x < 20; x++) { const cx = x * n + (y & 1) * n / 2 + 6, cy = y * n + 8; g.moveTo(cx + r, cy); g.arc(cx, cy, Math.min(r, 8.5), 0, 7); } } g.fill(); return c;
+  }
+  private page(gm: Game, i: number, a: number, b: number, top: number, vh: number, left: number) {
+    const g = this.g, t = THEMES[i], lv = gm.level;
+    g.fillStyle = t.paper; g.fillRect(a, top - 5, b - a, vh + 10);
+    if (i === 2) { const d = this.dots ??= this.halftone(t), w = 480; for (let x = Math.floor(a / w) * w; x < b; x += w) g.drawImage(d, x, top, w, 560 * vh / 480); }
+    else {
+      g.strokeStyle = t.grid; g.lineWidth = 1.2; g.beginPath(); const n = 26;
+      for (let x = Math.ceil(a / n) * n; x < b; x += n) { g.moveTo(x, top); g.lineTo(x, top + vh); }
+      for (let y = Math.ceil(top / n) * n; y < top + vh; y += n) { g.moveTo(a, y); g.lineTo(b, y); } g.stroke();
+    }
+    // O que já virou papel limpo não é redesenhado: apagar deixa o quadro mais leve
+    const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
+    // Rabiscos ao fundo, em paralaxe. Com a borracha perto, o que ficou para trás do corredor treme de leve
+    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 2.2 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0;
+    g.strokeStyle = t.soft; g.lineWidth = 2.5; const off = left * .55, gap = 330;
+    for (let k = Math.floor((a - off) / gap) - 1; k * gap + off < b + 100; k++) {
+      const x = k * gap + off + hash(k) * 120, y = top + 80 + hash(k + 9) * 110; if (x < a - 170 || x > b + 60) continue;
+      const kind = Math.floor(hash(k * 3.1) * 4), id = i * 100 + kind * 10 + (k & 7); let d = this.doodles.get(id); if (!d) { d = new Path2D(); this.doodle(d, i, kind, 0, 0, k & 7); this.doodles.set(id, d); }
+      const z = x + 70 < gm.v.x ? treme(k) : 0; g.translate(x + z, y - z); g.stroke(d); g.translate(-x - z, z - y);
+    }
+
+    this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
+    g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
+    g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) g.stroke(c.hatch);
+    g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) g.stroke(c.line);
+    for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + 200) { const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0; if (z) g.translate(z, 0); this.obstacle(o, t, top, gm); if (z) g.translate(-z, 0); }
+  }
+
+  // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
+  private inkTrail(gm: Game, rig: Rig, dt: number) {
+    const g = this.g, fl = gm.flow.level, life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
+    if (dt > 0) { for (const q of T) q.t += dt; if (fl > .04 && gm.v.st !== 'spawn' && gm.v.st !== 'fall') if (T.length > 70) T.shift(); T.push({ x: rig.hip.x, y: rig.hip.y + 8, t: 0 }); }
+    while (T.length && T[0].t > life) T.shift();
+    const ink = THEMES[gm.pageAt(gm.p.x)].ink, strand = (c: string, w: number, off: number, al: number) => {
+      g.strokeStyle = c; g.globalAlpha = al;
+      for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i], k = 1 - b.t / life, y = (q: typeof a) => -q.y + off * (.4 + q.t / life) + Math.sin(q.x * .045 + off) * 3 * (q.t / life); g.lineWidth = Math.max(.5, w * k); g.beginPath(); g.moveTo(a.x, y(a)); g.lineTo(b.x, y(b)); g.stroke(); }
+    };
+    if (T.length > 1) {
+      strand(cor, 4 + 11 * fl, 0, .35 + .25 * fl); if (fl > .6) strand(ink, 1.5 + 3 * fl, 13, .5); if (fl > .93) { strand(cor, 6, -14, .55); strand(ink, 2.5, -22, .45); }
+      if (fl > .93) { g.fillStyle = cor; g.globalAlpha = .6; g.beginPath(); for (let i = 0; i < T.length; i += 4) { const q = T[i], r = 1.5 + 2.5 * hash(Math.floor(q.x)), y = -q.y + (hash(Math.floor(q.x) + 3) - .5) * 60; g.moveTo(q.x + r, y); g.arc(q.x, y, r, 0, 7); } g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+  // Traços de lápis passando no fundo, sempre atrás de plataformas e obstáculos
+  private speedLines(gm: Game, a: number, b: number, top: number, vh: number, t: Theme) {
+    const g = this.g, fl = gm.flow.level, n = Math.round(fl * 16), left = this.camX - 700, span = 1700, p = gm.v;
+    if (n) {
+      g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
+      for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
+      g.stroke(); g.globalAlpha = 1;
+    }
+    if (gm.sinceMax < .5 && gm.flow.stage === MAX) { // explosão de tinta ao entrar no Flow Máximo
+      const k = gm.sinceMax / .5, r = 40 + 190 * (1 - (1 - k) ** 3), cy = -p.y - 60; g.lineWidth = 7 * (1 - k) + 1; g.globalAlpha = .8 * (1 - k);
+      for (const [c, o] of [[hexOf(this.skin), 0], [t.ink, .5]] as const) { g.strokeStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const q = (i + o) * Math.PI / 6, s = r * (.75 + .5 * hash(i + o)); this.line(p.x + Math.cos(q) * s * .55, cy + Math.sin(q) * s * .55, p.x + Math.cos(q) * s, cy + Math.sin(q) * s, i, 3); } g.stroke(); }
+      g.globalAlpha = 1;
+    }
+  }
+  // Riscos nos cantos da página enquanto durar o Flow Máximo
+  private corners(left: number, top: number, w: number, h: number, ink: string, al: number) {
+    const g = this.g; g.strokeStyle = ink; g.globalAlpha = .5 * Math.min(1, al); g.lineWidth = 4; g.beginPath();
+    for (let c = 0; c < 4; c++) { const sx = c & 1 ? -1 : 1, sy = c & 2 ? -1 : 1, x = c & 1 ? left + w : left, y = c & 2 ? top + h : top; for (let i = 0; i < 5; i++) { const d = 20 + i * 17; this.line(x + sx * d, y, x, y + sy * d * .8, c * 9 + i, 4); } }
+    g.stroke(); g.globalAlpha = 1;
+  }
+
+  private doodle(g: Path2D, page: number, k: number, x: number, y: number, s: number) {
+    const c = (cx: number, cy: number, r: number) => { g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, 6.4); };
+    if (page === 0) {
+      if (k === 0) { c(x, y, 22); for (let i = 0; i < 9; i++) { const q = i * .7; this.line(x + Math.cos(q) * 29, y + Math.sin(q) * 29, x + Math.cos(q) * 42, y + Math.sin(q) * 42, s + i, 1, g); } }
+      else if (k === 1) { this.box(x, y, 64, 48, s, g); this.line(x - 8, y, x + 32, y - 34, s + 5, 1.6, g); this.line(x + 32, y - 34, x + 72, y, s + 6, 1.6, g); this.box(x + 24, y + 20, 16, 28, s + 8, g); }
+      else if (k === 2) { g.moveTo(x, y + 20); g.arc(x + 14, y + 8, 15, 2.4, 5); g.arc(x + 38, y, 20, 3.6, 5.9); g.arc(x + 62, y + 10, 14, 4.6, 7.6); g.closePath(); }
+      else { for (let i = 1; i < 3; i++) { this.line(x + i * 22, y, x + i * 22, y + 66, s + i, 1.6, g); this.line(x, y + i * 22, x + 66, y + i * 22, s + i + 4, 1.6, g); } c(x + 33, y + 33, 7); this.line(x + 4, y + 4, x + 17, y + 17, s + 9, 1.6, g); this.line(x + 17, y + 4, x + 4, y + 17, s + 10, 1.6, g); }
+    } else if (page === 1) {
+      if (k < 2) { c(x, y, 40); c(x, y, 26); this.line(x - 54, y, x + 54, y, s, .5, g); this.line(x, y - 54, x, y + 54, s + 1, .5, g); }
+      else { this.box(x, y, 96, 58, s, g); this.line(x, y + 58, x + 96, y, s + 5, .5, g); this.line(x, y - 14, x + 96, y - 14, s + 6, .5, g); this.line(x, y - 20, x, y - 8, s + 7, .5, g); this.line(x + 96, y - 20, x + 96, y - 8, s + 8, .5, g); }
+    } else if (k < 2) { for (let i = 0; i <= 20; i++) { const q = i * Math.PI / 10, r = i % 2 ? 24 : 50; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * r * 1.2, y + Math.sin(q) * r); } }
+    else for (let i = 0; i < 4; i++) { const h = 60 + hash(s + i) * 90; this.box(x + i * 38, y + 150 - h, 34, h + 60, s + i * 5, g); }
+  }
+
+  private paths(o: Obs, make: (ink: Path2D, accent: Path2D) => void) { let p = this.obsPath.get(o); if (!p) { p = [new Path2D(), new Path2D()]; make(p[0], p[1]); this.obsPath.set(o, p); } return p; }
+  private obstacle(o: Obs, t: Theme, top: number, gm: Game) {
+    const g = this.g, w = o.x1 - o.x0, y = -o.y; g.strokeStyle = t.ink; g.lineWidth = 3.5;
+    if (o.kind === 'h') {
+      if (o.hit) { // a caixa se desfaz em pedaços em vez de ser atravessada
+        const k = o.hit - 1; if (k > .7) return; g.globalAlpha = 1 - k / .7; g.beginPath();
+        for (let i = 0; i < 9; i++) { const a = hash(o.x0 + i) * 6 + k * (6 + i), cx = o.x0 + w * hash(i + 3) + k * (260 + 330 * hash(i + 5)), cy = y - o.h * hash(i + 7) - k * (330 * hash(i + 9) + 90) + 620 * k * k, l = 9 + 10 * hash(i); this.line(cx - Math.cos(a) * l, cy - Math.sin(a) * l, cx + Math.cos(a) * l, cy + Math.sin(a) * l, i, 1); }
+        g.stroke(); g.globalAlpha = 1; return;
+      }
+      const P = this.paths(o, (a, c) => { this.box(0, -o.h, w, o.h, o.x0, a); this.line(0, -o.h, w, 0, o.x0 + 6, 1.6, a); this.line(w, -o.h, 0, 0, o.x0 + 7, 1.6, a); this.line(-3, -o.h, w + 3, -o.h, o.x0 + 9, 1.6, c); });
+      g.translate(o.x0, y); g.fillStyle = t.fill; g.fillRect(0, -o.h, w, o.h); g.stroke(P[0]); g.strokeStyle = t.accent; g.lineWidth = 5; g.stroke(P[1]); g.translate(-o.x0, -y);
+    } else if (o.kind === 'b') {
+      const k = o.hit ? o.hit - 1 : 0, b = y - o.h - 74 * (1 - Math.exp(-k * 22) * Math.cos(k * 16)); // na batida, a régua pula para cima
+      const P = this.paths(o, (a, c) => { this.box(0, -900, w, 900, o.x0, a); for (let i = 1; i < 74; i++) this.line(0, -i * 12, i % 5 ? 13 : 26, -i * 12, i, .6, a); this.line(-2, 0, w + 2, 0, o.x0 + 9, 1.6, c); });
+      g.fillStyle = t.fill; g.fillRect(o.x0, top - 10, w, b - top + 10); g.translate(o.x0, b); g.lineWidth = 2.6; g.stroke(P[0]); g.strokeStyle = t.accent; g.lineWidth = 5; g.stroke(P[1]); g.translate(-o.x0, -b);
+    }
+    if (o.hint && gm.hints) {
+      g.font = "30px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = t.paper; g.fillStyle = t.accent;
+      const hx = o.x0 - 90 + (o.kind === 'd' ? 130 : 0), hy = y - 150; g.strokeText(o.hint, hx, hy); g.fillText(o.hint, hx, hy);
+    }
+  }
+
+  // Tela de carregamento: o stick corre na ponta da barra
+  loading(rig: Rig, px: number, pct: number, dt: number, time: number) {
+    const g = this.g, t = THEMES[0], s = this.h / H, W = this.w / s, x0 = W * .2, bw = W * .6, y = 292, tip = x0 + bw * pct; this.boil = Math.floor(time * 7) % 3;
+    g.setTransform(s, 0, 0, s, 0, 0); g.lineCap = g.lineJoin = 'round'; g.fillStyle = t.paper; g.fillRect(0, 0, W, H);
+    g.strokeStyle = t.grid; g.lineWidth = 1; g.beginPath(); for (let x = 13; x < W; x += 26) { g.moveTo(x, 0); g.lineTo(x, H); } for (let k = 13; k < H; k += 26) { g.moveTo(0, k); g.lineTo(W, k); } g.stroke();
+    g.fillStyle = t.fill; g.fillRect(x0, y, bw, 22);
+    g.save(); g.beginPath(); g.rect(x0, y, bw * pct, 22); g.clip(); g.strokeStyle = hexOf(this.skin); g.lineWidth = 5; g.beginPath(); for (let x = x0 - 20; x < tip + 10; x += 9) this.line(x, y + 24, x + 14, y - 2, x, 1.4); g.stroke(); g.restore();
+    g.strokeStyle = t.ink; g.lineWidth = 4; g.beginPath(); this.box(x0, y, bw, 22, 3); g.stroke();
+    if (document.fonts.check("30px 'Caveat Brush'")) { g.fillStyle = t.ink; g.font = "32px 'Caveat Brush'"; g.textAlign = 'left'; g.fillText('Carregando', x0, y + 62); g.textAlign = 'right'; g.fillText(Math.floor(pct * 100) + '%', x0 + bw, y + 62); }
+    g.setTransform(s, 0, 0, s, (tip - px) * s, (y - 3) * s); this.stick.step(rig, null, dt); this.stick.draw(g, rig, t);
+  }
+  // Miniatura parada, usada nos cartões de jogo salvo
+  portrait(rig: Rig, px: number) {
+    const s = this.h / 136, g = this.g; g.lineCap = g.lineJoin = 'round';
+    g.setTransform(s, 0, 0, s, this.w * .56 - px * s, 124 * s); this.stick.draw(g, rig, THEMES[0]);
+  }
+
+  // ——— Apagamento ———
+  // Cada coluna do papel tem riscos de borracha com lugar fixo; eles crescem conforme a frente passa e depois viram papel limpo.
+  private limpo(gm: Game) { return Math.floor((gm.er.wiped - 128) / 30) * 30; }
+  private wipe(gm: Game, i: number, a: number, b: number, top: number, vh: number) {
+    const g = this.g, t = THEMES[i], w = gm.er.wiped, COL = 30, Z = 128, ROW = 44; if (a > w + 24) return;
+    const limpo = this.limpo(gm), fim = top + vh + 10;
+    const papel = this.papel(i, t); if (i === 2) papel.setTransform(new DOMMatrix([1 / 1.5, 0, 0, vh / 480 / 1.5, 0, top])); // a textura impressa é a mesma do fundo, no mesmo lugar
+    g.strokeStyle = papel; g.lineWidth = 47; g.beginPath();
+    for (let x = Math.max(limpo, Math.floor(a / COL) * COL - COL); x < Math.min(w + 24, b + COL); x += COL) {
+      const k = (w + 14 - x) / Z; for (let y = Math.floor(top / ROW) * ROW - ROW; y < fim + ROW; y += ROW) {
+        const h = hash(x * .137 + y * .71), q = Math.min(1, (k - h * .68) / .3); if (q <= 0) continue;
+        const up = (Math.round(y / ROW) & 1) ? 1 : -1, x0 = x - 22, y0 = y + 24 * up; g.moveTo(x0, y0); g.lineTo(x0 + 48 * q, y0 - 48 * up * q);
+      }
+    }
+    g.stroke(); const ate = Math.min(b, w - 62); if (ate <= a) return;
+    // o impresso do papel continua lá; o que era traço vira fantasma, mancha e farelo
+    g.save(); g.globalAlpha = .13; g.strokeStyle = t.ink; g.lineWidth = 4; for (const c of this.chunks) if (c.x1 > a - 5 && c.x1 < ate && c.y < fim) g.stroke(c.line);
+    g.lineWidth = 3; for (const o of gm.level.obs) { const P = this.obsPath.get(o); if (!P || o.hit || o.x1 < a || o.x1 > ate) continue; const y = -o.y - (o.kind === 'b' ? o.h : 0); g.translate(o.x0, y); g.stroke(P[0]); g.translate(-o.x0, -y); }
+    const m = this.smudges[i] ??= this.smudge(t, i);
+    for (let x = Math.floor(a / 96) * 96 - 96; x < ate; x += 96) for (let y = Math.floor(top / 104) * 104; y < fim; y += 104) { const h = hash(x * .31 + y * .17); if (h > .62 && x + 40 < ate) { g.globalAlpha = (i === 1 ? .3 : .42) * Math.min(1, (ate - x - 40) / 170); g.drawImage(m, x + h * 40, y + hash(h * 99) * 40, 120 + h * 50, 78); } }
+    g.globalAlpha = .85; g.strokeStyle = '#dd7089'; g.lineWidth = 3; g.beginPath();
+    for (const f of gm.level.floors) if (f.x1 > a && f.x0 < ate) for (let x = Math.ceil(Math.max(f.x0, a) / 19) * 19; x < Math.min(f.x1, ate); x += 19) { const h = hash(x * .77); if (h < .45) continue; const y = -f.y - 2 - (h > .85 ? 4 : 0); g.moveTo(x, y); g.quadraticCurveTo(x + 3, y - 5 * h, x + 4 + 5 * h, y - 1); }
+    g.stroke(); g.restore(); g.globalAlpha = 1;
+  }
+  private papeis: CanvasPattern[] = [];
+  private papel(i: number, t: Theme) {
+    if (this.papeis[i]) return this.papeis[i]; const c = document.createElement('canvas'), g = c.getContext('2d')!, k = 4;
+    if (i === 2) { const d = this.dots ??= this.halftone(t); c.width = d.width; c.height = d.height; g.fillStyle = t.paper; g.fillRect(0, 0, c.width, c.height); g.drawImage(d, 0, 0); }
+    else { c.width = c.height = 26 * k; g.fillStyle = t.paper; g.fillRect(0, 0, 104, 104); g.fillStyle = t.grid; g.fillRect(0, 0, 104, 2.4); g.fillRect(0, 101.6, 104, 2.4); g.fillRect(0, 0, 2.4, 104); g.fillRect(101.6, 0, 2.4, 104); }
+    const p = this.papeis[i] = this.g.createPattern(c, 'repeat')!; if (i !== 2) p.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0])); return p;
+  }
+  private smudges: HTMLCanvasElement[] = [];
+  private smudge(t: Theme, n: number) { // mancha de grafite (ou giz, na planta) com riscos de atrito
+    const c = document.createElement('canvas'); c.width = 170; c.height = 78; const g = c.getContext('2d')!; g.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { const x = 20 + hash(i + n) * 105, y = 16 + hash(i * 3 + n) * 46, l = 14 + 30 * hash(i * 7); g.globalAlpha = .035 + .05 * hash(i * 5); g.strokeStyle = t.ink; g.lineWidth = 7 + 12 * hash(i * 11); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * .4); g.stroke(); }
+    g.globalAlpha = .3; g.lineWidth = 1.3; for (let i = 0; i < 9; i++) { const x = 14 + hash(i + 40) * 100, y = 22 + hash(i + 60) * 44; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 18, y - 10, x + 34 + 12 * hash(i), y - 13); g.stroke(); } return c;
+  }
+
+  // A borracha e a mão que a segura: desenhadas uma vez, depois só giram e achatam
+  private corpo: HTMLCanvasElement | null = null;
+  private body() {
+    const c = document.createElement('canvas'), k = 2; c.width = 240 * k; c.height = 244 * k; const g = c.getContext('2d')!; g.scale(k, k); g.translate(166, 126); g.lineCap = g.lineJoin = 'round'; const INK = '#17131c', PELE = '#fff4e2';
+    const caps = (w: number, cor: string, ...P: number[][]) => { g.strokeStyle = cor; g.lineWidth = w; for (const p of P) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); } };
+    const braco = [-120, -80.2, -92, -62], palma = [-84, -58, -58, -30], polegar = [-70, -20, -44, 14, -12, 20];
+    caps(74, INK, braco); caps(84, INK, palma); caps(66, PELE, braco); caps(76, PELE, palma);
+    // corpo da borracha: ponta de baixo gasta, suja de grafite
+    const p = new Path2D(); p.moveTo(-46, -96); p.quadraticCurveTo(-50, -106, -38, -106); p.lineTo(42, -103); p.quadraticCurveTo(52, -102, 52, -92); p.lineTo(54, 62); p.quadraticCurveTo(50, 92, 22, 97); p.quadraticCurveTo(4, 103, -18, 93); p.quadraticCurveTo(-46, 84, -50, 52); p.closePath();
+    g.fillStyle = '#f58ca0'; g.fill(p); g.save(); g.clip(p);
+    g.fillStyle = '#ffb3c0'; g.fillRect(-60, 0, 22, 120); g.fillStyle = '#d9647d'; g.fillRect(36, 0, 30, 120);
+    for (let i = 0; i < 30; i++) { g.globalAlpha = .1 + .16 * hash(i); g.strokeStyle = INK; g.lineWidth = 3 + 6 * hash(i + 9); const x = -50 + 100 * hash(i + 3), y = 72 + 30 * hash(i + 5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20, y - 8); g.stroke(); } g.globalAlpha = 1;
+    g.fillStyle = '#2f6fb7'; g.fillRect(-60, -112, 124, 122); g.fillStyle = '#255a99'; g.fillRect(38, -112, 26, 122); g.fillStyle = '#fffdf6'; g.fillRect(-60, -24, 124, 13); g.fillRect(-60, -6, 124, 5); g.restore();
+    g.strokeStyle = INK; g.lineWidth = 5; g.stroke(p); g.beginPath(); g.moveTo(-49, 10); g.lineTo(53, 11); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-20, 30); g.lineTo(-8, 44); g.lineTo(-12, 56); g.moveTo(24, 26); g.lineTo(18, 38); g.stroke();
+    // dedos por cima da cinta: contorno primeiro, pele depois
+    const dedos = [[-66, -84, 6, -90, 34, -80], [-66, -62, 14, -66, 42, -56], [-66, -40, 12, -42, 38, -33]]; for (const d of dedos) { caps(28, INK, d); caps(20, PELE, d); } caps(30, INK, polegar); caps(22, PELE, polegar); caps(60, PELE, [-88, -60, -74, -48]);
+    g.strokeStyle = INK; g.lineWidth = 2.5; for (const [x, y] of [[30, -86], [38, -62], [34, -39]]) { g.beginPath(); g.arc(x, y, 6, -1.2, 1); g.stroke(); } return c;
+  }
+  private eraser(gm: Game, left: number) {
+    const E = gm.era, e = gm.er, g = this.g; if (!E.on || e.x < left - 90 || E.end > 2.2) return; const c = this.corpo ??= this.body();
+    const k = .9 + .2 * E.danger * (E.end >= 0 ? .4 : 1), fim = E.end >= 0 ? 0 : 1; // na cena final o centro fica sobre o desenho
+    g.save(); g.translate(e.x - 50 * k * fim, -e.y); g.globalAlpha = .13; g.fillStyle = '#000'; g.beginPath(); g.ellipse(-4, 14, 60 * k, 104 * k, e.tilt * Math.PI / 180, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.rotate(e.tilt * Math.PI / 180); g.scale(k * (1 + .07 * e.squash), k * (1 - .09 * e.squash)); g.strokeStyle = '#17131c'; g.lineWidth = 74; g.beginPath(); g.moveTo(-640, -420); g.lineTo(-100, -67); g.stroke(); g.strokeStyle = '#fff4e2'; g.lineWidth = 66; g.stroke();
+    g.drawImage(c, -166, -126, 240, 244); g.stroke(); g.restore();
+  }
+  // Marcas de tinta na borda esquerda, longe do caminho
+  private marks(left: number, top: number, vh: number, ink: string, d: number) {
+    const g = this.g; g.fillStyle = ink; g.globalAlpha = .5 * d; g.beginPath();
+    for (let i = 0; i < 30; i++) { const baixo = i & 1, q = hash(i * 5 + 1), a = (baixo ? -1 : 1) * 1.5 * hash(i * 3 + 2), l = 95 * q * q * d, r = (15 * (1 - q) + 2.2) * (.4 + .6 * d), x = left + Math.cos(a) * l, y = (baixo ? top + vh : top + 60) + Math.sin(a) * l; g.moveTo(x + r * 1.5, y); g.ellipse(x, y, r * (1 + q), r * .62, a, 0, 7); } // respingo que nasce no canto
+    g.fill(); g.globalAlpha = 1;
+  }
+
+  // ——— Derrota: o corpo some risco a risco; o acessório resiste um instante a mais ———
+  private folha: HTMLCanvasElement | null = null;
+  private vanish(gm: Game, rig: Rig, t: Theme, s: number, left: number, top: number) {
+    const T = gm.era.end, p = gm.v, g = this.g, W = 270, HH = 220, c = this.folha ??= document.createElement('canvas'), w = Math.ceil(W * s), h = Math.ceil(HH * s); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const q = c.getContext('2d')!, ox = p.x - 160, oy = -p.y - 175, sujo = Math.min(1, Math.max(0, (T - .5) / .8));
+    if (sujo > 0) { const m = this.smudges[gm.pageAt(p.x)] ??= this.smudge(t, gm.pageAt(p.x)); g.globalAlpha = .7 * sujo; g.drawImage(m, p.x - 80, -p.y - 100, 165, 60); g.drawImage(m, p.x - 70, -p.y - 55, 150, 60); g.globalAlpha = 1; }
+    for (const parte of [1, 2]) {
+      const k = parte === 1 ? (T - .4) / .8 : (T - 1.32) / .36; if (k >= 1.05) continue; const cai = parte === 2 && T > 1.05 ? Math.min(16, 120 * (T - 1.05) ** 2) : 0;
+      q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, w, h); q.setTransform(s, 0, 0, s, -ox * s, -oy * s); q.lineCap = q.lineJoin = 'round'; this.stick.draw(q, rig, t, parte);
+      if (k > 0) { q.globalCompositeOperation = 'destination-out'; q.lineWidth = 21; q.beginPath(); const N = 11; for (let i = 0; i < N; i++) { const u = Math.min(1, (k - hash(i + parte * 3) * .3 - i / N * .4) / .3); if (u <= 0) continue; const y = -p.y - 128 + i * 13.5, a = p.x - 125, b = a + 215 * u; q.moveTo(a, y + 16); q.lineTo(b, y + 16 - 30 * u); } q.stroke(); }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, (ox - left) * s, (oy + cai - top) * s); g.restore();
+    }
+  }
+}
