@@ -2,7 +2,7 @@ import '@fontsource/caveat-brush/latin-400.css';
 import '@fontsource/patrick-hand/latin-400.css';
 import './style.css';
 import { Game } from './game';
-import { bindInput } from './input';
+import { bindInput, type Dir } from './input';
 import { Renderer } from './render';
 import { Animator, type Rig } from './skeleton';
 import { carregar, music, perseguir, setVolume, sfx } from './audio';
@@ -79,7 +79,7 @@ function idleMoves() {
   nextMove = time + (c ? 1.25 : 2.6); if (moveN++ % 2 && !c) game.p.swipe('down'); else if (c && moveN % 3 === 0) { if (game.p.st === 'run') game.p.swipe('up'); } else flip();
 }
 
-function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; hud.hidden = true; ui.show('pause'); } }
+function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; game.esquece(); hud.hidden = true; ui.show('pause'); } }
 function finish() {
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), x = Math.min(g.p.x, g.level.end), pct = Math.max(0, Math.min(100, Math.floor(x / g.level.end * 100))), antes = s?.record ?? 0, novo = !!s && g.score > antes;
   if (s) { s.record = Math.max(s.record, g.score); s.pct = Math.max(s.pct, pct); s.combo = Math.max(s.combo, g.best); s.runs++; persist(); }
@@ -89,7 +89,8 @@ function finish() {
 function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; persist(); } }
 $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
-bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], d => { if (mode === 'play') game.swipe(d); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
+const gestos: { d: Dir; hora: number }[] = []; // esperam o próximo quadro, que os encaixa no passo certo da física
+bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
 stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell') && game.overT > .4) finish(); }); // toque pula a cena
 addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', pause); addEventListener('blur', pause);
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause' && ui.screen === 'pause') { sfx.ui('ui_confirm'); mode = 'pause'; $('ui').querySelector<HTMLElement>('[data-a="voltar-jogo"]')?.click(); } } });
@@ -129,7 +130,8 @@ function abre(dt: number) {
 
 let errors = 0, quadro = 0;
 // Um quadro: física em passos fixos, animação e desenho no instante exato entre dois passos
-function tick(dt: number) {
+function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o gesto vale desde o começo do quadro
+  if (gestos.length) { if (mode === 'play') for (const q of gestos) game.toque(q.d, agora ? Math.max(0, Math.min(.25, (agora - q.hora) / 1000)) : dt); gestos.length = 0; }
   view.skin = ui.skin;
   if (mode === 'volta') contagem(dt);
   if (mode !== 'pause' && mode !== 'volta') {
@@ -178,7 +180,8 @@ const q = new URLSearchParams(location.search), api = { tick, start, view, anim:
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });
 else {
-  let step = (dt: number) => tick(dt), probe: ((raw: number, cpu: number) => void) | null = null;
-  if (q.has('dev')) void import('./dev').then(d => { const h = d.open(api, q.get('dev') === 'play'); step = h.step; probe = h.probe; });
-  requestAnimationFrame(function loop(t) { const dt = clock(t), a = performance.now(); step(dt); adapt(); probe?.(HIST[hi], performance.now() - a); requestAnimationFrame(loop); });
+  let step = (dt: number, agora = 0) => tick(dt, agora), probe: ((raw: number, cpu: number) => void) | null = null;
+  if (q.get('dev') === 'balanco') void import('./painel-balanco').then(d => d.abre());
+  else if (q.has('dev')) void import('./dev').then(d => { const h = d.open(api, q.get('dev') === 'play'); step = h.step; probe = h.probe; });
+  requestAnimationFrame(function loop(t) { const dt = clock(t), a = performance.now(); step(dt, t); adapt(); probe?.(HIST[hi], performance.now() - a); requestAnimationFrame(loop); });
 }

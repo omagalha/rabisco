@@ -33,11 +33,11 @@ export function open(api: Api, play: boolean) {
     btn('Pausar', b => { c.paused = !c.paused; b.textContent = c.paused ? 'Continuar' : 'Pausar'; }); btn('Avançar 1 quadro', () => { c.paused = true; one(1 / 60); }); btn('Ossos e apoios', () => { c.bones = !c.bones; }); btn('Recomeçar', load);
     document.getElementById('stage')!.append(ui);
   }
-  const one = (dt: number) => { api.tick(dt * c.scale); if (play && api.game.over && (api.game.over === 'win' || api.game.overT > 2.6)) load(); };
+  const one = (dt: number, agora = 0) => { api.tick(dt * c.scale, c.scale === 1 ? agora : 0); if (play && api.game.over && (api.game.over === 'win' || api.game.overT > 2.6)) load(); };
   let started = !play;
-  const step = (dt: number) => {
+  const step = (dt: number, agora = 0) => {
     if (!started) { api.tick(dt); if (api.mode === 'menu') { started = true; load(); } return; }
-    if (!c.paused) { if (c.fps) { owed += dt; const want = c.fps < 0 ? (Math.random() < .15 ? .05 : 1 / 60) : 1 / c.fps; if (owed >= want * .98) { const d = c.fps > 0 && want < dt ? want : owed; for (let k = 0; k < Math.max(1, Math.round(owed / d)); k++) one(d); owed = 0; } } else one(dt); } else api.tick(0);
+    if (!c.paused) { if (c.fps) { owed += dt; const want = c.fps < 0 ? (Math.random() < .15 ? .05 : 1 / 60) : 1 / c.fps; if (owed >= want * .98) { const d = c.fps > 0 && want < dt ? want : owed; for (let k = 0; k < Math.max(1, Math.round(owed / d)); k++) one(d); owed = 0; } } else one(dt, agora); } else api.tick(0);
     if (c.bones) bones();
   };
   function bones() {

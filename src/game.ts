@@ -4,6 +4,7 @@ import type { Dir } from './input';
 import { Flow, MAX, NOTAS, type Nota } from './flow';
 import { NOME, type Move } from './parkour';
 import { sfx } from './audio';
+import { REGRAS } from './regras';
 import { DERROTA, Eraser, type Pose } from './eraser';
 import { THEMES } from './render';
 
@@ -32,10 +33,15 @@ export class Game {
     this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a);
   }
   // Avança o tempo real em passos fixos e devolve o jogador interpolado entre os dois últimos
+  // Cada gesto entra no passo da física em que o dedo de fato o fez, e não no começo do próximo quadro: 30 ou 120 quadros dão o mesmo resultado
+  private fila: { d: Dir; idade: number; ficou: boolean }[] = []; // idade = há quantos segundos o dedo fez o gesto
+  toque(d: Dir, idade: number) { if (!this.over) this.fila.push({ d, idade, ficou: false }); }
+  esquece() { this.fila.length = 0; }
   advance(dt: number) {
-    this.acc = Math.min(this.acc + dt, .1); const w = this.was, p = this.p; // travou? descarta o excesso em vez de acelerar o jogo
-    while (this.acc >= STEP - 1e-9) { this.acc -= STEP; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; const e = this.era, o = this.erWas; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.update(STEP); }
-    this.blend(Math.max(0, this.acc / STEP));
+    for (const q of this.fila) if (q.ficou) q.idade += dt;
+    this.acc = Math.min(this.acc + dt, REGRAS.quadroMaximo + STEP); const w = this.was, p = this.p; // travou? descarta o excesso em vez de acelerar o jogo
+    while (this.acc >= STEP - 1e-9) { while (this.fila.length && this.fila[0].idade > this.acc - STEP + 1e-9) this.swipe(this.fila.shift()!.d); this.acc -= STEP; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; const e = this.era, o = this.erWas; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.update(STEP); }
+    for (const q of this.fila) q.ficou = true; this.blend(Math.max(0, this.acc / STEP));
   }
   private blend(a: number) {
     const w = this.was, p = this.p, v = this.v, same = w.serial === p.serial, near = Math.abs(p.x - w.x) < 40 && Math.abs(p.y - w.y) < 40, k = near ? a : 1; this.alpha = a;
@@ -167,7 +173,7 @@ export class Game {
     // Momento do realce: ponto mais alto do mortal, meio do dash, topo da corrida na parede
     if (!this.over && this.apice !== p.serial && (!p.cur || (p.cur.perfect && p.cur.fino)) && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect && p.nextObs()?.fino) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
     if (!this.fallSom && p.t > .1) { const v = -p.vy, h = p.y - p.floor.y + FUNDO; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
-    if (this.over !== 'win') this.era.update(p, dt);
+    this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
     const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);

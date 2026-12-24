@@ -1,12 +1,9 @@
+import { REGRAS } from './regras';
 import type { Player } from './physics';
 // A borracha: decide a distância real da perseguição e move o corpo com peso. Todo o equilíbrio fica aqui.
 export const FASES = ['Seguro', 'Atenção', 'Perigo', 'Crítico'] as const;
 export type Modo = 'segue' | 'apaga' | 'bote' | 'recua' | 'cerca' | 'fim';
-export const LONGE = 440, MINIMO = 40;         // folga máxima, e a menor folga possível sem derrota
-const LIMITE = [1e9, 330, 200, 90];            // entra em cada fase quando a folga fica abaixo disto
-const ERRO = 95, PAREDE = 60, PRESSAO = 335, FOLEGO = 4;    // custo na hora do erro, custo por segundo correndo abaixo do normal, alívio por segundo
-const AVISO = 1.2;                             // segundos no Crítico antes de um erro poder ser o último
-const FUGA = [1, 1, 1.1, 1.25, 1.5];           // o Flow multiplica o quanto cada acerto afasta a borracha
+const { longe: LONGE, minimo: MINIMO, limites: LIMITE, erro: ERRO, parede: PAREDE, pressao: PRESSAO, folego: FOLEGO, aviso: AVISO, fuga: FUGA, climax: CLIMAX } = REGRAS.borracha;
 export const DERROTA = 2.1;                    // duração da cena final
 // Jeito de esfregar por fase: vezes por segundo, altura, largura e inclinação
 const RUB = [[1.2, 46, 9, 9], [1.75, 58, 14, 12], [2.6, 74, 22, 15], [3.3, 66, 17, 18]];
@@ -24,10 +21,12 @@ export class Eraser implements Pose {
   private seen(d: number) { return 30 + Math.max(60, this.room - 88) * clamp(d / LONGE) ** .85; }
   private mode(m: Modo) { this.modo = m; this.tModo = 0; }
 
+  teto = LONGE; // folga máxima neste ponto da fase
+  progresso(k: number) { this.teto = LONGE + (CLIMAX.longe - LONGE) * clamp((k - CLIMAX.de) / (CLIMAX.ate - CLIMAX.de)); }
   hit(perfeito: boolean, recuo: number, stage: number) {
     this.streak = perfeito ? this.streak + 1 : 0; let r = recuo * FUGA[stage];
     if (this.fase >= 2 && perfeito) r += 9 * Math.min(4, this.streak); // sequência perfeita tira do sufoco
-    this.gap = Math.min(LONGE, this.gap + r); if (perfeito && this.fase > 0) { this.mode('recua'); this.ov -= 70; }
+    this.gap = Math.min(this.teto, this.gap + r); if (perfeito && this.fase > 0) { this.mode('recua'); this.ov -= 70; }
   }
   // Um erro só derrota quem já estava no Crítico e teve tempo de ver o aviso
   miss(parede = false) {
@@ -44,7 +43,7 @@ export class Eraser implements Pose {
       else {
         const preso = p.st === 'wall' && this.fase === 3 && this.tFase >= AVISO; // parado na parede, ela chega: mas só depois do aviso
         if (!this.doomed && p.st !== 'fall') { const min = preso ? 0 : MINIMO; if (this.gap > min) this.gap = Math.max(min, this.gap - p.perda * PRESSAO * dt); if (preso && this.gap <= 0) this.doomed = true; }
-        if (!this.doomed && p.st !== 'wall') this.gap = Math.min(LONGE, this.gap + FOLEGO * dt);
+        if (!this.doomed && p.st !== 'wall') this.gap = this.gap > this.teto ? Math.max(this.teto, this.gap - 14 * dt) : Math.min(this.teto, this.gap + FOLEGO * dt); // encosta devagar, nunca num salto
       }
       let n = 0; while (n < 3 && this.gap <= LIMITE[n + 1] + (this.fase > n ? 14 : 0)) n++;
       if (n !== this.fase) { const a = this.fase; this.fase = n; this.tFase = 0; this.onFase(n, a); }
