@@ -24,7 +24,7 @@ export class Renderer {
   nivel = 0; setNivel(n: number) { if (n === this.nivel) return; this.nivel = n; graficos(n); this.resize(); }
   cam = new Camera(); menu = false; quality = 1; private cw = 0; private ch = 0;
   private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new Map<Obs, Path2D[]>(); private dots: HTMLCanvasElement | null = null;
-  stick = new Stick(); tremor = true; private trail: (Pt & { t: number })[] = []; private time = 0;
+  stick = new Stick(); tremor = true; calmo = false; private trail: (Pt & { t: number })[] = []; private time = 0;
   constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
   resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min([2, 1.5, 1][this.nivel], devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
   get skin() { return this.stick.skin; } set skin(s: Skin) { this.stick.skin = s; }
@@ -40,8 +40,9 @@ export class Renderer {
 
   draw(gm: Game, rig: Rig, dt: number, time: number, focus = 0, close = 1) {
     const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; this.menu = close > 1.5; if (this.built !== lv) this.build(lv);
+    if (this.calmo) gm.kick = gm.impX = gm.impY = 0;
     const K = this.cam; K.update(gm, p, this.w / this.h, !focus, dt);
-    const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor ? 1 : 0, sh = gm.shake * .2 * tr;
+    const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor && !this.calmo ? 1 : 0, sh = gm.shake * .2 * tr;
     const left = K.x - vw * (focus || K.focus) + K.ix * tr + Math.sin(time * 61) * sh, top = -K.y - GROUND * vh / H - K.iy * tr + Math.sin(time * 47 + 1) * sh, right = left + vw;
     g.setTransform(s, 0, 0, s, -left * s, -top * s); g.lineCap = g.lineJoin = 'round';
 
@@ -63,7 +64,7 @@ export class Renderer {
     this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else if (!caiu) this.stick.draw(g, rig, th); g.restore();
 
     const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
-    g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
+    g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9 && !this.calmo) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
     if (p.st === 'wall' && p.t > .1 && !gm.over) { const k = 5 * Math.sin(time * 9), x = p.x - 34, y = -p.y - 132; g.font = "34px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = th.paper; g.fillStyle = th.accent; g.strokeText('↑ escale!', x, y + k); g.fillText('↑ escale!', x, y + k); }
     g.textAlign = 'center';
     for (const q of gm.pops) if (q.nota) { // precisão em destaque, nome da manobra discreto embaixo
@@ -125,7 +126,7 @@ export class Renderer {
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
     let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
     fundo(g, i, this.w, this.h, this.cam.x, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.nivel < 2) this.fx(gm, t, a, b); if (i === 2) this.onoma(gm, a, b);
-    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
+    const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
@@ -151,13 +152,13 @@ export class Renderer {
   }
   // Traços de lápis passando no fundo, sempre atrás de plataformas e obstáculos
   private speedLines(gm: Game, a: number, b: number, top: number, vh: number, t: Theme) {
-    const g = this.g, fl = gm.flow.level, n = Math.round(fl * (this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
+    const g = this.g, fl = gm.flow.level, n = Math.round(fl * (this.calmo ? 4 : this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
     if (n) {
       g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
       g.stroke(); g.globalAlpha = 1;
     }
-    if (gm.sinceMax < .8 && gm.ondaX && this.nivel < 2) { // onda de tinta que varre a página, por trás de tudo
+    if (gm.sinceMax < .8 && gm.ondaX && this.nivel < 2 && !this.calmo) { // onda de tinta que varre a página, por trás de tudo
       const k = gm.sinceMax / .8, r = 60 + 1000 * (1 - (1 - k) ** 2); g.strokeStyle = hexOf(this.skin); for (const [d, w, al] of [[0, 70, .2], [-60, 14, .34], [-96, 6, .3]]) if (r + d > 0) { g.globalAlpha = al * (1 - k); g.lineWidth = w; g.beginPath(); g.arc(gm.ondaX, -gm.ondaY, r + d, 0, 7); g.stroke(); } g.globalAlpha = 1;
     }
     if (gm.sinceMax < .5 && gm.flow.stage === MAX) { // explosão de tinta ao entrar no Flow Máximo
@@ -225,17 +226,8 @@ export class Renderer {
     }
   }
 
-  // Tela de carregamento: o stick corre na ponta da barra
-  loading(rig: Rig, px: number, pct: number, dt: number, time: number) {
-    const g = this.g, t = THEMES[0], s = this.h / H, W = this.w / s, x0 = W * .2, bw = W * .6, y = 292, tip = x0 + bw * pct; this.boil = Math.floor(time * 7) % 3;
-    g.setTransform(s, 0, 0, s, 0, 0); g.lineCap = g.lineJoin = 'round'; g.fillStyle = t.paper; g.fillRect(0, 0, W, H);
-    g.strokeStyle = t.grid; g.lineWidth = 1; g.beginPath(); for (let x = 13; x < W; x += 26) { g.moveTo(x, 0); g.lineTo(x, H); } for (let k = 13; k < H; k += 26) { g.moveTo(0, k); g.lineTo(W, k); } g.stroke();
-    g.fillStyle = t.fill; g.fillRect(x0, y, bw, 22);
-    g.save(); g.beginPath(); g.rect(x0, y, bw * pct, 22); g.clip(); g.strokeStyle = hexOf(this.skin); g.lineWidth = 5; g.beginPath(); for (let x = x0 - 20; x < tip + 10; x += 9) this.line(x, y + 24, x + 14, y - 2, x, 1.4); g.stroke(); g.restore();
-    g.strokeStyle = t.ink; g.lineWidth = 4; g.beginPath(); this.box(x0, y, bw, 22, 3); g.stroke();
-    if (document.fonts.check("30px 'Caveat Brush'")) { g.fillStyle = t.ink; g.font = "32px 'Caveat Brush'"; g.textAlign = 'left'; g.fillText('Carregando', x0, y + 62); g.textAlign = 'right'; g.fillText(Math.floor(pct * 100) + '%', x0 + bw, y + 62); }
-    g.setTransform(s, 0, 0, s, (tip - px) * s, (y - 3) * s); this.stick.step(rig, null, dt); this.stick.draw(g, rig, t);
-  }
+  // A borracha sozinha, para a abertura
+  borracha() { return this.corpo ??= this.body(); }
   // Miniatura parada, usada nos cartões de jogo salvo
   portrait(rig: Rig, px: number) {
     const s = this.h / 136, g = this.g; g.lineCap = g.lineJoin = 'round';

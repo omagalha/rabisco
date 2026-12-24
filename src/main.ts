@@ -8,95 +8,150 @@ import { Animator, type Rig } from './skeleton';
 import { carregar, music, perseguir, setVolume, sfx } from './audio';
 import { Hud } from './hud';
 import { hexOf } from './skins';
-import { active, cfg, persist } from './save';
-import { UI } from './ui';
-import { kitPronto, preparar } from './cenario';
+import { active, calmo, cfg, persist } from './save';
+import { UI, type Pose } from './ui';
+import { kitPronto, paginaPronta, preparar } from './cenario';
+import { logotipo, vestir } from './traco';
+import { Tutorial } from './tutorial';
+import { metros } from './medidas';
+import type { Skin } from './skins';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const stage = $('stage'), hud = $('hud'), fill = $('bar').firstElementChild as HTMLElement;
+const stage = $('stage'), hud = $('hud'), abertura = $('abertura'), logo0 = $<HTMLCanvasElement>('logo0'), espia = $<HTMLCanvasElement>('espia'); vestir(stage);
 const view = new Renderer($<HTMLCanvasElement>('c'));
-let rotated = false, mode: 'boot' | 'menu' | 'play' | 'pause' | 'end' | 'lab' = 'boot', game: Game, anim: Animator, rig: Rig, time = 0; const planted = [false, false];
+let rotated = false, mode: 'boot' | 'menu' | 'play' | 'pause' | 'volta' | 'end' | 'lab' = 'boot', game: Game, anim: Animator, rig: Rig, time = 0; const planted = [false, false];
 
 // Em pé, a tela inteira gira 90°: funciona mesmo com a rotação do celular travada.
 function fit() {
-  const w = innerWidth, h = innerHeight; rotated = h > w;
+  const w = innerWidth, h = innerHeight, antes = rotated; rotated = h > w; if (antes !== rotated) pause(); // virou o aparelho no meio da corrida: espera o jogador
+  const L = Math.max(w, h), A = Math.min(w, h); stage.style.setProperty('--u', Math.max(.78, Math.min(1.75, A / 390, L / 740)).toFixed(3)); stage.toggleAttribute('data-gira', rotated);
   stage.style.width = (rotated ? h : w) + 'px'; stage.style.height = (rotated ? w : h) + 'px';
   stage.style.transform = rotated ? `translateX(${w}px) rotate(90deg)` : 'none'; view.resize(rotated ? h : w, rotated ? w : h);
 }
 function start(g: Game, chase = true) { game = g; g.era.on = chase; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
-const meter = new Hud(); let shown = -1;
+const meter = new Hud(), tutorial = new Tutorial($('bilhete'), $('gesto'));
 let auto = 0, graf = -1; // no automático, o nível desce sozinho se o aparelho não acompanhar
-const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; if (graf !== cfg.graficos) { graf = cfg.graficos; auto = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0; before = slowFor = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto); view.resize(); } };
+const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; view.calmo = calmo(); stage.toggleAttribute('data-calmo', view.calmo); if (graf !== cfg.graficos) { graf = cfg.graficos; auto = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0; before = slowFor = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto); view.resize(); } };
 
+// Uma folha passa por cima e revela a cena nova já em andamento
+function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
 const ui = new UI($('ui'), {
-  play() { sfx.recomeca(); const s = active(); start(new Game(false, !s?.tut)); mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin)); },
-  resume() { mode = 'play'; ui.show(''); hud.hidden = false; },
-  quit: lobby,
-  changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') flip(); },
-  portrait(cv, skin) {
-    const v = new Renderer(cv, false), a = new Animator(), g = new Game(true, false, '9999'); v.skin = skin; let r = a.update(g.v, 0);
-    for (let i = 0; i < 52; i++) { g.advance(1 / 60); r = a.update(g.v, 1 / 60); v.stick.step(r, g.level, 1 / 60); }
-    v.resize(cv.clientWidth, cv.clientHeight); v.portrait(r, g.v.x);
-  },
+  play() { sfx.recomeca(); passaFolha(); const s = active(), aula = !s?.tut; start(new Game(false, aula)); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
+  resume() { ui.show(''); hud.hidden = false; mode = 'volta'; voltaT = 0; voltaN = 0; },
+  quit() { passaFolha(); lobby(); },
+  changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') game.troca(hexOf(ui.skin)); },
+  pose, nivel: () => view.nivel,
 });
+// Retomada: três riscos rápidos com o mundo parado, e só então a corrida e os gestos voltam
+let voltaT = 0, voltaN = 0;
+function contagem(dt: number) {
+  voltaT += dt; const n = Math.floor(voltaT / .33) + 1; if (n !== voltaN) { voltaN = n; $('retoma').innerHTML = n <= 3 ? `<span>${4 - n}</span>` : ''; }
+  if (n > 3) { mode = 'play'; game.scale = .1; } // o tempo reabre suave, em uns 100 ms
+}
+// Miniaturas: cada personagem é desenhado uma vez só, um por quadro, e guardado
+const MINIS = new Map<string, HTMLCanvasElement>();
+function miniatura(k: string) {
+  let c = MINIS.get(k); if (c) return c; const skin = JSON.parse(k) as Skin; c = document.createElement('canvas');
+  const v = new Renderer(c, false), a = new Animator(), g = new Game(true, false, '9999'); v.skin = skin; let r = a.update(g.v, 0);
+  for (let i = 0; i < 52; i++) { g.advance(1 / 60); r = a.update(g.v, 1 / 60); v.stick.step(r, g.level, 1 / 60); }
+  const d = Math.min(2, devicePixelRatio || 1); v.resize(152 / d * 1.25, 168 / d * 1.25); v.portrait(r, g.v.x); MINIS.set(k, c); return c;
+}
+function pintaMinis() {
+  const l = $('ui').querySelectorAll<HTMLCanvasElement>('.tela:not(.sai) canvas[data-mini]:not([data-ok])'); let nova = false;
+  for (const c of l) { const k = c.dataset.mini!; if (!MINIS.has(k)) { if (nova) break; nova = true; } const m = miniatura(k), e = Math.min(c.width / m.width, c.height / m.height) * 1.16; c.getContext('2d')!.drawImage(m, (c.width - m.width * e) / 2, c.height - m.height * e * .98, m.width * e, m.height * e); c.dataset.ok = '1'; }
+}
 // Um som por toque: confirmar, voltar, virar página (abrir outra tela) ou clique simples
-const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { jogar: 'ui_confirm', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
+const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { jogar: 'ui_confirm', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
 $('ui').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) sfx.ui(SOM[b.dataset.a?.split(':')[0] ?? ''] ?? 'ui_click'); }, true);
 
 // Página inicial: o stick corre numa pista vazia e faz manobras de vez em quando
 let fimT = 0, nextMove = 2.5, moveN = 0;
 function flip() { if (game.p.st === 'run') { game.p.swipe('up'); game.p.trick = true; } }
-function lobby() { start(new Game(true, false, '400000'), false); mode = 'menu'; hud.hidden = true; ui.show('home'); }
+function lobby() { start(new Game(true, false, '400000'), false); mode = 'menu'; hud.hidden = true; tutorial.comeca(false); ui.show('home'); }
+let andar: (() => void) | null = null; // guarda o Flow de verdade enquanto o personagem descansa na personalização
+function pose(p: Pose) {
+  const f = game.flow; if (p === 'parar') { if (!andar) { const u = f.update; andar = () => { f.update = u; f.mult = .55; }; f.update = () => { f.mult = 0; }; f.mult = 0; } if (game.p.st !== 'idle') game.p.set('idle'); return; }
+  andar?.(); andar = null; if (game.p.st === 'idle') game.p.set('run'); nextMove = p === 'saltar' ? time + .1 : time + 2.6;
+}
 function idleMoves() {
-  if (time < nextMove) return; nextMove = time + 2.6;
-  if (moveN++ % 2) game.p.swipe('down'); else flip();
+  const c = ui.screen === 'skin'; if (c && ui.pose === 'parar') { if (game.p.st === 'run') game.p.set('idle'); return; } if (time < nextMove) return;
+  if (c && ui.pose === 'correr') { nextMove = time + 1; return; }
+  nextMove = time + (c ? 1.25 : 2.6); if (moveN++ % 2 && !c) game.p.swipe('down'); else if (c && moveN % 3 === 0) { if (game.p.st === 'run') game.p.swipe('up'); } else flip();
 }
 
-function pause() { if (mode === 'play' && !game.over) { mode = 'pause'; hud.hidden = true; ui.show('pause'); } }
+function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; hud.hidden = true; ui.show('pause'); } }
 function finish() {
-  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), pct = Math.min(100, Math.floor(g.p.x / g.level.end * 100)), novo = !!s && g.score > s.record;
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), x = Math.min(g.p.x, g.level.end), pct = Math.max(0, Math.min(100, Math.floor(x / g.level.end * 100))), antes = s?.record ?? 0, novo = !!s && g.score > antes;
   if (s) { s.record = Math.max(s.record, g.score); s.pct = Math.max(s.pct, pct); s.combo = Math.max(s.combo, g.best); s.runs++; persist(); }
-  ui.end(g.over === 'win' ? 'Escapou!' : g.over === 'fell' ? 'CAIU!' : 'APAGADO!', `${g.motivo ? g.motivo + '\n' : ''}${pct}% da fase · ${g.score} pontos\n${novo ? 'Novo recorde!' : `Recorde ${s?.record ?? g.score}`}\nMaior combo ${g.best}\n${g.notas[3]} perfeito${g.notas[3] === 1 ? '' : 's'} · ${g.notas[2]} ótimo${g.notas[2] === 1 ? '' : 's'} · ${g.notas[1]} ${g.notas[1] === 1 ? 'bom' : 'bons'}`);
+  if (g.tutDone) fimDaAula();
+  ui.end({ tipo: g.over as 'win' | 'caught' | 'fell', motivo: g.motivo, pontos: g.score, recorde: Math.max(antes, g.score), novo, combo: g.best, notas: [...g.notas], erros: g.errors, dist: metros(x), total: metros(g.level.end), tempo: g.tempo, pct });
 }
+function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; persist(); } }
+$('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
 bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], d => { if (mode === 'play') game.swipe(d); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
 stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell') && game.overT > .4) finish(); }); // toque pula a cena
-addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', pause); addEventListener('blur', pause);
+addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause' && ui.screen === 'pause') { sfx.ui('ui_confirm'); mode = 'pause'; $('ui').querySelector<HTMLElement>('[data-a="voltar-jogo"]')?.click(); } } });
+// Nenhum gesto do navegador durante o jogo: zoom de pinça, menu de toque longo, arrastar a página
+for (const e of ['gesturestart', 'contextmenu', 'dragstart']) document.addEventListener(e, x => x.preventDefault());
+document.addEventListener('touchmove', e => { if (rotated || !(e.target as HTMLElement).closest?.('.rola')) e.preventDefault(); }, { passive: false });
+// Com a tela girada por código, a rolagem do navegador usaria o eixo errado: aqui ela é feita à mão, com um pouco de inércia
+{ let el: HTMLElement | null = null, x = 0, v = 0, andou = 0, raf = 0;
+  $('ui').addEventListener('pointerdown', e => { cancelAnimationFrame(raf); el = rotated ? (e.target as HTMLElement).closest<HTMLElement>('.rola') : null; x = e.clientX; v = andou = 0; });
+  addEventListener('pointermove', e => { if (!el) return; const d = e.clientX - x; x = e.clientX; el.scrollTop += d; v = v * .5 + d * .5; andou += Math.abs(d); });
+  const solta = () => { const a = el; el = null; if (!a) return; const f = () => { a.scrollTop += v; v *= .94; if (Math.abs(v) > .3) raf = requestAnimationFrame(f); }; f(); }; addEventListener('pointerup', solta); addEventListener('pointercancel', solta);
+  $('ui').addEventListener('click', e => { if (rotated && andou > 12) { e.stopPropagation(); e.preventDefault(); } }, true); }
 
-// Carregamento: a barra segue as fontes de verdade, com um tempo mínimo para a corrida aparecer
-let bootT = 0, ready = 0, pct = 0; const FONTS = ['Caveat Brush', 'Patrick Hand'];
+// Abertura: página em branco, o lápis desenha o nome, o corredor entra, a borracha espia, o menu chega.
+// Quem já jogou vê uma versão curta. Um toque pula. Ela nunca espera mais do que o carregamento de verdade.
+let bootT = 0, bootReal = 0, ready = 0, pular = false; const FONTS = ['Caveat Brush', 'Patrick Hand'], volta = (() => { try { return !!localStorage.getItem('rabisco.visto'); } catch { return false; } })();
 for (const f of FONTS) void document.fonts.load(`20px '${f}'`).catch(() => null).then(() => ready++);
+abertura.addEventListener('pointerdown', () => { pular = true; });
+const curva = (v: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+function abre(dt: number) {
+  bootReal += dt; const letras = ready >= FONTS.length || bootReal > 4; if (letras && (kitPronto() || bootReal > 5)) { if (!paginaPronta(0)) preparar(); } // fontes primeiro: os cenários têm texto
+  const cena = letras && (paginaPronta(0) || bootReal > 8), dur = volta || view.calmo ? .85 : 2.5; if (letras) bootT += dt * (pular ? 6 : 1); if (!cena) bootT = Math.min(bootT, dur * .5); const u = Math.min(1, bootT / dur);
+  if (letras) { // nasce no centro e vai para o lugar do menu antes de o corredor chegar
+    const p = $('pouso'), L = stage.clientWidth, w0 = Math.min(L * .62, p.offsetWidth * 1.75), k = volta ? 1 : curva(u, .56, .74), w = w0 + (p.offsetWidth - w0) * k, x0 = (L - w0) / 2, y0 = stage.clientHeight * .44 - w0 * 95 / 560;
+    logo0.style.width = w + 'px'; logo0.style.transform = `translate(${x0 + (p.offsetLeft - x0) * k}px,${y0 + (p.offsetTop - y0) * k}px)`;
+  }
+  if (letras) logotipo(logo0, view.calmo ? 1 : volta ? curva(u, 0, .75) : Math.min(1, u / .6));
+  if (cena) {
+    abertura.style.backgroundColor = `rgba(247,243,230,${(1 - curva(u, .48, .78)).toFixed(3)})`; view.draw(game, rig, dt * game.scale, time, -.14 + .39 * curva(u, .62, .98), 1.55);
+    const e = curva(u, .56, .7) * (1 - curva(u, .86, .98)); if (!volta) { if (!espia.width || espia.dataset.ok !== '1') { const b = view.borracha(); espia.width = b.width; espia.height = b.height; espia.getContext('2d')!.drawImage(b, 0, 0); espia.dataset.ok = '1'; } espia.style.opacity = (e * .5).toFixed(2); espia.style.transform = `translateX(${(60 - 60 * e + 7 * Math.sin(bootT * 16)).toFixed(1)}px) scaleX(-1)`; }
+  }
+  if (u >= 1 && cena) {
+    try { localStorage.setItem('rabisco.visto', '1'); } catch { /* sem armazenamento: só repete a abertura completa */ }
+    mode = 'menu'; ui.show('home'); abertura.hidden = true; espia.remove();
+  }
+}
 
-let errors = 0;
+let errors = 0, quadro = 0;
 // Um quadro: física em passos fixos, animação e desenho no instante exato entre dois passos
 function tick(dt: number) {
   view.skin = ui.skin;
-  if (mode !== 'pause') {
+  if (mode === 'volta') contagem(dt);
+  if (mode !== 'pause' && mode !== 'volta') {
     time += dt; if (mode === 'menu') idleMoves();
     game.advance(dt); rig = anim.update(game.v, dt * game.scale, game.era.on ? game.era.danger : 0);
     for (let i = 0; i < 2; i++) { const on = rig.planted[i]; if (on && !planted[i]) game.footfall((i ? rig.legB : rig.legF)[3].x); planted[i] = on; }
     if (rig.pins[0].w > .45 || rig.pins[1].w > .45) game.contato(); // mão encostou na caixa
   }
-  if (mode !== 'boot') preparar(); // trocou o nível: refaz as faixas aos poucos
+  if (mode !== 'boot' && ++quadro % (mode === 'play' ? 30 : 5) === 0) preparar(); // as outras páginas, ou um nível novo, são desenhadas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1);
-  if (mode === 'boot') {
-    bootT += dt; const arte = (ready >= FONTS.length && kitPronto()) || bootT > 4 ? preparar() : 0, real = bootT > 9 ? 1 : (1 + ready + arte * 2) / (3 + FONTS.length); // fontes primeiro: os cenários têm texto
-    pct = Math.max(pct, Math.min(1, bootT / 2.4, real)); view.loading(rig, game.v.x, pct, dt, time);
-    if (pct >= 1 && bootT > 2.6) lobby();
-    return;
-  }
-  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : .25, mode === 'lab' ? 1.3 : 1.55); return; }
+  if (mode === 'boot') { abre(dt); return; }
+  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
   if (mode === 'play') {
-    const s = active(); if (game.tutDone && s && !s.tut) { s.tut = true; persist(); }
+    if (tutorial.update(game, dt) || (game.tutDone && game.over === 'win')) fimDaAula();
     if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo
     if (game.tatil) { if (cfg.vibrar && !game.alarm) navigator.vibrate?.(game.tatil); game.tatil = null; }
     if (game.alarm) { game.alarm = false; if (cfg.vibrar) navigator.vibrate?.([25, 60, 25]); }
     if (game.done) finish();
-    const done = Math.round(Math.min(1, game.p.x / game.level.end) * 400) / 400; if (done !== shown) { shown = done; fill.style.transform = `scaleX(${done})`; }
-    meter.update(game.flow);
+    troca(); meter.update(game);
   }
   errors = game.errors;
-  view.draw(game, rig, mode === 'pause' ? 0 : dt * game.scale, time);
+  view.draw(game, rig, mode === 'pause' || mode === 'volta' ? 0 : dt * game.scale, time);
   music(game.flow.level, mode === 'play' && !document.hidden);
 }
 
@@ -109,12 +164,14 @@ function clock(t: number) {
 }
 // Gráficos no automático: a cada 30 quadros confere o ritmo. Muito lento desce na hora; um pouco lento, na segunda vez.
 // Se descer não ajudar (economia de bateria, tela de 30 quadros), volta e não tenta mais.
-let folga = 0;
+let folga = 0, alvo = -1;
+// O nível novo espera um trecho de corrida livre: nunca muda no meio de uma manobra nem em cima de um obstáculo
+function troca() { if (alvo < 0) return; const o = game.p.nextObs(); if (game.p.st === 'run' && (!o || game.p.timeTo(o) > .5)) { view.setNivel(alvo); alvo = -1; folga = 1; } }
 function adapt() {
-  if (hi % 30 || mode !== 'play' || cfg.graficos || slowFor < 0) return; const a: number[] = []; for (let k = 0; k < 30; k++) a.push(HIST[(hi - k + 90) % 90]); a.sort((x, y) => x - y); const med = a[15];
+  if (alvo >= 0 || hi % 30 || mode !== 'play' || cfg.graficos || slowFor < 0) return; const a: number[] = []; for (let k = 0; k < 30; k++) a.push(HIST[(hi - k + 90) % 90]); a.sort((x, y) => x - y); const med = a[15];
   if (folga) { folga--; return; } // deixa o novo nível assentar antes de medir
-  if (before) { if (med > before * .93 && med < .095) { view.setNivel(--auto); slowFor = -1; } before = 0; if (slowFor < 0) return; }
-  slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; folga = 1; view.setNivel(++auto); }
+  if (before) { if (med > before * .93 && med < .095) { alvo = --auto; slowFor = -1; } before = 0; if (slowFor < 0) return; }
+  slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; alvo = ++auto; }
 }
 carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
 const q = new URLSearchParams(location.search), api = { tick, start, view, anim: () => anim, time: () => time, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };

@@ -1,6 +1,6 @@
 import { PADRAO, type Skin } from './skins';
 export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[] }
-export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number }
+export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean }
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
 function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada: segue sem salvar */ } }
@@ -18,6 +18,8 @@ if ((data.v ?? 1) < PONTUACAO) {
 
 export function persist() { write('rabisco.saves', data); }
 export function persistCfg() { write('rabisco.cfg', cfg); }
+// Menos efeitos: vale a escolha do jogador; sem escolha, a preferência do aparelho por movimento reduzido
+export const calmo = () => cfg.menos ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const slots = () => data.slots;
 export const active = (): Save | null => data.slots[data.active] ?? null;
 export function choose(i: number) { data.active = i; persist(); }

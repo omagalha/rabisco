@@ -24,7 +24,7 @@ export class Game {
   level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean; nota: number }[] = [];
   p: Player; v: Player; private acc = 0; private was = { x: 0, y: 0, t: 0, u: 0, vy: 0, serial: 0 }; alpha = 1;
   era = new Eraser(); er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
-  botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; notas = [0, 0, 0, 0]; tatil: number[] | null = null; errors = 0; score = 0; shake = 0; scale = 1;
+  botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; notas = [0, 0, 0, 0]; tatil: number[] | null = null; tempo = 0; espera: '' | 'up' | 'down' = ''; errors = 0; score = 0; shake = 0; scale = 1;
   cor = '#e0322c'; over: '' | 'caught' | 'fell' | 'win' = ''; motivo = ''; overT = 0;
   constructor(public demo: boolean, public hints: boolean, src?: string) {
     this.level = buildLevel(src);
@@ -128,6 +128,8 @@ export class Game {
     const p = this.p, o = this.level.obs.find(q => !q.done && q.x0 > p.x + 30); if (!this.hints && (!o || p.timeTo(o) > .75)) { this.lento = .16; this.lentoT = 0; }
   }
   ondaX = 0; ondaY = 0;
+  // Troca de personagem no catálogo: um respingo da cor nova
+  troca(cor: string) { for (let i = 0; i < 16; i++) { const a = i * .39; this.emit(this.p.x, this.p.y + 55, this.p.speed * .9 + Math.cos(a) * 190, Math.sin(a) * 190 + 60, 1.4 + 2.4 * Math.random(), .45, cor); } }
   private error(why: Causa, cedo: boolean) {
     if (!this.demo) { if (why !== 'buraco') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
     if (why !== 'buraco') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
@@ -153,7 +155,8 @@ export class Game {
   lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) sfx.apagado(); }
   get done() { return this.overT > (this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
   update(real: number) {
-    const want = this.waiting() ? .1 : this.p.st === 'fall' && this.p.t < .1 ? .4 : this.lento > 0 ? .5 : 1; this.lento -= real; this.lentoT += real; this.scale += (want - this.scale) * Math.min(1, real * 22);
+    if (!this.over) this.tempo += real; const wait = this.waiting(); this.espera = wait ? this.p.nextObs()!.kind === 'd' || this.p.nextObs()!.kind === 'b' ? 'down' : 'up' : '';
+    const want = wait ? .1 : this.p.st === 'fall' && this.p.t < .1 ? .4 : this.lento > 0 ? .5 : 1; this.lento -= real; this.lentoT += real; this.scale += (want - this.scale) * Math.min(1, real * 22);
     const dt = real * this.scale, p = this.p;
     if (this.demo) this.bot();
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);

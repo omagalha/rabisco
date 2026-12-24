@@ -187,6 +187,7 @@ function faixa(i: number, c: number) {
   for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, Q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
   g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
 }
+export const paginaPronta = (i: number) => [0, 1, 2].every(c => !usa(c) || FAIXAS[i * 3 + c]);
 export const preparar = () => { while (feitas < TOTAL && !usa(feitas % 3)) feitas++; if (feitas < TOTAL) { faixa(Math.floor(feitas / 3), feitas % 3); feitas++; } return feitas / TOTAL; };
 
 // s = pixels por unidade; x, y = centro da câmera. Longe quase não anda; perto anda metade do chão. O zoom da câmera não afeta o fundo.

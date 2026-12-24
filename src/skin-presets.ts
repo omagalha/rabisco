@@ -34,4 +34,5 @@ export const PRESETS: readonly SkinPreset[] = [
 ];
 const BY_ID = new Map(PRESETS.map(p => [p.id,p]));
 export const presetOf = (s: Skin): SkinPreset | undefined => s.preset ? BY_ID.get(s.preset) : undefined;
+export const COLECOES: [SkinPreset['grupo'], string][] = [['original', 'Original'], ['colecao', 'Comuns'], ['especial', 'Especiais'], ['sazonal', 'Sazonais']];
 export const choosePreset = (id: string): Skin => ({ ...(BY_ID.get(id)?.skin ?? PADRAO) });

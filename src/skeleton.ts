@@ -43,6 +43,7 @@ const PRECISION: Key[] = [
   [0, AIR[0][1]], [.32, pose(24, 128, 28, 108, 30, 86, 92, 62, 100, 48, 4)], [.7, pose(14, 88, 26, 76, 30, 78, 52, 68, 60, 47, 4)], [1, pose(6, 58, 34, 46, 34, 40, 24, 32, 28, 47, 2)]];
 const STICK = pose(28, 60, 32, 44, 36, 30, 44, 26, 48, 38, 5), SLIDE = pose(-60, 30, 46, -46, 16, 86, 8, 74, 70, 16, -5), ROLL = pose(64, 66, 88, 60, 94, 122, 134, 114, 128, 21, 9);
 const MANTLE: Key[] = [[0, pose(24, 34, 44, 26, 50, 62, 92, -6, 26, 45, 3)], [.45, pose(52, 12, 20, 4, 26, 104, 110, -16, 30, 41, 5)], [1, pose(20, -22, 78, 38, 86, 34, 26, -22, 30, 46)]];
+const IDLE = pose(1, -26, 74, 8, 22, 11, 6, -9, 6, 47, 0);
 const FALL = pose(-14, 140, 30, 112, 44, 50, 46, -20, 54, 48), SPAWN = pose(3, 14, 26, -10, 26, 8, 12, -8, 8, 46.6);
 
 // Cenário: chão, caixas e paredes. Busca binária, sem criar objetos.
@@ -143,6 +144,8 @@ export class Animator {
     const o = this.T;
     switch (p.st) {
       case 'run': this.run(o, fast); return;
+      case 'idle': { // em pé, respirando, com uma olhada de vez em quando: só aparece na personalização
+        o.set(IDLE); const b = Math.sin(p.t * 2.3), v = ramp(Math.sin(p.t * .9 - 1), .5, .95); o[0] += b * .5; o[1] += b * 1.1; o[2] -= 16 * v; o[3] += b * 2.2; o[5] -= b * 2.2; return; }
       case 'prep': this.run(o, fast); o[3] = lerp(o[3], -50, .7); o[4] = 40; o[5] = lerp(o[5], -44, .7); o[6] = 46; return;
       case 'stumble': {
         if (p.golpe !== 'canela') { keys(o, TOMBO[p.golpe], clamp(p.t / p.dur)); return; }

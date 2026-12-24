@@ -11,16 +11,25 @@
 <div id="stage">
   <canvas id="c"></canvas>
   <div id="hud" hidden>
-    <div id="bar"><i></i></div>
-    <div id="flow"><b id="fname"></b><span id="fmult"></span>
-      <svg viewBox="0 0 120 14"><defs><clipPath id="cp"><rect id="ink" width="120" height="14"/></clipPath></defs>
-        <path id="f0" d="M3 8C18 2 30 11 48 6S84 11 117 6"/><path id="f1" clip-path="url(#cp)" d="M3 8C18 2 30 11 48 6S84 11 117 6"/></svg>
+    <div id="perigo"><i></i><i></i><b>Cuidado, ela está perto!</b></div>
+    <div id="topo">
+      <div id="flow"><b id="fname"></b><span id="fmult"></span>
+        <svg viewBox="0 0 120 16"><defs><clipPath id="cp"><rect id="ink" width="120" height="16"/></clipPath></defs>
+          <path id="f0" d="M4 9C18 4 30 12 48 7S84 12 116 7"/><g clip-path="url(#cp)"><path id="f1" d="M4 9C18 4 30 12 48 7S84 12 116 7"/><path id="f2" d="M6 12C30 7 44 14 70 9S98 13 113 10"/></g></svg>
+      </div>
+      <div id="conta"><b id="pts">0</b><span id="dist">0 m</span></div>
+      <div id="trilho"><svg viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M3 8Q80 5 150 8T297 7"/></svg><i id="feito"><svg viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M3 8Q80 5 150 8T297 7"/></svg></i><em id="aqui"></em></div>
+      <div id="combo"></div>
+      <button id="pause" aria-label="Pausar"><i></i><i></i></button>
     </div>
-    <div id="combo"></div>
     <div id="news"></div>
-    <button id="pause" aria-label="Pausar">II</button>
+    <div id="gesto"></div>
+    <div id="bilhete"><span></span><button id="pular">Pular</button></div>
   </div>
   <div id="ui" hidden></div>
+  <div id="retoma"></div>
+  <div id="folha"></div>
+  <div id="abertura"><div class="logo" id="pouso"></div><canvas id="logo0"></canvas><canvas id="espia"></canvas></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

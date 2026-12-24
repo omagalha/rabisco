@@ -3,7 +3,7 @@ import type { Floor, Level, Obs } from './level';
 import { MIOLO, type Nota } from './flow';
 import { ALTO, CURTA, LARGO, LIVRE, gapMove, vaultMove, wallMove, type Move } from './parkour';
 
-export type State = 'run' | 'prep' | 'air' | 'vault' | 'slide' | 'roll' | 'climb' | 'stick' | 'stumble' | 'slam' | 'wall' | 'fall' | 'caught';
+export type State = 'run' | 'prep' | 'air' | 'vault' | 'slide' | 'roll' | 'climb' | 'stick' | 'stumble' | 'slam' | 'wall' | 'fall' | 'caught' | 'idle';
 // Onde bateu decide a reação. Cada tropeço tem duração, e quanto do embalo sobra ao longo dele (negativo = é jogado para trás).
 export type Golpe = 'canela' | 'peito' | 'barriga' | 'testa' | 'pes' | 'duro';
 export type Causa = Golpe | 'parede' | 'buraco';

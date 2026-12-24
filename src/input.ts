@@ -2,7 +2,7 @@ export type Dir = 'up' | 'down';
 // O swipe dispara assim que o dedo anda a distância escolhida nos ajustes, sem esperar soltar.
 export function bindInput(el: HTMLElement, rotated: () => boolean, reach: () => number, on: (d: Dir) => void) {
   let id = -1, ox = 0, oy = 0;
-  el.addEventListener('pointerdown', e => { id = e.pointerId; ox = e.clientX; oy = e.clientY; });
+  el.addEventListener('pointerdown', e => { if ((e.target as HTMLElement).closest('button')) return; id = e.pointerId; ox = e.clientX; oy = e.clientY; });
   addEventListener('pointermove', e => {
     if (e.pointerId !== id) return;
     const dx = e.clientX - ox, dy = e.clientY - oy;
