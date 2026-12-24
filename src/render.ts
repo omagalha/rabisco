@@ -66,7 +66,11 @@ export class Renderer {
     g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
     if (p.st === 'wall' && p.t > .1 && !gm.over) { const k = 5 * Math.sin(time * 9), x = p.x - 34, y = -p.y - 132; g.font = "34px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = th.paper; g.fillStyle = th.accent; g.strokeText('↑ escale!', x, y + k); g.fillText('↑ escale!', x, y + k); }
     g.textAlign = 'center';
-    for (const q of gm.pops) {
+    for (const q of gm.pops) if (q.nota) { // precisão em destaque, nome da manobra discreto embaixo
+      if (q.life <= 0) continue; const c = THEMES[gm.pageAt(q.x)], n = q.nota, e = Math.max(0, q.life - .86) / .14, z = [0, 19, 25, 32][n] * (1 + (n === 3 ? .5 : .15) * e * e), y = -q.y - (1 - q.life) * 26, qx = q.x - p.speed * .6 * back, al = Math.min(1, q.life * 3);
+      g.lineWidth = 6; g.strokeStyle = c.paper; g.globalAlpha = al * [0, .7, .9, 1][n]; g.font = `${z.toFixed(1)}px 'Caveat Brush'`; g.fillStyle = n === 3 ? c.accent : c.ink; g.strokeText(q.s, qx, y); g.fillText(q.s, qx, y);
+      if (q.sub) { g.globalAlpha = al * .62; g.lineWidth = 4; g.font = "17px 'Patrick Hand'"; g.fillStyle = c.ink; g.strokeText(q.sub, qx, y + 18); g.fillText(q.sub, qx, y + 18); }
+    } else {
       if (q.life <= 0) continue; const qx = q.x - p.speed * .6 * back;
       g.globalAlpha = Math.min(1, q.life * 3); g.font = `${q.big ? 34 : 25}px 'Caveat Brush'`; g.lineWidth = 6;
       const c = THEMES[gm.pageAt(q.x)]; g.strokeStyle = c.paper; g.fillStyle = q.bad ? c.ink : c.accent;
@@ -152,6 +156,9 @@ export class Renderer {
       g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
       g.stroke(); g.globalAlpha = 1;
+    }
+    if (gm.sinceMax < .8 && gm.ondaX && this.nivel < 2) { // onda de tinta que varre a página, por trás de tudo
+      const k = gm.sinceMax / .8, r = 60 + 1000 * (1 - (1 - k) ** 2); g.strokeStyle = hexOf(this.skin); for (const [d, w, al] of [[0, 70, .2], [-60, 14, .34], [-96, 6, .3]]) if (r + d > 0) { g.globalAlpha = al * (1 - k); g.lineWidth = w; g.beginPath(); g.arc(gm.ondaX, -gm.ondaY, r + d, 0, 7); g.stroke(); } g.globalAlpha = 1;
     }
     if (gm.sinceMax < .5 && gm.flow.stage === MAX) { // explosão de tinta ao entrar no Flow Máximo
       const k = gm.sinceMax / .5, r = 40 + 190 * (1 - (1 - k) ** 3), cy = -p.y - 60; g.lineWidth = 7 * (1 - k) + 1; g.globalAlpha = .8 * (1 - k);

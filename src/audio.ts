@@ -34,7 +34,7 @@ export function unlock() {
 const pronto = () => !!ac && (ac.state === 'running' || performance.now() - toque < 250); // o primeiro toque já sai com som, enquanto o áudio acorda
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { corta(); void ac.suspend().catch(() => null); } else void ac.resume().catch(() => null); });
-function apply() { if (ac) { mus.gain.value = vol.musica; fx.gain.value = vol.efeitos; } }
+function apply() { if (ac) { mus.gain.cancelScheduledValues(0); mus.gain.value = vol.musica; fx.gain.value = vol.efeitos; } }
 // Volumes de 0 a 5
 export function setVolume(musica: number, efeitos: number) { vol.musica = .6 * (musica / 5) ** 1.5; vol.efeitos = .6 * (efeitos / 5) ** 1.5; apply(); }
 
@@ -64,7 +64,11 @@ export const sfx = {
     if (n === 'queda') tocar('land_heavy'); else tocar('obstacle_hit'); tocar('stumble', 1, 1, .13); // primeiro a pancada, depois os pés se atrapalhando
   },
   perdeu: () => { tocar('combo_break', 1, 1, .07); },
-  perfeito: (combo: number) => { tocar('perfect', 1, 1 + .012 * Math.min(combo, 14)); },
+  perfeito: (combo: number, forca = 1) => { tocar('perfect', forca, (forca < .6 ? .89 : 1) + .012 * Math.min(combo, 14)); }, // ÓTIMO soa mais baixo e mais grave
+  maximo: () => { // acorde que sobe em quatro notas, com a trilha abrindo espaço por um instante
+    if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(vol.musica * .35, t); mus.gain.linearRampToValueAtTime(vol.musica, t + .9);
+    [0, 7, 12, 15].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .05 + i * .07; o.type = 'triangle'; o.frequency.value = 440 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.13, h + .012); g.gain.exponentialRampToValueAtTime(.001, h + .75); o.connect(g).connect(bus); o.start(h); o.stop(h + .8); o.onended = () => g.disconnect(); });
+  },
   flow: (s: number) => { tocar(FLOW[s - 1]); },
   esfrega: (perigo: number) => { tocar('eraser_rub', .12 + .3 * perigo, .96 + Math.random() * .1); },
   perto: () => { tocar('eraser_near'); },

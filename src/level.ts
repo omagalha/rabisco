@@ -4,7 +4,7 @@
 //   wN = parede de altura N (escalada)    dN = queda de altura N (rolamento)   P = nova página
 export type Kind = 'h' | 'b' | 'g' | 'w' | 'd';
 export interface Floor { x0: number; x1: number; y: number }
-export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; hit: number; hint: string }
+export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string }
 export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; end: number }
 
 const HINT: Record<Kind, string> = {
@@ -20,7 +20,7 @@ export function buildLevel(src = FASE_1): Level {
   let x = 0, y = 0;
   const floors: Floor[] = [{ x0: -1200, x1: 0, y: 0 }], obs: Obs[] = [], pages = [-1200], seen = new Set<Kind>();
   const add = (kind: Kind, w: number, h: number) => {
-    obs.push({ kind, x0: x, x1: x + w, y, h, done: false, perfect: false, hit: 0, hint: seen.has(kind) ? '' : HINT[kind] });
+    obs.push({ kind, x0: x, x1: x + w, y, h, done: false, perfect: false, fino: false, hit: 0, hint: seen.has(kind) ? '' : HINT[kind] });
     seen.add(kind); x += w;
   };
   const next = () => floors.push({ x0: x, x1: x, y });

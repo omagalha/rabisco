@@ -56,7 +56,7 @@ function pause() { if (mode === 'play' && !game.over) { mode = 'pause'; hud.hidd
 function finish() {
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), pct = Math.min(100, Math.floor(g.p.x / g.level.end * 100)), novo = !!s && g.score > s.record;
   if (s) { s.record = Math.max(s.record, g.score); s.pct = Math.max(s.pct, pct); s.combo = Math.max(s.combo, g.best); s.runs++; persist(); }
-  ui.end(g.over === 'win' ? 'Escapou!' : g.over === 'fell' ? 'CAIU!' : 'APAGADO!', `${g.motivo ? g.motivo + '\n' : ''}${pct}% da fase · ${g.score} pontos\n${novo ? 'Novo recorde!' : `Recorde ${s?.record ?? g.score}`}\nMaior combo ${g.best} · ${g.perfects} perfeitos`);
+  ui.end(g.over === 'win' ? 'Escapou!' : g.over === 'fell' ? 'CAIU!' : 'APAGADO!', `${g.motivo ? g.motivo + '\n' : ''}${pct}% da fase · ${g.score} pontos\n${novo ? 'Novo recorde!' : `Recorde ${s?.record ?? g.score}`}\nMaior combo ${g.best}\n${g.notas[3]} perfeito${g.notas[3] === 1 ? '' : 's'} · ${g.notas[2]} ótimo${g.notas[2] === 1 ? '' : 's'} · ${g.notas[1]} ${g.notas[1] === 1 ? 'bom' : 'bons'}`);
 }
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
 bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], d => { if (mode === 'play') game.swipe(d); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
@@ -88,7 +88,8 @@ function tick(dt: number) {
   if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : .25, mode === 'lab' ? 1.3 : 1.55); return; }
   if (mode === 'play') {
     const s = active(); if (game.tutDone && s && !s.tut) { s.tut = true; persist(); }
-    if (game.errors > errors && cfg.vibrar) navigator.vibrate?.(60);
+    if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo
+    if (game.tatil) { if (cfg.vibrar && !game.alarm) navigator.vibrate?.(game.tatil); game.tatil = null; }
     if (game.alarm) { game.alarm = false; if (cfg.vibrar) navigator.vibrate?.([25, 60, 25]); }
     if (game.done) finish();
     const done = Math.round(Math.min(1, game.p.x / game.level.end) * 400) / 400; if (done !== shown) { shown = done; fill.style.transform = `scaleX(${done})`; }

@@ -1,7 +1,7 @@
 import { buildLevel, type Level, type Obs } from './level';
 import { FUNDO, Player, type Causa, type State } from './physics';
 import type { Dir } from './input';
-import { Flow, MAX } from './flow';
+import { Flow, MAX, NOTAS, type Nota } from './flow';
 import { NOME, type Move } from './parkour';
 import { sfx } from './audio';
 import { DERROTA, Eraser, type Pose } from './eraser';
@@ -21,10 +21,10 @@ const ERROS: Record<Causa, [string, string]> = {
 export const STEP = 1 / 120; // a física anda sempre em passos iguais, em qualquer tela
 
 export class Game {
-  level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean }[] = [];
+  level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean; nota: number }[] = [];
   p: Player; v: Player; private acc = 0; private was = { x: 0, y: 0, t: 0, u: 0, vy: 0, serial: 0 }; alpha = 1;
   era = new Eraser(); er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
-  botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; perfects = 0; errors = 0; score = 0; shake = 0; scale = 1;
+  botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; notas = [0, 0, 0, 0]; tatil: number[] | null = null; errors = 0; score = 0; shake = 0; scale = 1;
   cor = '#e0322c'; over: '' | 'caught' | 'fell' | 'win' = ''; motivo = ''; overT = 0;
   constructor(public demo: boolean, public hints: boolean, src?: string) {
     this.level = buildLevel(src);
@@ -47,12 +47,24 @@ export class Game {
   get combo() { return this.flow.combo; } get best() { return this.flow.best; }
   pageAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return Math.min(i, THEMES.length - 1); }
   swipe(d: Dir) { if (!this.over) this.p.swipe(d); }
-  private pop(s: string, big = false, bad = false, sub = '') { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad }); }
+  private pop(s: string, big = false, bad = false, sub = '', nota = 0) { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad, nota }); }
   private burst(n: number, up: number, c = THEMES[this.pageAt(this.p.x)].ink, x = this.p.x) {
     for (let i = 0; i < n; i++) this.emit(x + Math.random() * 16 - 8, this.p.y + 3, this.p.speed * .5 + Math.random() * 180 - 130, Math.random() * up, 1 + Math.random() * 2.4, .3 + Math.random() * .3, c);
   }
   // Pingos de tinta a cada apoio do pé, mais fortes conforme o estágio
-  footfall(x: number) { const s = this.flow.stage; if (!this.demo && !this.over) sfx.passo(this.flow.level); if (s) this.burst(s, 50 + 28 * s, s > 2 && Math.random() < .5 ? this.cor : undefined, x); }
+  footfall(x: number) { const s = this.flow.stage; if (!this.demo && !this.over) sfx.passo(this.flow.level); if (s) this.burst(s + Math.min(2, Math.floor(this.combo / 20)), 50 + 28 * s, s > 2 && Math.random() < .5 ? this.cor : undefined, x); }
+  // Pouso: a poeira abre para os dois lados, rente ao chão, conforme a força da queda
+  private poeira(impacto: number) {
+    const f = Math.min(1, impacto / 950), n = Math.round(4 + 16 * f * f), t = THEMES[this.pageAt(this.p.x)];
+    for (let i = 0; i < n; i++) { const l = i & 1 ? 1 : -1, k = Math.random(); this.emit(this.p.x + l * (4 + 8 * k), this.p.y + 3, this.p.speed * .35 + l * (60 + 210 * f * k), 25 + (40 + 110 * f) * Math.random(), 1.2 + (1 + 2.2 * f) * Math.random(), .28 + .3 * f * Math.random() + .1, i % 3 ? t.soft : t.ink); }
+  }
+  // Tinta do acerto, na medida da precisão: BOM pinga, ÓTIMO respinga, PERFEITO espirra. Combos altos dão mais força.
+  private tinta(nota: Nota, top: boolean) {
+    const k = 1 + .5 * Math.min(1, this.combo / 30), n = Math.round([0, 2, 6, 13][nota] * k), quadrinhos = this.pageAt(this.p.x) === 2, ac = THEMES[this.pageAt(this.p.x)].accent;
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 1.15 - .25, v = (nota === 3 ? 230 : 150) * (.45 + Math.random() * .8) * k; this.emit(this.p.x - 6, this.p.y + 46, this.p.speed * .5 + Math.cos(a) * v, Math.sin(a) * v, 1 + Math.random() * (nota === 3 ? 3.2 : 1.8), .3 + Math.random() * .3, i % 4 ? this.cor : ac); }
+    if (top) this.fx(FX.anel, 0, 66, 230, .6, this.cor); else if (nota === 3 && this.combo % 10 === 0) this.fx(FX.anel, 0, 66, 190, .5, this.cor);
+    else if (nota === 3 && !quadrinhos) this.fx(FX.estrela, -24, 80, 118 * k, .42, this.cor); else if (nota === 2 && !quadrinhos) this.fx(FX.respingo, -26, 74, 78 * k, .34, this.cor, 0, .65);
+  }
   // Cada vai e vem solta farelo e som, mais fortes quanto mais perto
   private rub(f: number) {
     const e = this.era; if (!this.demo && e.end < 0 && e.fase >= 2) sfx.esfrega(e.danger); const n = Math.round(2 + 5 * f);
@@ -97,20 +109,25 @@ export class Game {
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
     const novo = this.p.landed !== this.lands;
     if (!this.demo) this.som(s, novo);
-    if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
-    if (s === 'slide' || s === 'roll') this.ono(ONO[s], false); else if (s === 'vault' || s === 'climb' || (s === 'air' && this.p.vy > 0 && this.p.nextObs()?.kind !== 'd')) this.ono(ONO[this.p.move], !!(this.p.cur ?? this.p.nextObs())?.perfect);
+    if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.poeira(this.p.impact); if (this.p.impact > 650) this.tatil = [16]; }
+    if (s === 'slide' || s === 'roll') this.ono(ONO[s], false); else if (s === 'vault' || s === 'climb' || (s === 'air' && this.p.vy > 0 && this.p.nextObs()?.kind !== 'd')) this.ono(ONO[this.p.move], (q => !!q && q.perfect && q.fino)(this.p.cur ?? this.p.nextObs()));
     this.efeito(s, novo);
     if (s === 'run') this.burst(4, 70);
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
-  private clean(o: Obs, perfect: boolean, move: Move) {
-    const r = this.flow.hit(perfect), top = r.subiu && this.flow.stage === MAX; if (perfect) this.perfects++;
-    this.score += r.pontos; this.era.hit(perfect, r.recuo, this.flow.stage); if (top) { this.sinceMax = 0; this.kick = -.3; }
-    this.pop(NOME[move], perfect && this.combo % 5 === 0, false, perfect ? 'perfeito' : '');
-    if (top) this.fx(FX.anel, 0, 66, 230, .6, this.cor); else if (perfect && this.combo % 5 === 0) this.fx(FX.anel, 0, 66, 160, .45, this.cor); else if (perfect && this.pageAt(this.p.x) !== 2) this.fx(this.combo & 1 ? FX.estrela : FX.respingo, -24, 80, 118, .42, this.cor);
-    if (perfect) { this.burst(10, 260, THEMES[this.pageAt(this.p.x)].accent); }
-    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); else if (perfect) sfx.perfeito(this.combo); if (o.hint && o.kind === 'd') this.tutDone = true; }
+  private clean(o: Obs, nota: Nota, move: Move) {
+    const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++;
+    this.score += r.pontos; this.era.hit(nota > 1, r.recuo, this.flow.stage);
+    if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
+    if (nota === 3) this.tatil = [11]; if (top) this.maximo();
+    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); if (nota > 1 && !top) sfx.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5); if (o.hint && o.kind === 'd') this.tutDone = true; }
   }
+  // Entrada no Flow Máximo: o tempo prende por um instante, uma onda de tinta varre a página e a trilha abre um acorde
+  private maximo() {
+    this.sinceMax = 0; this.ondaX = this.p.x; this.ondaY = this.p.y + 60; this.kick = -.3; this.tatil = [22, 45, 22, 45, 60]; if (!this.demo) sfx.maximo();
+    const p = this.p, o = this.level.obs.find(q => !q.done && q.x0 > p.x + 30); if (!this.hints && (!o || p.timeTo(o) > .75)) { this.lento = .16; this.lentoT = 0; }
+  }
+  ondaX = 0; ondaY = 0;
   private error(why: Causa, cedo: boolean) {
     if (!this.demo) { if (why !== 'buraco') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
     if (why !== 'buraco') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
@@ -145,7 +162,7 @@ export class Game {
       else if (p.x > this.level.end) { this.over = 'win'; if (!this.demo) sfx.vitoria(); }
     } else this.overT += dt;
     // Momento do realce: ponto mais alto do mortal, meio do dash, topo da corrida na parede
-    if (!this.over && this.apice !== p.serial && p.cur?.perfect !== false && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
+    if (!this.over && this.apice !== p.serial && (!p.cur || (p.cur.perfect && p.cur.fino)) && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect && p.nextObs()?.fino) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
     if (!this.fallSom && p.t > .1) { const v = -p.vy, h = p.y - p.floor.y + FUNDO; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
     if (this.over !== 'win') this.era.update(p, dt);
     const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }

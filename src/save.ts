@@ -5,7 +5,7 @@ export interface Config { musica: number; efeitos: number; swipe: number; tremor
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
 function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada: segue sem salvar */ } }
 
-export const PONTUACAO = 2; // sobe quando a conta dos pontos muda; recordes de versões anteriores são guardados à parte
+export const PONTUACAO = 3; // sobe quando a conta dos pontos muda; recordes de versões anteriores são guardados à parte
 const data = read<{ v?: number; active: number; slots: (Save | null)[] }>('rabisco.saves') ?? { v: PONTUACAO, active: -1, slots: [null, null, null] };
 export const cfg: Config = { musica: 3, efeitos: 4, swipe: 1, tremor: true, vibrar: true, graficos: 0, ...read<Partial<Config>>('rabisco.cfg') };
 

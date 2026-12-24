@@ -61,7 +61,7 @@ export class UI {
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
       case 'swipe': cfg.swipe = i; break;
       case 'graficos': cfg.graficos = i; break; // 0 automático, 1 alto, 2 médio, 3 baixo
-      case 'liga': { const k = v as 'tremor' | 'vibrar'; cfg[k] = !cfg[k]; break; }
+      case 'liga': { const k = v as 'tremor' | 'vibrar'; cfg[k] = !cfg[k]; if (k === 'vibrar' && cfg.vibrar) navigator.vibrate?.(30); break; }
       case 'tut': { const s = active(); if (s) { s.tut = false; persist(); this.tutMsg = true; } break; }
     }
     persistCfg(); this.hk.changed(); this.render();

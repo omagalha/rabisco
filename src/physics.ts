@@ -1,5 +1,6 @@
 import type { Dir } from './input';
 import type { Floor, Level, Obs } from './level';
+import { MIOLO, type Nota } from './flow';
 import { ALTO, CURTA, LARGO, LIVRE, gapMove, vaultMove, wallMove, type Move } from './parkour';
 
 export type State = 'run' | 'prep' | 'air' | 'vault' | 'slide' | 'roll' | 'climb' | 'stick' | 'stumble' | 'slam' | 'wall' | 'fall' | 'caught';
@@ -15,9 +16,10 @@ const GOLPE: Record<Golpe, { dur: number; livre: number; resto: (u: number) => n
   duro: { dur: .75, livre: .5, resto: u => u < .45 ? .25 : .25 + (u - .45) * 1.2 },          // pouso sem rolar: joelhos no chão
 };
 export const FUNDO = 330, BEIRA = .09; // profundidade do buraco, e a folga para pular logo depois de passar da beirada
-export interface Hooks { clean(o: Obs, perfect: boolean, move: Move): void; error(why: Causa, cedo: boolean): void; late(): void; act(name: State): void }
+export interface Hooks { clean(o: Obs, nota: Nota, move: Move): void; error(why: Causa, cedo: boolean): void; late(): void; act(name: State): void }
 
 export const TUNE = { base: 335, gravity: 1700, jump: 620, hardFall: 135 };
+const miolo = (o: Obs, t: number) => t >= MIOLO[o.kind][0] && t <= MIOLO[o.kind][1];
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export class Player {
@@ -58,14 +60,14 @@ export class Player {
       return;
     }
     if (d === 'down') {
-      if (o?.kind === 'b') o.perfect = tt > .08 && tt < .3;
+      if (o?.kind === 'b') { o.perfect = tt > .08 && tt < .3; o.fino = miolo(o, tt); }
       this.set('slide', .55); return;
     }
     if (o?.kind === 'h' && tt < .36 && tt > 0) {
-      o.perfect = tt > .05 && tt < .23; this.cur = o; this.from = { x: this.x, y: this.y }; this.move = vaultMove(o, this.speed, o.perfect, tt, this.stage);
+      o.perfect = tt > .05 && tt < .23; o.fino = miolo(o, tt); this.cur = o; this.from = { x: this.x, y: this.y }; this.move = vaultMove(o, this.speed, o.perfect, tt, this.stage);
       this.set('vault'); return;
     }
-    if (o?.kind === 'g') o.perfect = tt < .15;
+    if (o?.kind === 'g') o.perfect = tt < .15; if (o) o.fino = miolo(o, tt);
     if (o?.kind === 'w') o.perfect = tt > .08 && tt < .32;
     this.move = o?.kind === 'g' ? gapMove(this.lv.floors[this.fi + 1], this.speed, o.perfect, this.stage) : o?.kind === 'w' && tt < .5 ? wallMove(this.speed, o.perfect, tt, this.stage)
       : this.stage >= 3 && tt > LIVRE ? 'flip' : 'jump'; // pista livre no Flow: pulo vira mortal
@@ -88,7 +90,7 @@ export class Player {
     if (o) { o.done = true; o.hit = 1; } this.brake = .14; this.airV *= .85; this.errT = 0; this.errD = d; this.buf = ''; this.hk.error(why, cedo);
   }
   private cai(g: Golpe) { this.golpe = g; this.set('stumble', GOLPE[g].dur); }
-  private ok(o: Obs, move = this.move) { o.done = true; this.hk.clean(o, o.perfect, move); }
+  private ok(o: Obs, move = this.move) { o.done = true; this.hk.clean(o, !o.perfect ? 1 : o.fino ? 3 : 2, move); }
   private startClimb(dur: number) { this.from = { x: this.x, y: this.y }; this.set('climb', dur); }
 
   update(dt: number) {
@@ -189,7 +191,7 @@ export class Player {
     const o = this.lv.obs.find(k => !k.done && (k.kind === 'g' || k.kind === 'd') && k.x1 <= this.x);
     if (fell > TUNE.hardFall) {
       if (!armed) { this.err('duro', o); this.cai('duro'); return; }
-      if (o) { if (o.kind === 'd') o.perfect = age < .26; this.ok(o, 'roll'); }
+      if (o) { if (o.kind === 'd') { o.perfect = age < .26; o.fino = miolo(o, age); } this.ok(o, 'roll'); }
       this.set('roll', .42);
     } else if (this.tombo) { if (o) this.ok(o); const g = this.tombo; this.tombo = ''; this.cai(g); }
     else { if (o) this.ok(o); if (armed) this.set('slide', .45); else if (this.move === 'precision' && this.floor.x1 - this.floor.x0 < CURTA) this.set('stick', .2); else this.set('run'); }
