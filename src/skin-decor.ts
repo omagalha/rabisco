@@ -66,7 +66,8 @@ export function drawPresetBack(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
 }
 export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   const kind=presetOf(s)?.visual;if(!kind)return;
-  const accent=hexOf(s),ink=t.ink;
+  // Na planta azul o corpo é claro: peças claras (papel do Origami, óculos do Explorador) pedem contorno escuro
+  const claro=parseInt(t.ink.slice(1,3),16)>128,accent=hexOf(s),ink=claro&&(kind==='origami'||kind==='scout')?'#14305a':t.ink;
   g.save();g.lineCap=g.lineJoin='round';
   // Head ornament. Local x = forward; local negative y = up.
   head(g,r,s,room);
@@ -82,7 +83,7 @@ export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
       poly(g,DARK,ink,1.0,-9,-1,9,-1,10,5,4,10,-6,8,-10,3);
       line(g,WHITE,1.7,2,-3,8,-3);line(g,RED,1.1,-8,5,4,7);break;
     case 'scout':
-      poly(g,'#7eac8b',ink,1.1,-10,-6,9,-7,10,-2,-10,-2);
+      poly(g,claro?'#3f8a66':'#7eac8b',ink,claro?1.4:1.1,-10,-6,9,-7,10,-2,-10,-2);
       ellipse(g,1,-5,4.4,3.7,'#a5e2d1',ink,1.5);ellipse(g,8,-4.7,3.1,3,'#a5e2d1',ink,1.3);
       line(g,WHITE,1.1,-1,-6,2,-7);break;
     case 'engineer':
@@ -95,7 +96,7 @@ export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
       ellipse(g,4,-4,1.6,1.6,WHITE,ink,.7);break;
     case 'origami':
       poly(g,WHITE,ink,1.5,-14,-5,-4,-17,3,-13,14,-4,0,0);
-      line(g,'#a59a86',1.1,-14,-5,3,-13,0,0,-14,-5,-4,-17);
+      line(g,claro?'#4d6a94':'#a59a86',claro?1.5:1.1,-14,-5,3,-13,0,0,-14,-5,-4,-17);
       line(g,RED,1.1,5,-10,12,-5);break;
     case 'star':
       ellipse(g,0,0,12.8,12.5,WHITE,ink,1.6);
