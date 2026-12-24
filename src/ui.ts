@@ -1,3 +1,4 @@
+import { PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
 import { active, cfg, choose, create, erase, persist, persistCfg, slots } from './save';
 
@@ -48,7 +49,11 @@ export class UI {
       case 'apagar':
         if (this.armed === 'apagar' + i) { erase(i); this.armed = ''; } else this.armed = 'apagar' + i;
         this.render(); return;
-      case 'acc': case 'cor': case 'traco': this.draft[a] = v; this.hk.changed(); this.render(); return;
+      case 'preset':
+        this.draft = choosePreset(v); this.hk.changed(); this.render(); return;
+      case 'acc': case 'cor': case 'traco':
+        if (this.draft[a] !== v) delete this.draft.preset;
+        this.draft[a] = v; this.hk.changed(); this.render(); return;
       case 'skin-ok':
         if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(); }
         else { const s = active(); if (s) { s.skin = { ...this.draft }; persist(); } this.show('home'); }
@@ -92,7 +97,7 @@ export class UI {
     return `<h3>${nome}</h3><div class="opts">${list.map(o => `<button data-a="${key}:${o.id}" aria-pressed="${this.draft[key] === o.id}">${o.nome}</button>`).join('')}</div>`;
   }
   private skinPanel() {
-    return `<section class="panel"><header><button data-a="home">Voltar</button><h2>Seu rabisco</h2><button class="main" data-a="skin-ok">${this.target >= 0 ? 'Correr' : 'Pronto'}</button></header>${this.skinRow('Acessório', 'acc', ACESSORIOS)}
+    return `<section class="panel"><header><button data-a="home">Voltar</button><h2>Seu rabisco</h2><button class="main" data-a="skin-ok">${this.target >= 0 ? 'Correr' : 'Pronto'}</button></header>${`<h3>Personagem</h3><div class="opts skins">${PRESETS.map(p => `<button data-a="preset:${p.id}" aria-pressed="${(this.draft.preset ?? 'rabisco') === p.id}">${p.nome}</button>`).join('')}</div>`}${this.skinRow('Acessório', 'acc', ACESSORIOS)}
       <h3>Cor</h3><div class="opts cores">${CORES.map(c => `<button data-a="cor:${c.id}" aria-label="${c.nome}" aria-pressed="${this.draft.cor === c.id}" style="background:${c.hex}"></button>`).join('')}</div>
       ${this.skinRow('Traço', 'traco', TRACOS)}</section>`;
   }

@@ -1,14 +1,27 @@
 import { Cloth } from './cloth';
+import { drawPresetBack, drawPresetFront } from './skin-decor';
 import type { Level } from './level';
 import type { Theme } from './render';
 import type { Pt, Rig } from './skeleton';
 import { hexOf, widthOf, PADRAO, type Skin } from './skins';
 // Desenha o personagem a partir do esqueleto já resolvido.
 export class Stick {
-  skin: Skin = PADRAO; private cloth: Cloth | null = null; private made = '';
-  reset() { this.cloth = null; }
+  skin: Skin = PADRAO; private cloth: Cloth | null = null; private made = ''; private room = 1;
+  reset() { this.cloth = null; this.room = 1; }
   step(r: Rig, lv: Level | null, dt: number) {
     const acc = this.skin.acc; if (!this.cloth || this.made !== acc) { this.made = acc; this.cloth = acc === 'faixa' ? new Cloth(8, 5, 15) : acc === 'capa' ? new Cloth(9, 6.2, 10) : new Cloth(11, 6.2, 13); }
+    // Apenas cosmético: diminui acessórios perto de réguas e quinas, sem tocar no rig.
+    if (this.skin.preset && lv) {
+      let target = 1;
+      for (const o of lv.obs) {
+        if (o.kind !== 'b' && o.kind !== 'w' && o.kind !== 'h') continue;
+        const dx = Math.max(o.x0 - r.head.x, r.head.x - o.x1, 0);
+        const dy = o.kind === 'b' ? Math.abs(o.y + o.h - r.head.y) : Math.max(0, r.head.y - (o.y + o.h), o.y - r.head.y);
+        const d = Math.max(dx - 11, dy - 11, 0);
+        if (d < 24) target = Math.min(target, d / 24);
+      }
+      if (dt > 0) this.room += (target - this.room) * Math.min(1, dt * 20);
+    } else this.room = 1;
     const up = Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y);
     this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
   }
@@ -20,6 +33,7 @@ export class Stick {
     const leg = (l: Pt[], e: number, w: number) => { poly([l[0], l[1]], w * 1.08 + e); poly([l[1], l[2], l[3]], w * .9 + e); };
     const spine = (e: number) => { g.lineWidth = 11 * m + e; g.beginPath(); g.moveTo(r.hip.x, -r.hip.y); g.quadraticCurveTo(r.mid.x * 2 - (r.hip.x + r.neck.x) / 2, -(r.mid.y * 2 - (r.hip.y + r.neck.y) / 2), r.neck.x, -r.neck.y); g.stroke(); };
     const body = (e: number) => { poly(r.armB, 6.5 * m + e); leg(r.legB, e, 8 * m); spine(e); leg(r.legF, e, 8.5 * m); poly([r.neck, r.head], 7 * m + e); g.beginPath(); g.arc(r.head.x, -r.head.y, R + e / 2, 0, 7); g.fill(); };
+    if (enfeite) drawPresetBack(g, r, t, this.skin, this.room);
     if (enfeite && acc === 'capa' && N.length) this.cape(g, t, cor, N);
     // o pano vai atrás do corpo, para nunca cruzar por cima do rosto ou do peito
     if (enfeite && acc !== 'capa' && acc !== 'bone') for (const e of [2.6, 0]) { g.strokeStyle = e ? t.ink : cor; const w = acc === 'faixa' ? 5 : 7.6; for (let i = 1; i < N.length; i++) poly([N[i - 1], N[i]], w * (1 - i * .05) + e); }
@@ -32,6 +46,7 @@ export class Stick {
       g.restore();
     }
     if (corpo) { g.strokeStyle = t.paper; poly(r.armF, 7 * m + 3); g.strokeStyle = t.ink; poly(r.armF, 7 * m); }
+    if (enfeite) drawPresetFront(g, r, t, this.skin, this.room);
   }
   private cape(g: CanvasRenderingContext2D, t: Theme, cor: string, N: Pt[]) {
     const up: Pt[] = [], dn: Pt[] = [];

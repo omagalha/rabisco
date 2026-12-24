@@ -80,3 +80,6 @@ h3{font-weight:400;font-size:18px;margin:6px 0 4px}
 .card b{font-weight:400;font-size:22px}
 .vazio{border-style:dashed;background:none}
 .link{border:0;background:none;font-size:18px;height:44px;padding:0 8px;text-decoration:underline}
+
+.opts.skins{display:grid;grid-template-columns:repeat(3,1fr)}
+.opts.skins button{font-size:16px;line-height:1.05}

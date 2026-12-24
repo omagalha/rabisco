@@ -1,7 +1,7 @@
 // Catálogo do personagem. preco 0 = grátis. Para vender skin no futuro, basta
 // criar o item com preco > 0 e liberar o id no save quando for comprado.
 export interface Item { id: string; nome: string; preco: number }
-export interface Skin { acc: string; cor: string; traco: string }
+export interface Skin { acc: string; cor: string; traco: string; preset?: string }
 export const ACESSORIOS: Item[] = [
   { id: 'cachecol', nome: 'Cachecol', preco: 0 }, { id: 'faixa', nome: 'Faixa', preco: 0 },
   { id: 'bone', nome: 'Boné', preco: 0 }, { id: 'capa', nome: 'Capa', preco: 0 },
