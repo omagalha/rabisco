@@ -8,6 +8,8 @@ const MOVES: Record<string, { fase: string; estagio: number; bot?: Partial<Game[
   Corrida: { fase: '6000', estagio: 0 }, 'Speed Vault': { fase: '420 h 420 h 420', estagio: 1, bot: { h: .2 } }, 'Kong Vault': { fase: '420 k 460 k 460', estagio: 2 }, 'Lazy Vault': { fase: '420 h 420 h 420', estagio: 0 },
   'Dash Vault': { fase: '420 t 420 t 420', estagio: 3 }, 'Wall Run': { fase: '460 w170 460 w130 460', estagio: 2 }, 'Wall Climb': { fase: '460 w170 460 w130 460', estagio: 0, bot: { w: .42 } }, 'Front Flip': { fase: '460 g170 460 g190 460', estagio: 3 },
   'Precision Jump': { fase: '460 g160 190 g160 190 g150 460', estagio: 1 }, 'Safety Roll': { fase: '460 d190 480 d240 480', estagio: 1 }, Slide: { fase: '420 b 420 b 420', estagio: 1 }, 'Salto simples': { fase: '460 g150 460 g150 460', estagio: 0 },
+  'Bater na parede': { fase: '420 w140 700', estagio: 1, bot: { w: -1 } }, 'Cair no buraco': { fase: '420 g170 700', estagio: 1, bot: { g: -1 } },
+  Batidas: { fase: '420 h 620 t 620 k 620 b 620 d200 700', estagio: 1, bot: { h: -1, b: -1 } },
   Erros: { fase: '420 h 520 b 520 w120 620 d180 620', estagio: 3, bot: { h: -1, b: -1, w: -1 } }, 'Tudo seguido': { fase: '400 h 330 k 330 b 330 g160 190 g160 400 w150 330 t 330 d200 400 g190 400', estagio: 4 },
 };
 export function open(api: Api, play: boolean) {

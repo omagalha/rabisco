@@ -18,6 +18,7 @@ export class UI {
     });
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
+  again() { this.hk.play(); }
   end(title: string, text: string) { this.result = { title, text }; this.show('end'); }
 
   show(s: Screen) { this.screen = s; this.armed = ''; this.tutMsg = false; this.render(); }
@@ -114,6 +115,6 @@ export class UI {
     return `<section class="panel"><h2>Pausa</h2><div class="stack"><button class="main" data-a="voltar-jogo">Continuar</button><button data-a="jogar">Recomeçar</button><button data-a="cfg">Ajustes</button><button data-a="sair">Sair</button></div></section>`;
   }
   private endPanel() {
-    return `<section class="panel"><h2 class="big">${this.result.title}</h2><p>${this.result.text}</p><div class="row"><button data-a="sair">Início</button><button class="main" data-a="jogar">De novo</button></div></section>`;
+    return `<section class="panel"><h2 class="big">${this.result.title}</h2><p>${this.result.text}</p><div class="row"><button data-a="sair">Início</button><button class="main" data-a="jogar">De novo ↑</button></div></section>`;
   }
 }

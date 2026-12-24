@@ -4,7 +4,7 @@ export const FASES = ['Seguro', 'Atenção', 'Perigo', 'Crítico'] as const;
 export type Modo = 'segue' | 'apaga' | 'bote' | 'recua' | 'cerca' | 'fim';
 export const LONGE = 440, MINIMO = 40;         // folga máxima, e a menor folga possível sem derrota
 const LIMITE = [1e9, 330, 200, 90];            // entra em cada fase quando a folga fica abaixo disto
-const ERRO = 95, PRESSAO = 335, FOLEGO = 4;    // custo na hora do erro, custo por segundo correndo abaixo do normal, alívio por segundo
+const ERRO = 95, PAREDE = 60, PRESSAO = 335, FOLEGO = 4;    // custo na hora do erro, custo por segundo correndo abaixo do normal, alívio por segundo
 const AVISO = 1.2;                             // segundos no Crítico antes de um erro poder ser o último
 const FUGA = [1, 1, 1.1, 1.25, 1.5];           // o Flow multiplica o quanto cada acerto afasta a borracha
 export const DERROTA = 2.1;                    // duração da cena final
@@ -30,8 +30,8 @@ export class Eraser implements Pose {
     this.gap = Math.min(LONGE, this.gap + r); if (perfeito && this.fase > 0) { this.mode('recua'); this.ov -= 70; }
   }
   // Um erro só derrota quem já estava no Crítico e teve tempo de ver o aviso
-  miss() {
-    const avisado = this.fase === 3 && this.tFase >= AVISO; this.streak = 0; this.gap -= ERRO;
+  miss(parede = false) {
+    const avisado = this.fase === 3 && this.tFase >= AVISO; this.streak = 0; this.gap -= parede ? PAREDE : ERRO;
     if (this.gap <= 0 && avisado) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : MINIMO); this.mode('bote'); this.ov -= 150;
   }
   catch() { this.end = 0; this.ph = 2.35; this.f = 2.7; /* mesmo compasso sempre: as passadas abrem espaço para ver o corpo e o acessório sumirem */ this.mode('fim'); this.lag = 0; }
@@ -42,8 +42,9 @@ export class Eraser implements Pose {
     if (this.end < 0) {
       if (this.hold >= 0) this.gap = this.hold;
       else {
-        if (!this.doomed && this.gap > MINIMO && p.st !== 'fall' && p.st !== 'spawn') this.gap = Math.max(MINIMO, this.gap - (1 - p.slow) * PRESSAO * dt);
-        if (!this.doomed) this.gap = Math.min(LONGE, this.gap + FOLEGO * dt);
+        const preso = p.st === 'wall' && this.fase === 3 && this.tFase >= AVISO; // parado na parede, ela chega: mas só depois do aviso
+        if (!this.doomed && p.st !== 'fall') { const min = preso ? 0 : MINIMO; if (this.gap > min) this.gap = Math.max(min, this.gap - p.perda * PRESSAO * dt); if (preso && this.gap <= 0) this.doomed = true; }
+        if (!this.doomed && p.st !== 'wall') this.gap = Math.min(LONGE, this.gap + FOLEGO * dt);
       }
       let n = 0; while (n < 3 && this.gap <= LIMITE[n + 1] + (this.fase > n ? 14 : 0)) n++;
       if (n !== this.fase) { const a = this.fase; this.fase = n; this.tFase = 0; this.onFase(n, a); }
@@ -57,7 +58,7 @@ export class Eraser implements Pose {
     this.f += ((fim ? 2.7 : bote ? 1.1 : recua ? .9 : r[0]) - this.f) * k; this.ay += ((bote ? 22 : recua ? 26 : r[1]) - this.ay) * k; this.ax += ((bote ? 5 : r[2]) - this.ax) * k;
     this.lean += ((fim ? 12 : bote ? 26 : recua ? -12 : r[3]) - this.lean) * (1 - Math.exp(-dt * 8));
     const s0 = Math.cos(this.ph); this.ph += this.f * 2 * Math.PI * dt; const s = Math.sin(this.ph); if (s0 * Math.cos(this.ph) < 0) this.onRub(fim ? 1 : .15 + .85 * this.danger);
-    this.ov += (-this.off * 90 - this.ov * 13) * dt; this.off += this.ov * dt; this.base += (p.y + 62 - this.base) * (1 - Math.exp(-dt * 6));
+    this.ov += (-this.off * 90 - this.ov * 13) * dt; this.off += this.ov * dt; this.base += ((p.st === 'fall' ? p.floor.y : p.y) + 62 - this.base) * (1 - Math.exp(-dt * 6));
     let tx = p.x - this.lag - this.seen(this.dist) + this.off - this.ax * (1 - s), ty = this.base + this.ay * s + 14 * Math.sin(this.ph * .27), w = 22 + 5 * this.f;
     if (fim) { const e = this.end; w = 34; tx = p.x - 62 + 112 * s; ty = p.y + 104 - 46 * clamp((e - .4) / .8) + 16 * s; if (e < .34) { tx = p.x - 96; ty = p.y + 82; } if (e > 1.72) { tx = p.x - 60 - 520 * (e - 1.72); ty = p.y + 90 + 260 * (e - 1.72); w = 14; } }
     // Corpo com massa: mola levemente solta em posição, inclinação e achatamento. O referencial anda junto com o corredor.

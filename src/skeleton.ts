@@ -1,7 +1,7 @@
 import { Gait, L, D, clamp, ease, ramp, lerp, frac, type Leg } from './gait';
 import type { Floor, Level } from './level';
 import type { Move } from './parkour';
-import type { Player, State } from './physics';
+import type { Golpe, Player, State } from './physics';
 // Animação procedural em ÂNGULOS de junta: misturar poses nunca encolhe um osso nem vira um joelho ao contrário.
 // A cinemática inversa só entra nos contatos (pé no chão, mão na caixa ou na parede), com peso que sobe e desce suavemente.
 // Eixo y para cima. F = lado da frente, B = lado de trás.
@@ -62,8 +62,17 @@ function clear(lv: Level, x: number, fi: number) {
   return y;
 }
 
+// Reações às batidas: cada uma cai e levanta do seu jeito
+const PE = pose(16, -20, 84, 26, 88, 38, 36, -16, 40, 44);
+const TOMBO: Record<Exclude<Golpe, 'canela'>, Key[]> = {
+  peito: [[0, pose(24, 62, 50, 40, 60, 50, 40, -24, 30, 44)], [.1, pose(34, 74, 92, 66, 96, 44, 62, -6, 40, 40, 5)], [.3, pose(-24, 74, 40, 52, 46, 40, 14, -16, 24, 43, -4)], [.62, pose(42, 26, 96, 18, 100, 30, 52, -6, 34, 40, 6)], [1, PE]],
+  barriga: [[0, pose(30, 70, 30, 50, 34, 20, 50, -34, 40, 43)], [.18, pose(66, 124, 14, 108, 20, -34, 26, -62, 24, 28)], [.32, pose(86, 100, 8, 92, 14, -82, 4, -76, 18, 9, -2)], [.6, pose(82, 88, 30, 70, 60, -78, 10, -72, 26, 10, -3)], [.8, pose(46, 24, 18, 6, 24, 84, 122, -48, 40, 27, 4)], [1, PE]],
+  testa: [[0, pose(6, 60, 50, 30, 50, 60, 20, 20, 30, 44)], [.14, pose(-46, 128, 24, 104, 30, 84, 14, 62, 20, 34, -4)], [.3, pose(-84, 60, 30, -120, 20, 94, 20, 82, 26, 9, 2)], [.56, pose(-76, 64, 50, -70, 30, 128, 96, 112, 84, 9, 2)], [.8, pose(16, 30, 30, -34, 14, 96, 116, 62, 112, 21, 5)], [1, PE]],
+  pes: [[0, pose(-52, 40, 44, -40, 20, 88, 22, 78, 66, 16, -4)], [.16, pose(-8, 84, 34, 62, 40, 116, 116, 104, 112, 17, 4)], [.42, pose(34, 58, 50, 44, 58, 112, 130, 100, 126, 16, 8)], [.74, pose(38, 14, 36, 2, 40, 92, 104, 14, 88, 28, 5)], [1, PE]],
+  duro: [[0, pose(20, 90, 34, -70, 30, 40, 50, 14, 46, 38)], [.1, pose(56, 40, 14, 22, 18, 112, 134, 96, 130, 15, 9)], [.42, pose(48, 30, 20, 14, 22, 100, 118, 4, 96, 20, 8)], [.72, pose(34, 6, 44, -4, 50, 84, 92, -10, 74, 30, 4)], [1, PE]],
+};
 const GROUND: Partial<Record<State, 1>> = { run: 1, stumble: 1, prep: 1 };
-const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 26, prep: 24, stick: 22, spawn: 30 };
+const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, prep: 24, stick: 22, fall: 14 };
 const pt = (): Pt => ({ x: 0, y: 0 });
 
 export class Animator {
@@ -73,24 +82,24 @@ export class Animator {
   private out: Ch = SPAWN.slice(); private vel: Ch = new Float64Array(N); private off: Ch = new Float64Array(N); private ov: Ch = new Float64Array(N);
   private st: State = 'run'; private serial = -1; private landed = 0; private px = NaN; private v0 = 0; private acc = 0;
   private residual = 0; private resT = 1; private hipX = 0; private hx = 0; private hv = 0;
-  private lock = [0, 0]; private lift = [0, 0]; private stance = [false, false]; private swap = false; private pushT = 1; private y0 = 0; private low = [0, 0];
+  private lock = [0, 0]; private lift = [0, 0]; private stance = [false, false]; private swap = false; private pushT = 1; private pe = true; private y0 = 0; private low = [0, 0];
   private c = 0; private cv = 0; private lean = 12; private lv2 = 0; // molas: flexão das pernas e tronco
-  private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
+  private medo = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
 
   // p é o jogador já interpolado entre dois passos da física; medo vai de 0 a 1 conforme a borracha chega perto
   update(p: Player, dt: number, medo = 0): Rig {
     if (Number.isNaN(this.px)) { this.px = p.x; this.v0 = p.speed; this.hipX = p.x; }
-    const dx = clamp(p.x - this.px, 0, 60), ground = !!GROUND[p.st], was = !!GROUND[this.st], changed = p.serial !== this.serial, prev = this.st, T = this.T, Q = this.Q; this.px = p.x; this.pushT += dt;
-    const fast = clamp((p.speed - 330) / 122); this.gait.set(p.speed, fast);
+    const dx = clamp(p.x - this.px, 0, 60), ground = !!GROUND[p.st] && (p.st !== 'stumble' || p.golpe === 'canela'), was = this.pe, changed = p.serial !== this.serial, prev = this.st, T = this.T, Q = this.Q; this.px = p.x; this.pushT += dt;
+    this.pe = ground; const fast = clamp((p.speed - 330) / 122); this.gait.set(p.speed, fast);
 
     if (changed) {
       if (was && !ground) { this.swap = p.st === 'air' && this.out[7] < this.out[9]; this.pushT = p.st === 'air' && prev === 'prep' && this.stance[this.swap ? 0 : 1] ? 0 : 1; }
       if (p.st === 'climb') { this.y0 = p.y; if (this.out[7] < this.out[9]) this.y0 += 40; }
       if (!was && ground) { // retoma a passada pelo pé que já está na posição certa
-        const lead = this.out[7] >= this.out[9] ? 0 : .5; this.phase = prev === 'stick' || prev === 'spawn' ? this.gait.duty * .95 : lead; this.stance[0] = this.stance[1] = false; this.swap = false;
+        const lead = this.out[7] >= this.out[9] ? 0 : .5; this.phase = prev === 'stick' ? this.gait.duty * .95 : lead; this.stance[0] = this.stance[1] = false; this.swap = false;
       }
       if (p.landed !== this.landed) { this.landed = p.landed; const i = p.impact; this.cv += i < 640 ? i * .72 : 460 + (i - 640) * 1.5; } // queda alta dobra muito mais que um pulinho
-      if (p.st === 'stumble') { this.cv += 260; this.lv2 += 330; } if (p.st === 'slam') this.cv += 200;
+      if (p.st === 'stumble') { this.cv += 260; this.lv2 += 330; } if (p.st === 'slam') this.cv += 260;
       this.residual = frac((this.rot + 180) / 360) * 360 - 180; this.resT = 0; this.st = p.st; this.serial = p.serial;
     }
     if (ground) this.phase += dx / this.gait.cycle;
@@ -103,9 +112,10 @@ export class Animator {
     }
     if (p.st === 'air' || p.st === 'vault' || p.st === 'climb') { this.c *= Math.exp(-dt * 18); this.cv = 0; }
 
-    this.target(p, fast); let rot = 0;
+    this.medo = medo; this.target(p, fast); let rot = 0;
     if (medo > .01 && ground) { const olha = ramp(Math.sin(p.x * .0085), .55, .85) * medo; T[2] -= 30 * olha; T[1] += 5 * medo; T[4] += 9 * medo; T[6] += 9 * medo; } // corre mais fechado e dá olhadas para trás
     if (p.st === 'air' && p.trick) rot = 360 * ease(clamp((p.t - .04) / .56));
+    if (p.st === 'fall') rot = 205 * ease(clamp((p.t - .1) / .75));
     if (p.st === 'roll') { const f = clamp(p.t / p.dur); rot = 360 * (f * 1.35 - .35 * f * f * f); }
 
     // Transição por inércia: a pose anterior continua com a velocidade que tinha e se dissolve na nova
@@ -135,6 +145,7 @@ export class Animator {
       case 'run': this.run(o, fast); return;
       case 'prep': this.run(o, fast); o[3] = lerp(o[3], -50, .7); o[4] = 40; o[5] = lerp(o[5], -44, .7); o[6] = 46; return;
       case 'stumble': {
+        if (p.golpe !== 'canela') { keys(o, TOMBO[p.golpe], clamp(p.t / p.dur)); return; }
         this.run(o, fast); const k = 1 - ramp(p.t / p.dur, .4, 1), q = p.t * 13; o[1] += 20 * k; o[2] += 6 * k; // braços abrem e giram para recuperar o equilíbrio
         o[3] = lerp(o[3], 70 + 62 * Math.sin(q), k); o[4] = lerp(o[4], 34, k); o[5] = lerp(o[5], -52 + 58 * Math.sin(q + 2), k); o[6] = lerp(o[6], 34, k); return;
       }
@@ -162,12 +173,15 @@ export class Animator {
         const over = ramp(p.u, .46, .76); if (over > 0) { keys(this.tmp, MANTLE, (p.u - .62) / .38); mix(o, o, this.tmp, over); } return;
       }
       case 'stick': o.set(STICK); o[0] -= this.c; o[1] += this.c; return;
-      case 'slam': { const k = Math.sin(Math.PI * clamp(p.t / p.dur)); mix(o, POSES.slamA, POSES.slamB, k); return; }
+      case 'slam': { const k = Math.exp(-p.t * 9) * Math.sin(p.t * 21 + .5) * 1.7; mix(o, POSES.slamA, POSES.slamB, k); o[0] -= this.c * .5; return; } // espreme contra a parede e volta
+      case 'wall': { // mãos na parede, ofegante, olhando para trás quando a borracha chega
+        const f = Math.sin(p.t * 7.5); o.set(POSES.slamA); o[1] = 25 + 2.5 * f; o[2] = 24 - 58 * ramp(this.medo, .15, .7) * ramp(Math.sin(p.t * 3.2), -.1, .4); o[0] = 43 + 1.2 * f; o[13] = 4 + f; return;
+      }
       case 'caught': { // puxado para trás, ainda tenta correr
         const t = p.t, k = Math.exp(-2.2 * t), q = Math.sin(t * 19), z = ramp(t, 0, .3); o.set(FALL); o[0] = 45 - 5 * z; o[1] = lerp(26, -20, z) + 5 * k * q; o[2] = lerp(12, 8, z);
         o[3] = 96 + 34 * k * q; o[4] = 24; o[5] = 74 - 40 * k * q; o[6] = 30; o[7] = 34 + 34 * k * q; o[8] = 40 + 22 * k * q; o[9] = 6 - 34 * k * q; o[10] = 34 - 20 * k * q; o[11] = o[7] - o[8] - 4; o[12] = o[9] - o[10] - 4; return;
       }
-      case 'fall': o.set(FALL); for (let i = 3; i < 11; i++) o[i] += Math.sin(p.t * 17 + i * 2) * 16; return;
+      case 'fall': o.set(FALL); o[1] = lerp(34, 6, ramp(p.t, .05, .3)); for (let i = 3; i < 11; i++) o[i] += Math.sin(p.t * 17 + i * 2) * 16; return;
       default: o.set(SPAWN);
     }
   }
@@ -184,7 +198,7 @@ export class Animator {
     const Q = this.Q, r = this.rig, lv = p.lv, R = this.rot, sn = Math.sin(R * D), cs = Math.cos(R * D), hip = r.hip, neck = r.neck, st = p.st, legs = [r.legF, r.legB], arms = [r.armF, r.armB];
     const next = lv.floors[p.fi + 1], cur = lv.floors[p.fi], ahead = st === 'climb' ? null : boxNear(lv, p.x + 34, 44), wall = next && (st === 'climb' || (next.x0 === cur.x1 && next.y > cur.y && !ahead)) ? next : null; // caixa logo à frente vem antes da parede
     // Quadril: gira em torno do centro do corpo e carrega o embalo horizontal quando o movimento muda
-    let hx = p.x - 9 * sn, hy = p.y + Q[0] + 9 - 9 * cs; const near = st === 'air' && wall && p.y < wall.y ? ramp(p.x, wall.x0 - 95, wall.x0 - 16) : 0; hx -= (p.move === 'wallrun' ? 15 : 9) * (st === 'climb' ? 1 - ramp(p.u, .62, .92) : near);
+    let hx = p.x - 9 * sn, hy = p.y + Q[0] + 9 - 9 * cs; const near = st === 'air' && wall && p.y < wall.y ? ramp(p.x, wall.x0 - 95, wall.x0 - 16) : 0; hx -= (p.move === 'wallrun' ? 15 : 9) * (st === 'climb' ? 1 - ramp(p.u, .62, .92) : st === 'wall' ? 2.8 : near);
     if (changed) { this.hx = clamp(this.hipX - hx, -26, 26); this.hv = 0; } { const j = this.hv + this.hx * 17, e = Math.exp(-17 * dt); this.hx = (this.hx + j * dt) * e; this.hv = (this.hv - j * 17 * dt) * e; } hx += this.hx;
     const sw = ground || st === 'vault' ? Math.cos(this.phase * 2 * Math.PI) * 3.2 : 0; // ombros e quadril giram em sentidos opostos
 
@@ -230,7 +244,7 @@ export class Animator {
         else if (p.move === 'dash') { const d = ramp(u, .3, .44) * (1 - ramp(u, .58, .76)); pin(0, o.x0 + wd * .55, y, d); pin(1, o.x0 + wd * .25, y, d); }
         else { pin(0, o.x0 + wd * .5 + 7, y, w); pin(1, o.x0 + wd * .5 - 6, y, w); }
       } else if (st === 'climb') { const w = ramp(p.t, 0, .1) * (1 - ramp(p.u, .72, .98)), run = p.move === 'wallrun'; pin(0, next.x0 + 14, next.y + 3, run ? w * ramp(p.u, .28, .62) : w); if (!run) pin(1, next.x0 + 6, next.y + 3, w); }
-      else if (st === 'slam') { const w = ramp(p.t, 0, .05); pin(0, next.x0 - 3, neck.y + 5, w); pin(1, next.x0 - 3, neck.y - 7, w); }
+      else if (st === 'slam' || st === 'wall') { const w = st === 'wall' ? 1 : ramp(p.t, 0, .05); pin(0, next.x0 - 3, neck.y + 5, w); pin(1, next.x0 - 3, neck.y - 7, w); }
       else if (st === 'slide') pin(1, hip.x - 29, p.y + 3, ramp(p.t, .03, .16));
     };
     hands();

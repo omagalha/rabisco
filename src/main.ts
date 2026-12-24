@@ -42,7 +42,7 @@ const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { jogar: 'ui
 $('ui').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) sfx.ui(SOM[b.dataset.a?.split(':')[0] ?? ''] ?? 'ui_click'); }, true);
 
 // Página inicial: o stick corre numa pista vazia e faz manobras de vez em quando
-let nextMove = 2.5, moveN = 0;
+let fimT = 0, nextMove = 2.5, moveN = 0;
 function flip() { if (game.p.st === 'run') { game.p.swipe('up'); game.p.trick = true; } }
 function lobby() { start(new Game(true, false, '400000'), false); mode = 'menu'; hud.hidden = true; ui.show('home'); }
 function idleMoves() {
@@ -52,13 +52,13 @@ function idleMoves() {
 
 function pause() { if (mode === 'play' && !game.over) { mode = 'pause'; hud.hidden = true; ui.show('pause'); } }
 function finish() {
-  mode = 'end'; hud.hidden = true; if (game.over === 'caught') sfx.derrota(); const g = game, s = active(), pct = Math.min(100, Math.floor(g.p.x / g.level.end * 100)), novo = !!s && g.score > s.record;
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), pct = Math.min(100, Math.floor(g.p.x / g.level.end * 100)), novo = !!s && g.score > s.record;
   if (s) { s.record = Math.max(s.record, g.score); s.pct = Math.max(s.pct, pct); s.combo = Math.max(s.combo, g.best); s.runs++; persist(); }
-  ui.end(g.over === 'win' ? 'Escapou!' : 'APAGADO!', `${pct}% da fase · ${g.score} pontos\n${novo ? 'Novo recorde!' : `Recorde ${s?.record ?? g.score}`}\nMaior combo ${g.best} · ${g.perfects} perfeitos`);
+  ui.end(g.over === 'win' ? 'Escapou!' : g.over === 'fell' ? 'CAIU!' : 'APAGADO!', `${g.motivo ? g.motivo + '\n' : ''}${pct}% da fase · ${g.score} pontos\n${novo ? 'Novo recorde!' : `Recorde ${s?.record ?? g.score}`}\nMaior combo ${g.best} · ${g.perfects} perfeitos`);
 }
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
-bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], d => { if (mode === 'play') game.swipe(d); });
-stage.addEventListener('pointerdown', () => { if (mode === 'play' && game.over === 'caught' && game.overT > .4) finish(); }); // toque pula a cena
+bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], d => { if (mode === 'play') game.swipe(d); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
+stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell') && game.overT > .4) finish(); }); // toque pula a cena
 addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // Carregamento: a barra segue as fontes de verdade, com um tempo mínimo para a corrida aparecer

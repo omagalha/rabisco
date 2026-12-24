@@ -1,6 +1,7 @@
 import { MAX } from './flow';
 import type { Game } from './game';
 import type { Level, Obs } from './level';
+import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { hexOf, type Skin } from './skins';
 import { Stick } from './stick';
@@ -39,7 +40,7 @@ export class Renderer {
   draw(gm: Game, rig: Rig, dt: number, time: number, focus = .33, close = 1) {
     const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; if (this.built !== lv) this.build(lv);
     const f = lv.floors[p.fi], nf = lv.floors[p.fi + 1];
-    const ty = p.st === 'air' && nf && nf.y < f.y && p.x > f.x1 - 5 ? nf.y : p.st === 'fall' ? f.y : p.st === 'climb' ? p.y : f.y + (p.y - f.y) * .25;
+    const ty = p.st === 'air' && nf && nf.y < f.y && p.x > f.x1 - 5 ? nf.y : p.st === 'fall' ? f.y - 232 : p.st === 'climb' ? p.y : f.y + (p.y - f.y) * .25;
     this.camera(p.x, ty, p.st === 'caught' ? 1.17 : 1 - .12 * fl - .05 * gm.era.danger, dt); if (gm.kick) { this.zv += gm.kick; gm.kick = 0; } // no perigo o quadro abre um pouco, para mostrar mais caminho
     const s = this.h / H * this.zoom * close, vw = this.w / s, vh = this.h / s, sh = this.tremor ? gm.shake * .45 : 0;
     const left = this.camX - vw * focus + Math.sin(time * 61) * sh, top = -this.camY - GROUND * vh / H + Math.sin(time * 47 + 1) * sh, right = left + vw;
@@ -58,12 +59,13 @@ export class Renderer {
     });
     const th = THEMES[gm.pageAt(p.x)];
 
-    const reveal = p.st === 'spawn' ? Math.min(1, p.t / .35) : 1;
-    g.save(); if (reveal < 1) { g.beginPath(); g.rect(p.x - 80, -p.y - 130 * reveal, 160, 200); g.clip(); }
-    this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else this.stick.draw(g, rig, th); g.restore();
+    const caiu = p.st === 'fall' && gm.p.landed < 0; if (caiu) this.splat(p.x, -p.y, th.ink, gm.cor);
+    g.save();
+    this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else if (!caiu) this.stick.draw(g, rig, th); g.restore();
 
     const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
     g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
+    if (p.st === 'wall' && p.t > .1 && !gm.over) { const k = 5 * Math.sin(time * 9), x = p.x - 34, y = -p.y - 132; g.font = "34px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = th.paper; g.fillStyle = th.accent; g.strokeText('↑ escale!', x, y + k); g.fillText('↑ escale!', x, y + k); }
     g.textAlign = 'center';
     for (const q of gm.pops) {
       if (q.life <= 0) continue; const qx = q.x - p.speed * .6 * back;
@@ -122,6 +124,7 @@ export class Renderer {
 
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
+    for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) g.stroke(c.hatch);
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) g.stroke(c.line);
     for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + 200) { const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0; if (z) g.translate(z, 0); this.obstacle(o, t, top, gm); if (z) g.translate(-z, 0); }
@@ -130,7 +133,7 @@ export class Renderer {
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
   private inkTrail(gm: Game, rig: Rig, dt: number) {
     const g = this.g, fl = gm.flow.level, life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
-    if (dt > 0) { for (const q of T) q.t += dt; if (fl > .04 && gm.v.st !== 'spawn' && gm.v.st !== 'fall') if (T.length > 70) T.shift(); T.push({ x: rig.hip.x, y: rig.hip.y + 8, t: 0 }); }
+    if (dt > 0) { for (const q of T) q.t += dt; if (fl > .04 && gm.v.st !== 'fall') if (T.length > 70) T.shift(); T.push({ x: rig.hip.x, y: rig.hip.y + 8, t: 0 }); }
     while (T.length && T[0].t > life) T.shift();
     const ink = THEMES[gm.pageAt(gm.p.x)].ink, strand = (c: string, w: number, off: number, al: number) => {
       g.strokeStyle = c; g.globalAlpha = al;
@@ -177,6 +180,18 @@ export class Renderer {
     else for (let i = 0; i < 4; i++) { const h = 60 + hash(s + i) * 90; this.box(x + i * 38, y + 150 - h, 34, h + 60, s + i * 5, g); }
   }
 
+  // Buraco: escurece em camadas até o fundo, para dar a noção da altura
+  private pit(o: Obs, t: Theme, bot: number) {
+    const g = this.g, w = o.x1 - o.x0, y = -o.y, fundo = y + FUNDO; g.fillStyle = t.ink; g.globalAlpha = .085;
+    for (let i = 0; i < 6; i++) { const k = y + 34 + i * 40; if (k < bot) g.fillRect(o.x0, k, w, Math.min(fundo, bot) - k); } g.globalAlpha = 1;
+    if (fundo < bot) { g.fillStyle = t.fill; g.fillRect(o.x0, fundo, w, bot - fundo); }
+    const P = this.paths(o, a => { this.line(0, FUNDO, w, FUNDO, o.x0, 1.6, a); for (let i = 0; i < 7; i++) { const x = w * (.06 + .14 * i), l = 60 + 120 * hash(o.x0 + i); this.line(x, FUNDO - 12 - l, x + 5, FUNDO - 14, i, 2, a); } });
+    g.globalAlpha = .4; g.strokeStyle = t.ink; g.lineWidth = 2.4; g.stroke(P[0]); g.globalAlpha = 1;
+  }
+  // No fundo sobra só o borrão de tinta
+  private splat(x: number, y: number, ink: string, cor: string) {
+    const g = this.g; for (const [c, n, r0] of [[ink, 13, 15], [cor, 6, 7]] as const) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n; i++) { const h = hash(i * 3 + r0), dx = (i / (n - 1) - .5) * 2 * (r0 * 4.4) * (.6 + .4 * h), r = r0 * (.35 + .65 * h) * (1 - Math.abs(dx) / (r0 * 7)); g.moveTo(x + dx + r * 1.6, y - r * .4); g.ellipse(x + dx, y - r * .4, r * 1.6, r * .62, 0, 0, 7); } g.fill(); }
+  }
   private paths(o: Obs, make: (ink: Path2D, accent: Path2D) => void) { let p = this.obsPath.get(o); if (!p) { p = [new Path2D(), new Path2D()]; make(p[0], p[1]); this.obsPath.set(o, p); } return p; }
   private obstacle(o: Obs, t: Theme, top: number, gm: Game) {
     const g = this.g, w = o.x1 - o.x0, y = -o.y; g.strokeStyle = t.ink; g.lineWidth = 3.5;

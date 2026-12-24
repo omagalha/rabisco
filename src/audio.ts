@@ -60,7 +60,7 @@ export const sfx = {
   pouso: (impacto: number) => { chaoT = agora(); if (impacto > 650) tocar('land_heavy', .75); else tocar('land_soft', Math.max(.55, Math.min(1.1, impacto / 620))); },
   mover: (n: 'vault' | 'wall_run' | 'wall_climb' | 'slide' | 'roll') => { chaoT = agora(); tocar(n); },
   batida: (n: 'parede' | 'obstaculo' | 'queda' | 'buraco') => {
-    chaoT = agora(); if (n === 'buraco') { tocar('fall'); return; } if (n === 'parede') { tocar('wall_hit'); return; }
+    chaoT = agora(); if (n === 'buraco') { fim = tocar('fall'); return; } if (n === 'parede') { tocar('wall_hit'); return; }
     if (n === 'queda') tocar('land_heavy'); else tocar('obstacle_hit'); tocar('stumble', 1, 1, .13); // primeiro a pancada, depois os pés se atrapalhando
   },
   perdeu: () => { tocar('combo_break', 1, 1, .07); },
