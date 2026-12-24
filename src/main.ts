@@ -10,6 +10,7 @@ import { Hud } from './hud';
 import { hexOf } from './skins';
 import { active, cfg, persist } from './save';
 import { UI } from './ui';
+import { preparar } from './cenario';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage'), hud = $('hud'), fill = $('bar').firstElementChild as HTMLElement;
@@ -77,7 +78,7 @@ function tick(dt: number) {
   }
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1);
   if (mode === 'boot') {
-    bootT += dt; const real = bootT > 6 ? 1 : (1 + ready) / (1 + FONTS.length);
+    bootT += dt; const arte = ready >= FONTS.length || bootT > 4 ? preparar() : 0, real = bootT > 9 ? 1 : (1 + ready + arte * 2) / (3 + FONTS.length); // fontes primeiro: os cenários têm texto
     pct = Math.max(pct, Math.min(1, bootT / 2.4, real)); view.loading(rig, game.v.x, pct, dt, time);
     if (pct >= 1 && bootT > 2.6) lobby();
     return;

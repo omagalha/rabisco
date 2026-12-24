@@ -9,6 +9,10 @@ import { THEMES } from './render';
 
 export interface Part { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; c: string }
 const MAXP = 120;
+export interface Ono { x: number; y: number; s: string; t: number; r: number; n: number; forte: boolean; ruim: boolean }
+// Som escrito de cada manobra na página de quadrinhos
+const ONO: Record<Move, string> = { speed: 'VUP!', kong: 'TUM!', lazy: 'FLOP!', dash: 'ZUUM!', wallrun: 'TAP TAP!', climb: 'HUP!', flip: 'VUUSH!', roll: 'TUMP!', slide: 'SHHHH!', precision: 'TOC!', jump: 'HOP!' };
+const ONO_ERRO: Record<Causa, string> = { canela: 'TÓIN!', peito: 'POW!', barriga: 'UGH!', pes: 'TAC!', testa: 'BONK!', duro: 'BAM!', parede: 'PAF!', buraco: '' };
 // O que aconteceu e o que fazer da próxima vez
 const ERROS: Record<Causa, [string, string]> = {
   canela: ['tropeçou', 'caixa: deslize ↑'], peito: ['bateu de peito', 'caixa: deslize ↑'], barriga: ['de barriga!', 'caixa: deslize ↑'], pes: ['bateu os pés', 'caixa é por cima ↑'],
@@ -75,11 +79,15 @@ export class Game {
   private vaultN = -1;
   contato() { if (!this.demo && this.p.st === 'vault' && this.vaultN !== this.p.serial) { this.vaultN = this.p.serial; sfx.mover('vault'); } }
   private pag = 0;
+  onos: Ono[] = Array.from({ length: 7 }, () => ({ x: 0, y: 0, s: '', t: 0, r: 0, n: 0, forte: false, ruim: false })); private onoN = 0;
+  // Fica um pouco atrás do corredor: nunca na frente do próximo obstáculo
+  private ono(s: string, forte: boolean, ruim = false) { if (!s || this.pageAt(this.p.x) !== 2) return; const u = this.onos[(this.onoN + 6) % 7]; if (u.s === s && u.t < .45) return; const q = this.onos[this.onoN % 7]; q.n = ++this.onoN; q.s = s; q.t = 0; q.forte = forte; q.ruim = ruim; q.x = this.p.x - 46; q.y = this.p.y + (this.p.st === 'climb' ? 150 : 96); q.r = (q.n & 1 ? -1 : 1) * .1; }
   private lands = 0;
   private act(s: State) {
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
     if (!this.demo) this.som(s, this.p.landed !== this.lands);
     if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
+    if (s === 'slide' || s === 'roll') this.ono(ONO[s], false); else if (s === 'vault' || s === 'climb' || (s === 'air' && this.p.vy > 0 && this.p.nextObs()?.kind !== 'd')) this.ono(ONO[this.p.move], !!(this.p.cur ?? this.p.nextObs())?.perfect);
     if (s === 'run') this.burst(4, 70);
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
@@ -92,7 +100,7 @@ export class Game {
   }
   private error(why: Causa, cedo: boolean) {
     if (!this.demo) { if (why !== 'buraco') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
-    this.flow.fail(); this.errors++; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
+    this.ono(ONO_ERRO[why], true, true); this.flow.fail(); this.errors++; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
     this.pop(txt, false, true, a || b); if (why === 'parede') { const q = this.pops[this.pops.length - 1]; q.x -= 88; q.y += 34; } if (why === 'buraco') { this.over = 'fell'; this.motivo = cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; this.fallSom = false; return; }
     this.era.miss(why === 'parede'); this.shake = 7; const [ix, iy] = why === 'parede' ? [420, 0] : why === 'peito' || why === 'pes' ? [300, 0] : why === 'testa' ? [150, 190] : why === 'duro' ? [0, -400] : [190, -120]; this.impX += ix; this.impY += iy; this.burst(12, 240); if (why === 'parede') { this.flow.mult = 1; this.kick = .16; }
   }
@@ -129,6 +137,7 @@ export class Game {
     const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
+    for (const q of this.onos) q.t += dt;
     this.shake *= Math.exp(-dt * 9);
     for (const q of this.parts) if (q.life > 0) { q.life -= dt; q.vy -= 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
     for (const q of this.pops) { q.life -= dt * 1.3; q.x += p.speed * .6 * dt; } if (this.pops.length && this.pops[0].life <= 0) this.pops.shift();

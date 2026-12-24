@@ -5,6 +5,7 @@ import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { hexOf, type Skin } from './skins';
 import { ALTURA as H, CHAO as GROUND, Camera } from './camera';
+import { fundo } from './cenario';
 import { Stick } from './stick';
 
 export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string }
@@ -20,8 +21,8 @@ const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return
 
 export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
-  cam = new Camera(); quality = 1; private cw = 0; private ch = 0;
-  private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new Map<Obs, Path2D[]>(); private doodles = new Map<number, Path2D>(); private dots: HTMLCanvasElement | null = null;
+  cam = new Camera(); menu = false; quality = 1; private cw = 0; private ch = 0;
+  private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new Map<Obs, Path2D[]>(); private dots: HTMLCanvasElement | null = null;
   stick = new Stick(); tremor = true; private trail: (Pt & { t: number })[] = []; private time = 0;
   constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
   resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min(2, devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
@@ -37,7 +38,7 @@ export class Renderer {
   }
 
   draw(gm: Game, rig: Rig, dt: number, time: number, focus = 0, close = 1) {
-    const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; if (this.built !== lv) this.build(lv);
+    const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; this.menu = close > 1.5; if (this.built !== lv) this.build(lv);
     const K = this.cam; K.update(gm, p, this.w / this.h, !focus, dt);
     const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor ? 1 : 0, sh = gm.shake * .2 * tr;
     const left = K.x - vw * (focus || K.focus) + K.ix * tr + Math.sin(time * 61) * sh, top = -K.y - GROUND * vh / H - K.iy * tr + Math.sin(time * 47 + 1) * sh, right = left + vw;
@@ -78,11 +79,18 @@ export class Renderer {
     this.built = lv; this.chunks = []; this.obsPath.clear(); const W = 420;
     for (const f of lv.floors) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
       if (this.chunks.length > 400) break; const x1 = Math.min(f.x1, x0 + W), line = new Path2D(), hatch = new Path2D(), y = -f.y;
-      for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) { const l = 16 + hash(x) * 26; this.line(x, y + 7, Math.max(f.x0, x - l * .6), y + 7 + l, x, 1, hatch); }
+      for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) this.solo(lv, x, y, f.x0, x1, hatch);
       for (let x = x0; x < x1; x += 140) this.line(x, y, Math.min(x + 140, x1), y, x, 1.1, line);
       if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
       this.chunks.push({ x0, x1, y, line, hatch });
     }
+  }
+  // Textura do chão: grafite no caderno, corte técnico na planta, tijolo e sombra nos quadrinhos
+  private solo(lv: Level, x: number, y: number, x0: number, x1: number, h: Path2D) {
+    const pg = lv.pages.length < 2 || x < lv.pages[1] ? 0 : x < (lv.pages[2] ?? 1e9) ? 1 : 2, r = hash(x);
+    if (pg === 0) { const l = 16 + r * 26; this.line(x, y + 7, Math.max(x0, x - l * .6), y + 7 + l, x, 1, h); }
+    else if (pg === 1) { this.line(x, y + 20, Math.max(x0, x - 13), y + 4, x, .5, h); if (x + 22 <= x1) this.line(x, y + 20, x + 22, y + 20, x + 1, .5, h); const px = x + 4, py = y + 34 + r * 30; if (r > .55 && px + 10 < x1) { h.moveTo(px, py); h.lineTo(px + 9, py); h.lineTo(px + 4, py - 8); h.closePath(); } else if (r > .25) { h.moveTo(px + 1.5, py); h.arc(px, py, 1.5, 0, 7); } }
+    else { for (let i = 0; i < 3; i++) this.line(x, y + 5, Math.max(x0, x - 6 - 7 * r), y + 12 + 9 * r, x + i, 1.4, h); if (r > .62 && x + 34 < x1 && x > x0 + 4) { const by = y + 32 + r * 26; this.line(x, by, x + 30, by, x, .7, h); this.line(x, by + 11, x + 30, by + 11, x + 1, .7, h); this.line(x + 15, by, x + 15, by + 11, x + 2, .5, h); this.line(x + 6, by + 11, x + 6, by + 21, x + 3, .5, h); } }
   }
   // Junção das páginas: o papel encurva para dentro da lombada, como num caderno aberto
   private vinco: HTMLCanvasElement | null = null;
@@ -109,15 +117,10 @@ export class Renderer {
     }
     // O que já virou papel limpo não é redesenhado: apagar deixa o quadro mais leve
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
-    // Rabiscos ao fundo, em paralaxe. Com a borracha perto, o que ficou para trás do corredor treme de leve
-    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0;
-    g.strokeStyle = t.soft; g.lineWidth = 2.5; const off = left * .55, gap = 330;
-    for (let k = Math.floor((a - off) / gap) - 1; k * gap + off < b + 100; k++) {
-      const x = k * gap + off + hash(k) * 120, y = top + 80 + hash(k + 9) * 110; if (x < a - 170 || x > b + 60) continue;
-      const kind = Math.floor(hash(k * 3.1) * 4), id = i * 100 + kind * 10 + (k & 7); let d = this.doodles.get(id); if (!d) { d = new Path2D(); this.doodle(d, i, kind, 0, 0, k & 7); this.doodles.set(id, d); }
-      const z = x + 70 < gm.v.x ? treme(k) : 0; g.translate(x + z, y - z); g.stroke(d); g.translate(-x - z, z - y);
-    }
-
+    // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
+    let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
+    fundo(g, i, this.w, this.h, this.cam.x, this.cam.y, this.time, this.quality < .9, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (i === 2) this.onoma(gm, a, b);
+    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
@@ -162,18 +165,15 @@ export class Renderer {
     g.stroke(); g.globalAlpha = 1;
   }
 
-  private doodle(g: Path2D, page: number, k: number, x: number, y: number, s: number) {
-    const c = (cx: number, cy: number, r: number) => { g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, 6.4); };
-    if (page === 0) {
-      if (k === 0) { c(x, y, 22); for (let i = 0; i < 9; i++) { const q = i * .7; this.line(x + Math.cos(q) * 29, y + Math.sin(q) * 29, x + Math.cos(q) * 42, y + Math.sin(q) * 42, s + i, 1, g); } }
-      else if (k === 1) { this.box(x, y, 64, 48, s, g); this.line(x - 8, y, x + 32, y - 34, s + 5, 1.6, g); this.line(x + 32, y - 34, x + 72, y, s + 6, 1.6, g); this.box(x + 24, y + 20, 16, 28, s + 8, g); }
-      else if (k === 2) { g.moveTo(x, y + 20); g.arc(x + 14, y + 8, 15, 2.4, 5); g.arc(x + 38, y, 20, 3.6, 5.9); g.arc(x + 62, y + 10, 14, 4.6, 7.6); g.closePath(); }
-      else { for (let i = 1; i < 3; i++) { this.line(x + i * 22, y, x + i * 22, y + 66, s + i, 1.6, g); this.line(x, y + i * 22, x + 66, y + i * 22, s + i + 4, 1.6, g); } c(x + 33, y + 33, 7); this.line(x + 4, y + 4, x + 17, y + 17, s + 9, 1.6, g); this.line(x + 17, y + 4, x + 4, y + 17, s + 10, 1.6, g); }
-    } else if (page === 1) {
-      if (k < 2) { c(x, y, 40); c(x, y, 26); this.line(x - 54, y, x + 54, y, s, .5, g); this.line(x, y - 54, x, y + 54, s + 1, .5, g); }
-      else { this.box(x, y, 96, 58, s, g); this.line(x, y + 58, x + 96, y, s + 5, .5, g); this.line(x, y - 14, x + 96, y - 14, s + 6, .5, g); this.line(x, y - 20, x, y - 8, s + 7, .5, g); this.line(x + 96, y - 20, x + 96, y - 8, s + 8, .5, g); }
-    } else if (k < 2) { for (let i = 0; i <= 20; i++) { const q = i * Math.PI / 10, r = i % 2 ? 24 : 50; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * r * 1.2, y + Math.sin(q) * r); } }
-    else for (let i = 0; i < 4; i++) { const h = 60 + hash(s + i) * 90; this.box(x + i * 38, y + 150 - h, 34, h + 60, s + i * 5, g); }
+  // Onomatopeias impressas na página onde a manobra aconteceu: atrás do chão, dos obstáculos e do corredor
+  private onoma(gm: Game, a: number, b: number) {
+    const g = this.g, t = THEMES[2]; g.textAlign = 'center';
+    for (const q of gm.onos) {
+      if (!q.s || q.x < a - 170 || q.x > b + 170) continue; const k = Math.min(1, q.t / .13), z = q.t < .13 ? .35 + .85 * k : 1.2 - .2 * Math.min(1, (q.t - .13) / .1), R = q.s.length * 9 + 26;
+      g.save(); g.translate(q.x, -q.y); g.rotate(q.r); g.scale(z, z); g.globalAlpha = q.t < .7 ? 1 : Math.max(.42, 1 - (q.t - .7) * 1.1);
+      if (q.forte) { g.beginPath(); for (let i = 0; i < 24; i++) { const h = i * Math.PI / 12, r = i & 1 ? .74 : 1.08 + .26 * hash(i + q.n); g[i ? 'lineTo' : 'moveTo'](Math.cos(h) * R * r, Math.sin(h) * 38 * r - 13); } g.closePath(); g.fillStyle = t.fill; g.fill(); g.strokeStyle = t.ink; g.lineWidth = 3; g.lineJoin = 'miter'; g.stroke(); g.lineJoin = 'round'; }
+      g.font = "42px 'Caveat Brush'"; g.lineWidth = 7; g.strokeStyle = q.forte ? t.fill : t.paper; g.strokeText(q.s, 0, 0); g.fillStyle = t.ink; g.fillText(q.s, 2.5, 2.5); g.fillStyle = q.ruim ? '#6c4fa3' : t.accent; g.fillText(q.s, 0, 0); g.restore();
+    }
   }
 
   // Buraco: escurece em camadas até o fundo, para dar a noção da altura
