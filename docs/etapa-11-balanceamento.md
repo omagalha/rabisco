@@ -4,7 +4,7 @@ Todos os números vêm da física real do jogo, com jogadores **simulados** (1.2
 
 ## O que já estava justo e não mudou
 - Janela para passar em cada obstáculo: 333 a 650 ms, em todos os estágios do Flow. Nenhum fica impossível a 135%.
-- Depois de um erro, quem joga bem sempre consegue o próximo obstáculo (76 situações forçadas, 0 erros em cadeia).
+- Depois de um erro, quem joga bem sempre consegue o próximo obstáculo (228 erros forçados, em três estágios do Flow: nenhum causou outro inevitável).
 - Um erro isolado se recupera em uns 5 acertos perfeitos. Quatro erros seguidos levam à derrota, com aviso de 1,2 s.
 - Velocidades do Flow, pontos por nota, multiplicadores, buraco fatal e tolerância da beirada (90 ms).
 
