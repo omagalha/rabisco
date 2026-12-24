@@ -55,11 +55,15 @@ export class Game {
     for (let i = 0; i < n; i++) this.emit(e.x - Math.random() * 70, e.y - 40 + Math.random() * 60, 120 - Math.random() * 260 + this.p.speed * .3, 90 - Math.random() * 60, 1.6 + Math.random() * 2, .5 + Math.random() * .3, i % 3 ? '#e0758b' : THEMES[this.pageAt(e.x)].soft);
     if (e.end > .4 && e.end < 1.7) { const c = e.end > 1.25 ? this.cor : THEMES[this.pageAt(this.p.x)].ink; for (let i = 0; i < 7; i++) this.emit(this.p.x + Math.random() * 50 - 25, this.p.y + 15 + Math.random() * 80, Math.random() * 260 - 130, 60 + Math.random() * 160, 1.2 + Math.random() * 2.4, .55, c); }
   }
+  impX = 0; impY = 0; private lento = 0; private lentoT = 9; // empurrão da câmera e câmera lenta
+  // Realça uma manobra perfeita por um instante, só quando não há nada a fazer logo em seguida e a borracha está longe
+  private realce() { const p = this.p, o = this.level.obs.find(q => !q.done && q !== p.cur && q.x0 > p.x + 30); if (this.lentoT < 5 || this.era.fase > 1 || this.hints || (o && p.timeTo(o) < 1)) return; this.lento = .13; this.lentoT = 0; }
+  private apice = -1;
   kick = 0; alarm = false; // pedidos para a câmera e para a vibração do aparelho
   private fase(n: number, a: number) {
     if (n === 3 && a < 3) { this.alarm = true; if (!this.demo) sfx.perto(); }
-    if (a === 3 && n < 3 && !this.over) { this.pop('Por pouco!', true); this.kick = .35; }
-    else if (a === 2 && n < 2 && this.era.streak > 1) this.kick = .2;
+    if (a === 3 && n < 3 && !this.over) { this.pop('Por pouco!', true); this.kick = -.22; }
+    else if (a === 2 && n < 2 && this.era.streak > 1) this.kick = -.12;
   }
   // Cada movimento tem um som só. O vault espera a mão encostar (contato) e os passos esperam o pé (footfall).
   private som(s: State, pousou: boolean) {
@@ -73,15 +77,15 @@ export class Game {
   private pag = 0;
   private lands = 0;
   private act(s: State) {
-    if (s === 'fall') { if (this.p.landed < 0) { this.shake = 11; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
+    if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
     if (!this.demo) this.som(s, this.p.landed !== this.lands);
-    if (this.p.landed !== this.lands) { this.lands = this.p.landed; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
+    if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.burst(Math.round(this.p.impact / 110) + this.flow.stage * 2, 110 + this.p.impact * .16); }
     if (s === 'run') this.burst(4, 70);
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
   private clean(o: Obs, perfect: boolean, move: Move) {
     const r = this.flow.hit(perfect), top = r.subiu && this.flow.stage === MAX; if (perfect) this.perfects++;
-    this.score += r.pontos; this.era.hit(perfect, r.recuo, this.flow.stage); if (top) { this.sinceMax = 0; this.kick = -.45; }
+    this.score += r.pontos; this.era.hit(perfect, r.recuo, this.flow.stage); if (top) { this.sinceMax = 0; this.kick = -.3; }
     this.pop(NOME[move], perfect && this.combo % 5 === 0, false, perfect ? 'perfeito' : '');
     if (perfect) { this.burst(10, 260, THEMES[this.pageAt(this.p.x)].accent); }
     if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); else if (perfect) sfx.perfeito(this.combo); if (o.hint && o.kind === 'd') this.tutDone = true; }
@@ -90,7 +94,7 @@ export class Game {
     if (!this.demo) { if (why !== 'buraco') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
     this.flow.fail(); this.errors++; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
     this.pop(txt, false, true, a || b); if (why === 'parede') { const q = this.pops[this.pops.length - 1]; q.x -= 88; q.y += 34; } if (why === 'buraco') { this.over = 'fell'; this.motivo = cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; this.fallSom = false; return; }
-    this.era.miss(why === 'parede'); this.shake = why === 'parede' ? 12 : 14; this.burst(12, 240); if (why === 'parede') { this.flow.mult = 1; this.kick = .3; }
+    this.era.miss(why === 'parede'); this.shake = 7; const [ix, iy] = why === 'parede' ? [420, 0] : why === 'peito' || why === 'pes' ? [300, 0] : why === 'testa' ? [150, 190] : why === 'duro' ? [0, -400] : [190, -120]; this.impX += ix; this.impY += iy; this.burst(12, 240); if (why === 'parede') { this.flow.mult = 1; this.kick = .16; }
   }
   // Joga sozinho: usado no fundo da tela inicial e nos testes.
   private bot() {
@@ -110,7 +114,7 @@ export class Game {
   lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) sfx.apagado(); }
   get done() { return this.overT > (this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
   update(real: number) {
-    const want = this.waiting() ? .1 : this.p.st === 'fall' && this.p.t < .1 ? .4 : 1; this.scale += (want - this.scale) * Math.min(1, real * 22);
+    const want = this.waiting() ? .1 : this.p.st === 'fall' && this.p.t < .1 ? .4 : this.lento > 0 ? .5 : 1; this.lento -= real; this.lentoT += real; this.scale += (want - this.scale) * Math.min(1, real * 22);
     const dt = real * this.scale, p = this.p;
     if (this.demo) this.bot();
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
@@ -118,9 +122,11 @@ export class Game {
       if (this.era.doomed && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb') this.lose();
       else if (p.x > this.level.end) { this.over = 'win'; if (!this.demo) sfx.vitoria(); }
     } else this.overT += dt;
+    // Momento do realce: ponto mais alto do mortal, meio do dash, topo da corrida na parede
+    if (!this.over && this.apice !== p.serial && p.cur?.perfect !== false && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
     if (!this.fallSom && p.t > .1) { const v = -p.vy, h = p.y - p.floor.y + FUNDO; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
     if (this.over !== 'win') this.era.update(p, dt);
-    const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.demo && !this.over) sfx.pagina(); this.pag = pg; }
+    const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
     this.shake *= Math.exp(-dt * 9);

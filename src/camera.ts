@@ -1,0 +1,42 @@
+import type { Game } from './game';
+import type { Player } from './physics';
+import { clamp, lerp, ramp } from './gait';
+// Diretor de câmera. Regra que vale mais que qualquer efeito: o próximo obstáculo precisa caber na tela com folga.
+export const CHAO = 338, ALTURA = 480;     // linha do chão e altura da vista com zoom 1
+const VISAO = 1.55;                        // segundos de caminho à frente que nunca podem faltar
+const ZOOM_MIN = .7;
+export class Camera {
+  x = 0; y = 0; zoom = 1; focus = .33; ix = 0; iy = 0; private vx = 0; private vy = 0; private vz = 0; private vix = 0; private viy = 0; private vf = 0; private lastX = 0; private novo = true;
+  snap(x: number, y: number) { this.x = this.lastX = x; this.y = y; this.vx = this.vy = this.vf = this.vz = this.ix = this.iy = this.vix = this.viy = 0; this.novo = true; this.zoom = 1; this.focus = .33; }
+  // proporcao = largura / altura da tela
+  update(gm: Game, p: Player, proporcao: number, livre: boolean, dt: number) {
+    if (dt <= 0) return; const dx = p.x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = p.x; return; }
+    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'wall' || p.st === 'slam', v = 335 * gm.flow.mult;
+    // Enquadramento: quanto mais rápido, mais espaço à frente e mais campo de visão. No perigo chega perto, mas só até onde o caminho permite.
+    let foco = .33 - .055 * fl + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
+    if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
+    if (!livre) { z = 1 - .12 * fl; foco = .33; }
+    if (this.novo) { this.novo = false; this.zoom = z; this.focus = foco; }
+    if (gm.kick) { this.vz += gm.kick; gm.kick = 0; } if (gm.impX || gm.impY) { this.vix += gm.impX; this.viy += gm.impY; gm.impX = gm.impY = 0; }
+    const y = this.alvoY(gm, p, z), n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (let i = 1; i <= n; i++) { // molas amortecidas em passos curtos: iguais a 30, 60 ou 120 quadros
+      this.vf += (dx / dt - this.vf) * (1 - Math.exp(-h * 9)); const px = this.lastX + dx * i / n;
+      this.vx += ((px - this.x) * 70 + (this.vf - this.vx) * 17) * h; this.x += this.vx * h;
+      this.vy += ((y - this.y) * 40 - this.vy * 12.6) * h; this.y += this.vy * h;
+      this.vz += ((z - this.zoom) * 3.6 - this.vz * 3.8) * h; this.zoom += this.vz * h; this.focus += (foco - this.focus) * (1 - Math.exp(-h * 1.5));
+      this.vix += (-this.ix * 420 - this.vix * 27) * h; this.ix += this.vix * h; this.viy += (-this.iy * 420 - this.viy * 27) * h; this.iy += this.viy * h; // um empurrão curto, não um tremor
+    }
+    this.lastX = p.x;
+  }
+  // Altura: acompanha saltos e escaladas e desce ou sobe antes do degrau, para mostrar onde ele vai pisar
+  private alvoY(gm: Game, p: Player, z: number) {
+    const F = gm.level.floors, f = F[p.fi]; if (p.st === 'fall') return f.y - 232; if (p.st === 'caught') return f.y;
+    // "base" é o piso onde ele está ou está prestes a pisar: assim a vista já se prepara durante a escalada ou o salto
+    const sobe = p.st === 'climb', passou = p.x > f.x1 + 2 && !!F[p.fi + 1], base = sobe || passou ? F[p.fi + 1] ?? f : f, nf = F[F.indexOf(base) + 1];
+    let y = sobe ? p.y + 8 : passou && base.y < f.y ? base.y + Math.max(0, p.y - base.y) * .3 : base.y + (p.y - base.y) * (p.st === 'air' ? .32 : .25);
+    if (!nf) return y; const d = nf.y - base.y, t = (nf.x0 - p.x) / Math.max(200, p.speed), pronto = sobe ? ramp(p.u, .1, .5) : 1;
+    if (d < 0) y -= Math.min(Math.max(0, -d + 58 - (ALTURA - CHAO) / z), CHAO / z - 150) * ramp(1.75 - t, 0, .5) * pronto; // desce até o chão de baixo aparecer, sem tirar o corredor de vista
+    else if (!sobe && d > 0 && nf.x0 === base.x1) y += Math.max(0, d + 144 - CHAO / z) * ramp(1.7 - t, 0, .8) + d * .22 * ramp(.9 - t, 0, .6);
+    return y;
+  }
+}

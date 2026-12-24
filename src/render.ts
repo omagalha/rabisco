@@ -4,6 +4,7 @@ import type { Level, Obs } from './level';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { hexOf, type Skin } from './skins';
+import { ALTURA as H, CHAO as GROUND, Camera } from './camera';
 import { Stick } from './stick';
 
 export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string }
@@ -12,7 +13,6 @@ export const THEMES: Theme[] = [
   { paper: '#1b4b86', grid: '#2f639f', ink: '#f1f6ff', accent: '#ffb703', fill: '#255a99', soft: '#6e9acb' },
   { paper: '#ffd440', grid: '#f9b52e', ink: '#17131c', accent: '#e0223a', fill: '#fff8e0', soft: '#e79a1c' },
 ];
-const H = 480, GROUND = 338;
 // Cenário desenhado uma vez só: cada trecho de chão, obstáculo e rabisco vira um Path2D reaproveitado
 interface Chunk { x0: number; x1: number; y: number; line: Path2D; hatch: Path2D }
 type Pen = Path2D | CanvasRenderingContext2D;
@@ -20,14 +20,13 @@ const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return
 
 export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
-  camX = 0; camY = 0; zoom = 1; quality = 1; private cw = 0; private ch = 0;
-  private cvx = 0; private cvy = 0; private vf = 0; private lastX = 0; private zv = 0; // câmera: velocidade própria, sem depender da taxa de quadros
+  cam = new Camera(); quality = 1; private cw = 0; private ch = 0;
   private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new Map<Obs, Path2D[]>(); private doodles = new Map<number, Path2D>(); private dots: HTMLCanvasElement | null = null;
   stick = new Stick(); tremor = true; private trail: (Pt & { t: number })[] = []; private time = 0;
   constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
   resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min(2, devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
   get skin() { return this.stick.skin; } set skin(s: Skin) { this.stick.skin = s; }
-  snap(x: number, y: number) { this.camX = this.lastX = x; this.camY = y; this.cvx = this.vf = this.cvy = 0; this.stick.reset(); this.trail = []; }
+  snap(x: number, y: number) { this.cam.snap(x, y); this.stick.reset(); this.trail = []; }
 
   private line(x0: number, y0: number, x1: number, y1: number, seed: number, amp = 1.6, g: Pen = this.g) {
     const j = (k: number) => (hash(seed * 7.3 + k + this.boil * 31) - .5) * 2 * amp;
@@ -37,13 +36,11 @@ export class Renderer {
     this.line(x, y, x + w, y, seed, 1.6, g); this.line(x + w, y, x + w, y + h, seed + 1, 1.6, g); this.line(x + w, y + h, x, y + h, seed + 2, 1.6, g); this.line(x, y + h, x, y, seed + 3, 1.6, g);
   }
 
-  draw(gm: Game, rig: Rig, dt: number, time: number, focus = .33, close = 1) {
+  draw(gm: Game, rig: Rig, dt: number, time: number, focus = 0, close = 1) {
     const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; if (this.built !== lv) this.build(lv);
-    const f = lv.floors[p.fi], nf = lv.floors[p.fi + 1];
-    const ty = p.st === 'air' && nf && nf.y < f.y && p.x > f.x1 - 5 ? nf.y : p.st === 'fall' ? f.y - 232 : p.st === 'climb' ? p.y : f.y + (p.y - f.y) * .25;
-    this.camera(p.x, ty, p.st === 'caught' ? 1.17 : 1 - .12 * fl - .05 * gm.era.danger, dt); if (gm.kick) { this.zv += gm.kick; gm.kick = 0; } // no perigo o quadro abre um pouco, para mostrar mais caminho
-    const s = this.h / H * this.zoom * close, vw = this.w / s, vh = this.h / s, sh = this.tremor ? gm.shake * .45 : 0;
-    const left = this.camX - vw * focus + Math.sin(time * 61) * sh, top = -this.camY - GROUND * vh / H + Math.sin(time * 47 + 1) * sh, right = left + vw;
+    const K = this.cam; K.update(gm, p, this.w / this.h, !focus, dt);
+    const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor ? 1 : 0, sh = gm.shake * .2 * tr;
+    const left = K.x - vw * (focus || K.focus) + K.ix * tr + Math.sin(time * 61) * sh, top = -K.y - GROUND * vh / H - K.iy * tr + Math.sin(time * 47 + 1) * sh, right = left + vw;
     g.setTransform(s, 0, 0, s, -left * s, -top * s); g.lineCap = g.lineJoin = 'round';
 
     const E = gm.era; if (E.on && dt > 0 && gm.over !== 'caught') E.room += (Math.max(170, Math.min(460, p.x - left)) - E.room) * Math.min(1, dt * 4);
@@ -55,7 +52,7 @@ export class Renderer {
     lv.pages.forEach((x0, i) => {
       const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
       if (E.on && a < gm.er.wiped + 24) { g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.wipe(gm, i, a, b, top, vh); g.restore(); }
-      if (i && x0 > left - 40) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x0 - 9, top, 9, vh); g.fillStyle = '#fff'; g.fillRect(x0 - 2, top, 5, vh); }
+      if (i && x0 > left - 90 && x0 < right + 90) this.dobra(x0, top, vh);
     });
     const th = THEMES[gm.pageAt(p.x)];
 
@@ -77,17 +74,6 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  // Mola amortecida que acompanha a velocidade do corredor: parte e para sem degrau, igual a 30, 60 ou 120 quadros
-  private camera(x: number, y: number, z: number, dt: number) {
-    if (dt <= 0) return; const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, dx = x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = x; return; }
-    for (let i = 1; i <= n; i++) {
-      this.vf += (dx / dt - this.vf) * (1 - Math.exp(-h * 9)); const px = this.lastX + dx * i / n;
-      this.cvx += ((px - this.camX) * 70 + (this.vf - this.cvx) * 17) * h; this.camX += this.cvx * h;
-      this.cvy += ((y - this.camY) * 42 - this.cvy * 13) * h; this.camY += this.cvy * h;
-      this.zv += ((z - this.zoom) * 3.2 - this.zv * 3.6) * h; this.zoom += this.zv * h;
-    }
-    this.lastX = x;
-  }
   private build(lv: Level) {
     this.built = lv; this.chunks = []; this.obsPath.clear(); const W = 420;
     for (const f of lv.floors) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
@@ -97,6 +83,16 @@ export class Renderer {
       if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
       this.chunks.push({ x0, x1, y, line, hatch });
     }
+  }
+  // Junção das páginas: o papel encurva para dentro da lombada, como num caderno aberto
+  private vinco: HTMLCanvasElement | null = null;
+  private dobra(x: number, top: number, vh: number) {
+    if (!this.vinco) {
+      const c = this.vinco = document.createElement('canvas'); c.width = 320; c.height = 1; const g = c.getContext('2d')!, G = g.createLinearGradient(0, 0, 320, 0);
+      for (const [p, v] of [[0, 0], [.2, .05], [.36, .17], [.47, .42], [.5, .62], [.53, .34], [.62, .13], [.8, .04], [1, 0]]) G.addColorStop(p, `rgba(12,10,20,${v})`); g.fillStyle = G; g.fillRect(0, 0, 320, 1);
+      const L = g.createLinearGradient(170, 0, 225, 0); L.addColorStop(0, 'rgba(255,255,255,0)'); L.addColorStop(.5, 'rgba(255,255,255,.2)'); L.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = L; g.fillRect(170, 0, 55, 1);
+    }
+    this.g.drawImage(this.vinco, x - 80, top, 160, vh);
   }
   private halftone(t: Theme) { // retícula da página amarela: uma faixa pronta, repetida
     const c = document.createElement('canvas'), n = 24, k = 1.5; c.width = n * 20 * k; c.height = 560 * k; const g = c.getContext('2d')!; g.scale(k, k); g.fillStyle = t.grid; g.beginPath();
@@ -114,7 +110,7 @@ export class Renderer {
     // O que já virou papel limpo não é redesenhado: apagar deixa o quadro mais leve
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
     // Rabiscos ao fundo, em paralaxe. Com a borracha perto, o que ficou para trás do corredor treme de leve
-    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 2.2 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0;
+    const medo = this.tremor && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0;
     g.strokeStyle = t.soft; g.lineWidth = 2.5; const off = left * .55, gap = 330;
     for (let k = Math.floor((a - off) / gap) - 1; k * gap + off < b + 100; k++) {
       const x = k * gap + off + hash(k) * 120, y = top + 80 + hash(k + 9) * 110; if (x < a - 170 || x > b + 60) continue;
@@ -147,7 +143,7 @@ export class Renderer {
   }
   // Traços de lápis passando no fundo, sempre atrás de plataformas e obstáculos
   private speedLines(gm: Game, a: number, b: number, top: number, vh: number, t: Theme) {
-    const g = this.g, fl = gm.flow.level, n = Math.round(fl * 16), left = this.camX - 700, span = 1700, p = gm.v;
+    const g = this.g, fl = gm.flow.level, n = Math.round(fl * 16), left = this.cam.x - 700, span = 1700, p = gm.v;
     if (n) {
       g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
