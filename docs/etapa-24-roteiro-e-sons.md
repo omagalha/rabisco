@@ -1,15 +1,19 @@
 # Etapa 24: falas e sons para produção
 
+## Sem dublagem
+
+Decisão de Thales (25/12/2026): ninguém é dublado. A história se conta com balões, expressão corporal, mensagens à mão e pequenos sons característicos.
+
 ## Personagens
 
-| Quem | Jeito | Voz, se um dia houver |
+| Quem | Jeito | Som característico (ainda por fazer) |
 |---|---|---|
-| Rabisco | não fala. Responde com o corpo: olha as mãos, recua, pula | respiração e passos, nada de palavra |
-| O Desenhista | nunca aparece. Só mãos, instrumentos e letra | nenhuma. Se houver, só o lápis riscando |
+| Rabisco | não fala. Responde com o corpo: olha as mãos, recua, pula | respiração e passos |
+| O Desenhista | nunca aparece. Só mãos, instrumentos e letra | o lápis riscando |
 | A borracha | cumpre uma função. Para, inclina, bate, desiste | atrito de borracha no papel |
-| Pingo | curioso, engraçado, medroso, nessa ordem | aguda, rápida, sussurrada; engole o fim da frase quando se assusta |
-| Dobra | calmo, criativo, engenhoso | baixa, pausada, com um leve estalo de papel entre as frases |
-| Narração | curta e seca | neutra e próxima, sem drama |
+| Pingo | curioso, engraçado, medroso, nessa ordem | pingos agudos e curtos, que tremem quando ele se assusta |
+| Dobra | calmo, criativo, engenhoso | um estalo leve de papel, sem pressa |
+| Narração | curta e seca | a pena no papel (`dialogue_ink`) |
 
 ## Falas, na ordem
 

@@ -49,9 +49,12 @@ Um quadro tem `dura`, `camera` (parada ou de um ponto a outro), `desenha(p, t)`,
 
 ## Em aberto de propósito
 
+Duas dúvidas são regra da história e não podem ser respondidas sem autorização de Thales: a identidade do Desenhista, e a possibilidade de a borracha obedecer a outra pessoa.
+
 Quem é o Desenhista e o que ele quer; se a mão do lápis e a da borracha são da mesma pessoa; quem escreveu NÃO APAGAR; quem foi o primeiro apagado; de onde vem o Flow; o que corre no caderno lá embaixo.
 
 ## Limites
 
+- No nível Baixo, o letreiro do título é desenhado em resolução menor e a 30 traços por segundo: 2,1 a 2,6 ms por quadro, contra 4,2 ms da corrida 3-4 no mesmo teste.
 - Desempenho medido em navegador de computador, com desenho por software. Não testado em iPhone.
 - Os oito sons são provisórios, feitos por código. Lista em `etapa-24-roteiro-e-sons.md`.

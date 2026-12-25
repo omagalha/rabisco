@@ -43,8 +43,9 @@ export const PROLOGO: Cena = {
 export function maoVazia(p: Pincel, x: number, y: number) { const g = p.g, l = (w: number, c: string, q: number[]) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.stroke(); }; g.save(); g.translate(x, -y); g.lineCap = g.lineJoin = 'round'; const D = [[92, -96, 50, -104, 18, -92], [96, -72, 46, -72, 10, -58], [100, -50, 58, -42, 30, -26], [116, -46, 92, -18, 70, -8]]; l(74, '#1c1c22', [118, -76, 700, -372]); l(78, '#1c1c22', [92, -62, 122, -82]); for (const d of D) l(29, '#1c1c22', d); l(66, '#fff4e2', [118, -76, 700, -372]); l(70, '#fff4e2', [92, -62, 122, -82]); for (const d of D) l(21, '#fff4e2', d); g.restore(); }
 
 // O título aparece depois do percurso, com a borracha ficando para trás
-const nome = document.createElement('canvas'); let feito = -1;
-const letreiro = (p: Pincel, u: number) => { if (u !== feito) logotipo(nome, feito = u, 2); const w = 430; p.g.drawImage(nome, -w / 2, -272, w, w * 190 / 560); };
+const nome = document.createElement('canvas'); let feito = '';
+const letreiro = (p: Pincel, q: number) => { // resolução do nível gráfico; no Baixo, o traço anda a 30 por segundo
+  const n = p.kit.nivel, k = [2, 1.5, 1][n] ?? 1, u = n > 1 ? Math.round(q * 63) / 63 : q, id = u + '/' + k; if (id !== feito) { logotipo(nome, u, k); feito = id; } const w = 430; p.g.drawImage(nome, -w / 2, -272, w, w * 190 / 560); };
 const foge = (p: Pincel, t: number) => { p.chao(); criado(p, p.T, corrida(p.T * 15), -10 + 14 * Math.sin(p.T * .8), 4 * Math.abs(Math.sin(p.T * 15)), 1, 1); if (t < 0) return; p.g.save(); p.g.strokeStyle = p.tema.soft; p.g.lineWidth = 3; p.g.beginPath(); for (let i = 0; i < 9; i++) { const l = 60 + 70 * ((i * 37) % 10) / 10, x = p.dir + 80 - ((p.T * 520 + i * 173) % (p.dir - p.esq + 220)), y = -14 - (i * 53) % 150; p.g.moveTo(x, y); p.g.lineTo(x + l, y); } p.g.stroke(); p.g.restore(); };
 export const TITULO: Cena = {
   id: 'titulo', tema: 0, origem: true, capa: [1, 2],
