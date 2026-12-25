@@ -8,17 +8,41 @@ const MIX = {
   perfect: [.42, .08], flow_ritmo: [.55, .3], flow_impulso: [.55, .3], flow_ativo: [.55, .3], flow_max: [.68, .5], combo_break: [.48, .3],
   eraser_chase: [1, 0], eraser_rub: [1, .5], eraser_near: [.5, .8], player_erased: [.72, 1], defeat: [.46, 1], victory: [.62, 1],
   ui_click: [.7, .04], ui_confirm: [.62, .08], ui_back: [.75, .08], page_turn: [.6, .15],
+  // Pacote V3: as peças e os mundos dos Cadernos 2 e 3
+  mola_comprime: [.32, .1], mola_solta_01: [.4, .1], mola_solta_02: [.42, .1], pagina_dobra_01: [.52, .15], pagina_dobra_02: [.66, .15], regua_desliza: [.32, .1], regua_para: [.55, .1], lapis_rola: [.5, 0],
+  impacto_tecnico: [.46, .08], impacto_gibi_01: [.4, .08], impacto_gibi_02: [.39, .08], impacto_gibi_03: [.38, .08], virada_prancha: [.33, .15], virada_quadro: [.44, .15], fim_prancha: [.5, 1], fim_gibi: [.8, 1],
 } satisfies Record<string, [number, number]>;
 export type Som = keyof typeof MIX;
+// Acerto das pontas de cada amostra nova, em segundos: [onde começa a tocar, quanto leva para sumir no fim]. Os arquivos ficam como vieram.
+// A página dobrada demora a estalar: começar depois faz o estalo cair junto com o salto. Quem não está aqui toca inteira, como sempre
+const PONTAS: Partial<Record<Som, [number, number]>> = {
+  mola_comprime: [0, .014], mola_solta_01: [0, .03], mola_solta_02: [0, .03], pagina_dobra_01: [.075, .01], pagina_dobra_02: [.1, .01], regua_desliza: [0, .035], regua_para: [0, .01],
+  impacto_tecnico: [0, .01], impacto_gibi_01: [0, .012], impacto_gibi_02: [0, .02], impacto_gibi_03: [0, .02], virada_prancha: [0, .01], virada_quadro: [0, .02], fim_prancha: [0, .05], fim_gibi: [0, .01],
+};
+const EMENDA = .02; // o laço do lápis: o fim se mistura ao começo. O lápis bate a cada 75,5 ms e o arquivo tem 850: tirando 20, cada volta dá 11 batidas exatas e o ritmo não tropeça
+// Só baixam para quem vai usar. 1 = Caderno 2, 2 = Caderno 3, 0 = os dois (modo sem fim e laboratório)
+const PACOTES: readonly (readonly Som[])[] = [[], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'impacto_tecnico', 'virada_prancha', 'fim_prancha'], ['lapis_rola', 'regua_desliza', 'regua_para', 'impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03', 'virada_quadro', 'fim_gibi']];
+const pedidos = new Set<Som>();
 const buf = new Map<Som, AudioBuffer>(), ultimo = new Map<Som, number>(), VOZES = 14; let vozes = 0, toque = -1e9;
 
 // Baixa e decodifica uma vez só, ainda no carregamento. Se algo falhar, o jogo segue sem aquele som.
 const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
 export function carregar() {
-  const Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off) return; const dec = new Off(1, 1, 48000);
-  for (const n of Object.keys(MIX) as Som[]) void fetch(`sfx/${n}.wav`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
-    .then(b => new Promise<AudioBuffer>((ok, no) => { void dec.decodeAudioData(b, ok, no); })).then(b => { buf.set(n, b); })
-    .catch(e => { if (/[?&](dev|test)/.test(location.search)) console.warn('som não carregou:', n, e); });
+  const novos = new Set(PACOTES.flat()); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
+}
+export function trazer(mundo: 0 | 1 | 2) { baixa(mundo ? PACOTES[mundo] : PACOTES.flat()); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+function baixa(l: readonly Som[]) {
+  const nomes = l.filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
+  for (const n of nomes) { pedidos.add(n); void fetch(`sfx/${n}.wav`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+    .then(b => new Promise<AudioBuffer>((ok, no) => { void dec.decodeAudioData(b, ok, no); })).then(b => { apara(n, b); buf.set(n, b); })
+    .catch(e => { pedidos.delete(n); if (/[?&](dev|test)/.test(location.search)) console.warn('som não carregou:', n, e); }); }
+}
+// Tira os estalos: entrada e saída suaves, curtas o bastante para não amolecer o golpe
+function apara(n: Som, b: AudioBuffer) {
+  const r = b.sampleRate, d = b.getChannelData(0), L = d.length;
+  if (n === 'lapis_rola') { const c = Math.floor(EMENDA * r); for (let i = 0; i < c; i++) { const u = i / c * Math.PI / 2; d[i] = d[i] * Math.sin(u) + d[L - c + i] * Math.cos(u); } return; } // depois disso, o laço vai de 0 a L − c
+  const p = PONTAS[n]; if (!p) return; const a = Math.floor(p[0] * r), e = Math.floor((p[0] ? .004 : .0005) * r), s = Math.floor(p[1] * r);
+  for (let i = 0; i < e; i++) d[a + i] *= i / e; for (let i = 0; i < s; i++) d[L - 1 - i] *= .5 - .5 * Math.cos(Math.PI * i / s);
 }
 // O navegador só libera som depois de um toque. No iPhone, uma ligação ou troca de app interrompe o áudio: o próximo toque religa.
 export function unlock() {
@@ -43,11 +67,15 @@ function tocar(n: Som, ganho = 1, tom = 1, espera = 0): Voz | null {
   const b = buf.get(n); if (!ac || !b || !pronto() || !vol.efeitos) return null;
   const t = ac.currentTime + espera, [base, folga] = MIX[n]; if (t - (ultimo.get(n) ?? -9) < folga || vozes >= VOZES) return null; ultimo.set(n, t);
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = tom; g.gain.value = base * ganho; s.connect(g).connect(bus);
-  vozes++; s.onended = () => { vozes--; g.disconnect(); }; s.start(espera ? t : 0); return { s, g };
+  vozes++; s.onended = () => { vozes--; g.disconnect(); }; s.start(espera ? t : 0, PONTAS[n]?.[0] ?? 0); return { s, g };
 }
+// Variações do mesmo som em rodízio: nunca a mesma duas vezes seguidas. Devolve falso se nenhuma carregou, e aí quem chamou usa o som feito por código
+const vez = new Map<Som, number>();
+function varia(l: readonly Som[], ganho = 1, tom = 1) { const q = l.filter(n => buf.has(n)); if (!q.length) return false; const i = (vez.get(l[0]) ?? Math.floor(Math.random() * q.length)) + 1; vez.set(l[0], i); tocar(q[i % q.length], ganho, tom); return true; }
 function solta(v: Voz | null, d: number) { if (!v || !ac) return; const t = ac.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + d); try { v.s.stop(t + d + .02); } catch { /* já terminou */ } }
 
-let passo = 0, chaoT = -9, fim: Voz | null = null, laco: Voz | null = null;
+let passo = 0, chaoT = -9, fim: Voz | null = null, laco: Voz | null = null, lapis: Voz | null = null, dono: unknown = null, rolaT = -9, final_: Voz | null = null;
+const GIBI = ['impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03'] as const, SOLTA = ['mola_solta_01', 'mola_solta_02'] as const, DOBRA = ['pagina_dobra_01', 'pagina_dobra_02'] as const;
 const PASSOS = ['footstep_01', 'footstep_02', 'footstep_03'] as const, FLOW = ['flow_ritmo', 'flow_impulso', 'flow_ativo', 'flow_max'] as const;
 const agora = () => ac?.currentTime ?? 0;
 function grave(de: number, ate: number, d: number, v: number, espera = 0) { if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime + espera, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(ate, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(bus); o.start(t); o.stop(t + d + .02); o.onended = () => g.disconnect(); }
@@ -55,7 +83,8 @@ function chiado(de: number, ate: number, d: number, v: number) { if (!ac || !pro
 // Um evento do jogo, um som
 export const sfx = {
   ui: (n: 'ui_click' | 'ui_confirm' | 'ui_back' | 'page_turn') => { tocar(n); },
-  pagina: () => { tocar('page_turn', .7); },
+  // Virada de página: a do mundo em que ele está entrando
+  pagina: (mundo = 0) => { if (!varia(mundo === 1 ? ['virada_prancha'] : mundo === 2 ? ['virada_quadro'] : [])) tocar('page_turn', .7); },
   passo: (v: number) => { if (agora() - chaoT < .09) return; tocar(PASSOS[passo++ % 3], .8 + .3 * v, .97 + Math.random() * .06); }, // logo após pousar, o pouso já é o passo
   pulo: (baixo: boolean) => { tocar('jump', baixo ? .7 : 1); },
   mortal: () => { tocar('front_flip'); },
@@ -66,7 +95,8 @@ export const sfx = {
     if (n === 'queda') tocar('land_heavy'); else tocar('obstacle_hit'); tocar('stumble', 1, 1, .13); // primeiro a pancada, depois os pés se atrapalhando
   },
   perdeu: () => { tocar('combo_break', 1, 1, .07); },
-  perfeito: (combo: number, forca = 1) => { tocar('perfect', forca, (forca < .6 ? .89 : 1) + .012 * Math.min(combo, 14)); }, // ÓTIMO soa mais baixo e mais grave
+  // Nos Cadernos 2 e 3 o PERFEITO tem golpe próprio, no lugar do antigo e nunca junto. O ÓTIMO continua o de sempre
+  perfeito: (combo: number, forca = 1, mundo = 0) => { if (mundo && varia(mundo === 1 ? ['impacto_tecnico'] : GIBI, forca, 1 + .006 * Math.min(combo, 14))) return; tocar('perfect', forca, (forca < .6 ? .89 : 1) + .012 * Math.min(combo, 14)); }, // ÓTIMO soa mais baixo e mais grave
   maximo: () => { // acorde que sobe em quatro notas, com a trilha abrindo espaço por um instante
     if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(vol.musica * .35, t); mus.gain.linearRampToValueAtTime(vol.musica, t + .9);
     [0, 7, 12, 15].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .05 + i * .07; o.type = 'triangle'; o.frequency.value = 440 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.13, h + .012); g.gain.exponentialRampToValueAtTime(.001, h + .75); o.connect(g).connect(bus); o.start(h); o.stop(h + .8); o.onended = () => g.disconnect(); });
@@ -78,15 +108,19 @@ export const sfx = {
   pancada: (f: number) => { grave(150, 38, .26, .3 + .6 * f); chiado(1600, 500, .16, .1 + .3 * f); },
   escapou: () => { chiado(900, 5200, .22, .34); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 5, 12].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .06; o.type = 'triangle'; o.frequency.value = 523 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.16, h + .01); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
   coracao: (f: number) => { grave(78, 44, .13, .5 * f); grave(66, 40, .12, .34 * f, .15); },
-  mola: () => { if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), p = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(620, t + .34); v.frequency.value = 27; p.gain.setValueAtTime(70, t); p.gain.linearRampToValueAtTime(8, t + .4); v.connect(p).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g).connect(bus); o.start(t); v.start(t); o.stop(t + .5); v.stop(t + .5); o.onended = () => g.disconnect(); },
-  dobra: () => { chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
+  comprime: () => { varia(['mola_comprime']); },
+  mola: () => { if (varia(SOLTA, 1, .98 + Math.random() * .04)) return; if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), p = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(620, t + .34); v.frequency.value = 27; p.gain.setValueAtTime(70, t); p.gain.linearRampToValueAtTime(8, t + .4); v.connect(p).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g).connect(bus); o.start(t); v.start(t); o.stop(t + .5); v.stop(t + .5); o.onended = () => g.disconnect(); },
+  dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
   rasga: () => { chiado(2600 + 1800 * Math.random(), 900 + 600 * Math.random(), .09, .16); },
-  rola: (perto: number) => { grave(190, 120, .06, .1 + .2 * perto); },
-  regua: () => { chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
+  regua: (dura: number) => { if (varia(['regua_desliza'], 1, Math.max(.8, Math.min(1.1, .32 / dura)))) return; chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
+  reguaPara: () => { varia(['regua_para']); },
   perto: () => { tocar('eraser_near'); },
   apagado: () => { fim = tocar('player_erased'); },
   derrota: () => { solta(fim, .08); fim = tocar('defeat'); },
-  recomeca: () => { solta(fim, .15); fim = null; }, // nova corrida não começa com o fim da anterior tocando
+  // Fim do caderno: espera a animação para a pancada cair junto com o carimbo, e a moldura quebrar junto com o desenho
+  conclusao: (mundo: number, calmo: boolean) => { final_ = mundo === 1 ? tocar('fim_prancha', 1, 1, calmo ? 0 : .79) : mundo === 2 ? tocar('fim_gibi', 1, 1, calmo ? 0 : .42) : null; },
+  calaConclusao: () => { solta(final_, .08); final_ = null; },
+  recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
   vitoria: () => { tocar('victory'); },
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.
@@ -96,7 +130,17 @@ export function perseguir(perigo: number) {
   if (!laco) { const b = buf.get('eraser_chase'); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus); s.start(); s.onended = () => g.disconnect(); laco = { s, g }; }
   laco.g.gain.setTargetAtTime(.035 + .3 * perigo ** 1.4, ac.currentTime, .12);
 }
-function corta() { for (const v of [laco, fim]) if (v) { try { v.s.stop(); } catch { /* já terminou */ } } laco = fim = null; }
+// Lápis rolando: um laço só, do lápis mais próximo, com o volume pela distância (0 longe, 1 em cima). Chamado a cada quadro; nulo = parar
+export function rolar(qual: unknown | null, perto = 0) {
+  if (lapis && qual !== dono) { solta(lapis, .09); lapis = null; } dono = qual; if (!qual || !ac || ac.state !== 'running' || !vol.efeitos) return;
+  if (!lapis) {
+    const b = buf.get('lapis_rola'); if (!b) { if (agora() - rolaT > .11) { rolaT = agora(); grave(190, 120, .06, .1 + .2 * perto); } return; } // sem o arquivo, as batidinhas de antes
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = b.duration - EMENDA; g.gain.value = 0; s.connect(g).connect(bus); s.start(0, Math.random() * .5); s.onended = () => g.disconnect(); lapis = { s, g };
+  }
+  lapis.g.gain.setTargetAtTime(MIX.lapis_rola[0] * (.08 + .92 * perto ** 1.6), ac.currentTime, .05); lapis.s.playbackRate.value = .94 + .12 * perto;
+}
+export function silencia() { perseguir(-1); rolar(null); } // pausa: os laços param na hora, sem esperar o próximo quadro
+function corta() { dono = null; for (const v of [laco, fim, lapis, final_]) if (v) { try { v.s.stop(); } catch { /* já terminou */ } } laco = fim = lapis = final_ = null; }
 
 // ——— Trilha ———
 function env(v: number, t: number, d: number) { const g = ac!.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); g.connect(mus); return g; }

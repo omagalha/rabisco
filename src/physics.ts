@@ -37,6 +37,7 @@ export class Player {
   apex = 0; rollAge = -1; trick = false; u = 0; impact = 0; landed = 0; move: Move = 'jump'; v0 = 620;
   private buf: Dir | '' = ''; private bufT = 0;
   rasgo = -1e9; rasgoFi = -1; private rasgoT = 0; cedeu = false; // papel rasgado: até onde já cedeu, em que piso e há quanto tempo
+  get prestes() { return this.armada; } // mola que já tem o gesto e vai disparar no contato
   private armada: Obs | null = null; pulso = -1e9; // mola com o gesto já feito; onde ele foi lançado, para o desenho
   chance = false; // escorregou e ainda dá para se jogar até a beirada
   golpe: Golpe = 'canela'; private tombo: Golpe | '' = ''; private beira = -1; private aguarda = 0; private pend: Obs | null = null; private pesado = false; private errT = 9; private errD: Dir | '' = ''; private sw: { d: Dir; o: Obs | null } = { d: 'up', o: null };

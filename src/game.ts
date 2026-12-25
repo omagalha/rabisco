@@ -1,4 +1,4 @@
-import { Montador, alturaRegua, buildLevel, type Fonte, type Level, type Obs, type Pista } from './level';
+import { Montador, buildLevel, type Fonte, type Level, type Obs, type Pista } from './level';
 import { METRO } from './medidas';
 import type { Ato } from './atos';
 import { FUNDO, Player, type Causa, type State } from './physics';
@@ -109,12 +109,22 @@ export class Game {
     if (e.end > .4 && e.end < 1.7) { const c = e.end > 1.25 ? this.cor : THEMES[this.pageAt(this.p.x)].ink; for (let i = 0; i < 7; i++) this.emit(this.p.x + Math.random() * 50 - 25, this.p.y + 15 + Math.random() * 80, Math.random() * 260 - 130, 60 + Math.random() * 160, 1.2 + Math.random() * 2.4, .55, c); }
   }
   // Vida das mecânicas ambientais: o papel solta fiapos enquanto cede, o lápis faz barulho ao se aproximar
-  private barulho = 0; private abaixo = 0;
+  private barulho = 0; private somMola: Obs | null = null; private somMexe: Obs | null = null; private somPara: Obs | null = null; // de quem foi o último som: cada peça faz o seu uma vez só
   private ambiente(dt: number) {
     const p = this.p; this.barulho -= dt; const o = p.nextObs();
     if (this.level.papel && p.rasgoFi >= 0 && p.rasgo < this.level.floors[p.rasgoFi].x1 && p.st !== 'fall' && this.barulho <= 0) { this.barulho = .085; if (!this.demo) sfx.rasga(); const t = THEMES[this.pageAt(p.rasgo)], y = this.level.floors[p.rasgoFi].y; for (let i = 0; i < 3; i++) this.emit(p.rasgo - 10 * Math.random(), y - 8 * Math.random(), 60 - 160 * Math.random(), 40 + 90 * Math.random(), 1.6 + 2.2 * Math.random(), .5, i ? t.fill : t.ink); }
-    else if (o?.tipo === 'lapis-rolante' && this.barulho <= 0) { const d = o.x0 - p.x; if (d < 520 && d > 0) { this.barulho = .11; if (!this.demo) sfx.rola(1 - d / 520); } }
-    else if (o?.tipo === 'regua-desce' || o?.tipo === 'regua-sobe') { const h = Math.round(alturaRegua(o, p.x)); if (h !== this.abaixo) { this.abaixo = h; if (o.x0 - p.x < 800 && !this.demo) sfx.regua(); } }
+    if (this.demo) return; const m = p.prestes; if (m && m !== this.somMola) { const t = (m.x0 - p.x) / Math.max(1, p.speed); if (t < .09) { this.somMola = m; if (t > .03) sfx.comprime(); } } // o pé chega na mola um instante antes de ela soltar
+    const { firme, muda } = REGRAS.ambiente.regua; for (const q of this.level.obs) { // a última troca de altura de cada régua: um som quando começa, outro quando trava
+      const d = q.x0 - p.x; if (d > firme + muda) break; if (d < firme - 60 || (q.tipo !== 'regua-desce' && q.tipo !== 'regua-sobe')) continue;
+      if (d > firme) { if (this.somMexe !== q) { this.somMexe = q; sfx.regua((d - firme) / Math.max(1, p.speed)); } } else if (this.somPara !== q) { this.somPara = q; sfx.reguaPara(); }
+    }
+  }
+  // O lápis que se ouve: o mais próximo à frente, ou o que acabou de passar por baixo dele. Quem bateu nele o fez parar
+  ouve: { qual: Obs | null; perto: number } = { qual: null, perto: 0 };
+  lapisPerto() {
+    const p = this.p, r = this.ouve; r.qual = null; if (this.demo || this.over || p.st === 'fall') return r;
+    for (const q of this.level.obs) { const d = q.x0 - p.x; if (d > 620) break; if (q.tipo !== 'lapis-rolante' || q.hit || d < -150) continue; const perto = d > 0 ? 1 - d / 620 : 1 + d / 150; if (!r.qual || perto > r.perto) { r.qual = q; r.perto = perto; } }
+    return r;
   }
   impX = 0; impY = 0; private lento = 0; private lentoT = 9; // empurrão da câmera e câmera lenta
   // Realça uma manobra perfeita por um instante, só quando não há nada a fazer logo em seguida e a borracha está longe
@@ -183,7 +193,7 @@ export class Game {
     this.score += r.pontos; this.era.hit(nota, this.flow.stage);
     if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
     if (nota === 3) this.tatil = [11]; if (top) this.maximo();
-    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); if (nota > 1 && !top) sfx.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5); if (o.hint && o.kind === 'd') this.tutDone = true; }
+    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); if (nota > 1 && !top) sfx.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5, nota === 3 ? this.estilo : 0); if (o.hint && o.kind === 'd') this.tutDone = true; }
   }
   // Entrada no Flow Máximo: o tempo prende por um instante, uma onda de tinta varre a página e a trilha abre um acorde
   private maximo() {
@@ -235,7 +245,7 @@ export class Game {
     if (!this.over && this.apice !== p.serial && (!p.cur || (p.cur.perfect && p.cur.fino)) && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect && p.nextObs()?.fino) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
     if (!this.fallSom && p.t > .02) { const v = -p.vy, h = p.y - p.floor.y + FUNDO; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
     if (this.fonte && !this.over) this.segue(); if (!this.fonte) this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
-    const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
+    const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (!this.over) this.ambiente(dt);
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
