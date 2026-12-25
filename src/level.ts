@@ -8,9 +8,9 @@ export type { Kind };
 // Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number; papel?: boolean; rampa?: boolean } // papel cede depois do contato; rampa sobe até a borda
 export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean }
+export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number }
 // O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
-export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean }
+export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean; estilo?: number }
 
 const POR_SINAL = new Map(TIPOS.map(t => [t.sinal, t]));
 export const pecas = (percurso: string) => percurso.trim().split(/\s+/);
@@ -41,7 +41,7 @@ export function buildLevel(pista: Pista): Level {
   }
   floors[floors.length - 1].x1 = x + 3000;
   const chao = (q: number) => floors.reduce((a, f) => f.x0 <= q ? f.y : a, 0);
-  return { papel: floors.some(f => f.papel), final: !!pista.final, bilhetes: (pista.bilhetes ?? []).map(([m, s]) => ({ x: m * 60, y: chao(m * 60), s })), floors, obs, boxes: obs.filter(o => o.kind === 'h' && o.tipo !== 'lapis-rolante'), bars: obs.filter(o => o.kind === 'b'), pages, temas: pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)), end: x };
+  return { papel: floors.some(f => f.papel), final: !!pista.final, estilo: pista.estilo ?? 0, bilhetes: (pista.bilhetes ?? []).map(([m, s]) => ({ x: m * 60, y: chao(m * 60), s })), floors, obs, boxes: obs.filter(o => o.kind === 'h' && o.tipo !== 'lapis-rolante'), bars: obs.filter(o => o.kind === 'b'), pages, temas: pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)), end: x };
 }
 
 const { rampa: RAMPA, regua: REGUA } = REGRAS.ambiente;

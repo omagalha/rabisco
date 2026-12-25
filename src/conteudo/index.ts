@@ -5,19 +5,28 @@ import { EXPERIMENTOS } from './laboratorio';
 import { TEMAS } from './temas';
 import type { Fase, Mundo, Requisito } from './tipos';
 import { expande } from './trechos';
-// Cadastro da campanha. O Caderno 1 já vem junto porque é onde todo mundo começa; os próximos usam import() e só baixam ao abrir:
-//   { id: 'caderno-2', …, fases: () => import('./caderno-2').then(m => m.FASES) }
+// Cadastro da campanha. O Caderno 1 já vem junto porque é onde todo mundo começa; os outros usam import() e só baixam ao abrir.
+const cinco = (m: string) => [1, 2, 3, 4, 5].map(n => `${m}-fase-0${n}`);
 export const MUNDOS: readonly Mundo[] = [
-  { id: 'caderno-1', nome: 'O Primeiro Rabisco', ordem: 1, tema: 'escolar', desbloqueio: [], fases: () => Promise.resolve(CADERNO_1) },
+  { id: 'caderno-1', nome: 'O Primeiro Rabisco', ordem: 1, tema: 'escolar', estilo: 0, desbloqueio: [], lista: cinco('caderno-1'), fim: ['Ele saiu do papel.', 'Mas a borracha ainda está na mesa.'], fases: () => Promise.resolve(CADERNO_1) },
+  { id: 'caderno-2', nome: 'Fora das Linhas', ordem: 2, tema: 'projeto', estilo: 1, desbloqueio: [{ mundo: 'caderno-1', concluir: true }], lista: cinco('caderno-2'), fim: ['O projeto não previa isso.', 'Do outro lado da dobra, há outra história.'], fases: () => import('./caderno-2').then(m => m.FASES) },
+  { id: 'caderno-3', nome: 'Entre Quadros', ordem: 3, tema: 'gibi', estilo: 2, desbloqueio: [{ mundo: 'caderno-2', concluir: true }], lista: cinco('caderno-3'), fim: ['Ele saiu da história.', 'Alguém larga o lápis. Alguém pega outro.'], fases: () => import('./caderno-3').then(m => m.FASES) },
 ];
+export const mundoDe = (id: string) => MUNDOS.find(m => m.id === id);
 export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1, laboratorio: EXPERIMENTOS }; // mundos já baixados, para a interface não esperar
-export async function abreMundo(id: string) { return ABERTAS[id] ??= (await MUNDOS.find(m => m.id === id)?.fases()) ?? []; }
+export async function abreMundo(id: string): Promise<readonly Fase[]> { const l = ABERTAS[id]; if (l) return l; const f = (await mundoDe(id)?.fases()) ?? []; if (f.length) ABERTAS[id] = f; return f; } // sem rede, lança e não guarda nada: dá para tentar de novo
 export const PRIMEIRA: Fase = CADERNO_1[0];
 export async function buscaFase(id: string): Promise<Fase | null> { for (const m of MUNDOS) if (id.startsWith(m.id + '-')) { const f = (await abreMundo(m.id)).find(q => q.id === id); if (f) return f; } return null; }
 export const todasAsFases = async () => (await Promise.all(MUNDOS.map(m => m.fases()))).flat(); // só para ferramentas: baixa tudo
 // Traduz uma fase para o que o motor entende
-export const pista = (f: Fase): Pista => ({ percurso: expande(f.percurso), temas: f.temas.map(t => TEMAS[t].indice), velocidade: f.velocidade, borracha: f.borracha, bilhetes: f.bilhetes, final: f.final });
+export const pista = (f: Fase): Pista => ({ percurso: expande(f.percurso), temas: f.temas.map(t => TEMAS[t].indice), velocidade: f.velocidade, borracha: f.borracha, bilhetes: f.bilhetes, final: f.final, estilo: mundoDe(f.mundo)?.estilo });
+// Um requisito é sempre calculado, nunca salvo: mudar a regra vale na hora para todos
+const feita = (id: string, p: Progresso) => (p[id]?.vitorias ?? 0) > 0;
+export const aberta = (req: readonly Requisito[], p: Progresso) => req.every(r => 'fase' in r ? feita(r.fase, p) && (p[r.fase]?.estrelas ?? 0) >= (r.estrelas ?? 0) : 'concluir' in r ? !!mundoDe(r.mundo)?.lista.every(id => feita(id, p)) : Object.entries(p).reduce((a, [id, q]) => a + (id.startsWith(r.mundo + '-') ? q.estrelas : 0), 0) >= r.estrelas);
+export const mundoAberto = (m: Mundo, p: Progresso) => aberta(m.desbloqueio, p);
+export const faseAberta = (f: Fase, p: Progresso) => aberta(f.desbloqueio, p) && aberta(mundoDe(f.mundo)?.desbloqueio ?? [], p); // quem já venceu a fase nunca a perde
 // A fase em que o jogador está: a primeira aberta e ainda não concluída. null = terminou tudo
-export const proxima = (l: readonly Fase[], p: Progresso) => l.find(f => !p[f.id]?.vitorias && aberta(f.desbloqueio, p)) ?? null;
-// Uma fase abre quando todos os requisitos foram cumpridos. É sempre calculado, nunca salvo: mudar a regra vale na hora para todos
-export const aberta = (req: readonly Requisito[], p: Progresso) => req.every(r => 'fase' in r ? (p[r.fase]?.vitorias ?? 0) > 0 && (p[r.fase]?.estrelas ?? 0) >= (r.estrelas ?? 0) : Object.entries(p).reduce((a, [id, q]) => a + (id.startsWith(r.mundo + '-') ? q.estrelas : 0), 0) >= r.estrelas);
+export const proxima = (l: readonly Fase[], p: Progresso) => l.find(f => !feita(f.id, p) && faseAberta(f, p)) ?? null;
+// O caderno em que o jogador está: o primeiro aberto e incompleto; terminou todos, o último
+export const mundoAtual = (p: Progresso) => MUNDOS.find(m => mundoAberto(m, p) && !m.lista.every(id => feita(id, p))) ?? MUNDOS[MUNDOS.length - 1];
+export const saldo = (m: Mundo, p: Progresso) => ({ n: m.lista.length, feitas: m.lista.filter(id => feita(id, p)).length, estrelas: m.lista.reduce((a, id) => a + (p[id]?.estrelas ?? 0), 0) });

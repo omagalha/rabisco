@@ -78,8 +78,8 @@ export class Player {
       if (o?.kind === 'b') { if (this.st === 'slide') o.perfect = false; else avalia(o, tt); } // emendar um deslize no outro salva, mas não refaz a nota
       this.set('slide', .55); return;
     }
-    if (o?.kind === 'm' && tt < .4) { // o salto sai da mola, não do dedo: o gesto arma, a mola dispara
-      if (tt > -.12) { avalia(o, tt); if (tt <= 0) o.perfect = false; this.armada = o; } return;
+    if (o?.kind === 'm' && tt < .4) { // o salto sai da mola, não do dedo: o gesto arma, a mola dispara. Vale o primeiro: repetir não piora a nota
+      if (tt > -.12 && this.armada !== o) { avalia(o, tt); if (tt <= 0) o.perfect = false; this.armada = o; } return;
     }
     if (o?.tipo === 'lapis-rolante' && tt < .6 && tt > 0) { avalia(o, tt); this.move = 'barreira'; this.trick = false; this.launch(); return; }
     if (o?.kind === 'h' && tt < .36 && tt > 0) {

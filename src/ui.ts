@@ -3,17 +3,17 @@ import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
 import { active, calmo, cfg, choose, create, erase, persist, persistCfg, slots, type Save } from './save';
 import { pontos, relogio } from './medidas';
 import { LOGO, logotipo } from './traco';
-import { MUNDOS, aberta, proxima } from './conteudo';
+import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
-import type { Fase } from './conteudo/tipos';
-import { cadeado, capa, estrelas, mapa, peca, pontas, selo, visto } from './desenhos';
+import type { Fase, Mundo } from './conteudo/tipos';
+import { POR_FOLHA, cadeado, capa, estrelas, mapa, paginaGibi, peca, pontas, pranchaDobra, selo, visto } from './desenhos';
 import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
 
 export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab';
 export type Pose = 'correr' | 'saltar' | 'parar';
-export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null } // liberou = fase que acabou de abrir
-interface Hooks { play(f?: Fase): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
+export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null } // liberou, caderno = o que acabou de abrir
+interface Hooks { play(f?: Fase): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -26,7 +26,7 @@ export class UI {
   screen: Screen = ''; draft: Skin = { ...PADRAO }; pose: Pose = 'correr';
   private target = -1;       // slot do jogo novo (-1 = editando o jogo atual)
   private armed = '';        // ação perigosa esperando confirmação
-  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = '';
+  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private espera = ''; private falhou = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
@@ -40,8 +40,17 @@ export class UI {
   end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
   private get p(): Progresso { return active()?.fases ?? {}; }
   private feita(f: Fase) { return (this.p[f.id]?.vitorias ?? 0) > 0; }
-  private seguinte(): Fase | null { const l = this.hk.fases(), n = l[l.findIndex(f => f.id === this.res?.fase.id) + 1]; return n && aberta(n.desbloqueio, this.p) ? n : null; }
-  private soma() { const l = this.hk.fases(); return { n: l.length, feitas: l.filter(f => this.feita(f)).length, estrelas: l.reduce((a, f) => a + (this.p[f.id]?.estrelas ?? 0), 0), desafios: l.reduce((a, f) => a + (this.p[f.id]?.desafios.length ?? 0), 0), todos: l.reduce((a, f) => a + f.desafios.length, 0) }; }
+  private seguinte(): Fase | null { const l = this.hk.fases(), n = l[l.findIndex(f => f.id === this.res?.fase.id) + 1]; return n && faseAberta(n, this.p) ? n : null; }
+  private get lista(): readonly Fase[] { return ABERTAS[this.mundo] ?? []; } // fases do caderno que está na tela
+  private get m(): Mundo { return mundoDe(this.mundo) ?? MUNDOS[0]; }
+  private soma() { const l = this.lista; return { ...saldo(this.m, this.p), desafios: l.reduce((a, f) => a + (this.p[f.id]?.desafios.length ?? 0), 0), todos: l.reduce((a, f) => a + f.desafios.length, 0) }; }
+  private tudo(p = this.p) { return MUNDOS.reduce((a, m) => { const q = saldo(m, p); return { n: a.n + q.n, feitas: a.feitas + q.feitas, estrelas: a.estrelas + q.estrelas }; }, { n: 0, feitas: 0, estrelas: 0 }); } // a campanha inteira
+  // Abre um caderno: na primeira vez ele ainda precisa ser baixado, e a capa avisa. Sem rede, dá para tentar de novo
+  private async vai(m: string, faz: () => void) {
+    if (!ABERTAS[m]) { if (this.espera) return; this.espera = m; this.falhou = ''; const onde = this.screen; this.render(); const ok = await this.hk.abre(m); this.espera = ''; if (!ok) { this.falhou = m; if (this.screen === onde) { if (onde === 'mundos') this.render(); else this.show('mundos'); } return; } if (this.screen !== onde) return; }
+    this.falhou = ''; this.mundo = m; faz();
+  }
+  atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
@@ -49,20 +58,21 @@ export class UI {
     if (velha) { velha.classList.add('sai'); velha.inert = true; if (!s) velha.remove(); else setTimeout(() => velha.remove(), 260); }
     this.el.hidden = !s; if (!s) return; const t = this.tela = document.createElement('div'); t.className = 'tela'; t.dataset.s = s; t.dataset.de = antes; this.el.prepend(t); this.render();
   }
-  private mapa() { this.sel = ''; this.show('mapa'); }
+  private mapa() { this.sel = ''; const l = this.lista, a = proxima(l, this.p), i = a ? l.indexOf(a) : l.findIndex(f => f.id === this.hk.atual().id); this.folha = Math.max(0, Math.floor(i / POR_FOLHA)); this.show('mapa'); }
   private garante() { if (this.hk.atual().mundo !== 'laboratorio' && !active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
   private editSkin(slot: number) { this.target = slot; this.pecas = false; this.pose = 'correr'; this.draft = { ...(slot < 0 ? active()?.skin ?? this.draft : PADRAO) }; this.show('skin'); this.hk.pose('correr'); }
 
   private act(a: string, v: string) {
     const i = +v;
     switch (a) {
-      case 'comecar': this.garante(); this.hk.play(this.hk.fases()[0]); return; // primeira vez: um toque e já está correndo
-      case 'continuar': { const f = proxima(this.hk.fases(), this.p); if (f) this.hk.play(f); else this.mapa(); return; }
-      case 'jogar': { const f = v ? this.hk.fases().find(q => q.id === v) : undefined; if (f && !aberta(f.desbloqueio, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'comecar': this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
+      case 'continuar': { const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
+      case 'jogar': { const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
       case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
-      case 'mundo': this.mapa(); return;
-      case 'mapa': if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.hk.quit('mapa'); } else this.mapa(); return;
-      case 'fase': { const f = this.hk.fases().find(q => q.id === v); if (!f) return; this.sel = v; if (aberta(f.desbloqueio, this.p)) this.hk.prepara(f); this.render(); return; }
+      case 'mundo': { const m = mundoDe(v); if (!m || !mundoAberto(m, this.p)) { this.sel = this.sel === v ? '' : v; this.render(); return; } const fim = this.screen === 'end'; void this.vai(v, () => { this.sel = ''; if (fim) { this.folha = 0; this.hk.quit('mapa'); } else this.mapa(); }); return; }
+      case 'virar': { const n = Math.ceil(this.lista.length / POR_FOLHA); this.folha = Math.max(0, Math.min(n - 1, this.folha + i)); this.sel = ''; this.render(); return; }
+      case 'mapa': if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.mundo = this.hk.atual().mundo; this.folha = Math.floor((this.hk.atual().ordem - 1) / POR_FOLHA); this.hk.quit('mapa'); } else this.mapa(); return;
+      case 'fase': { const f = this.lista.find(q => q.id === v); if (!f) return; this.sel = v; if (faseAberta(f, this.p)) this.hk.prepara(f); this.render(); return; }
       case 'resultado': this.show('end'); return;
       case 'voltar-jogo': this.hk.resume(); return;
       case 'sair': this.hk.quit(); return;
@@ -75,7 +85,7 @@ export class UI {
       case 'aba': this.aba = i; this.render(); return;
       case 'slot':
         if (!slots()[i]) this.editSkin(i);
-        else { choose(i); this.mapa(); }
+        else { choose(i); void this.vai(mundoAtual(this.p).id, () => this.mapa()); }
         return;
       case 'apagar':
         if (this.armed === 'apagar' + i) { erase(i); this.armed = ''; } else this.armed = 'apagar' + i;
@@ -87,7 +97,7 @@ export class UI {
         if (this.draft[a] === v) return; delete this.draft.preset; this.draft[a] = v; this.hk.changed(); this.marca(); return;
       case 'skin-ok':
         this.hk.pose('correr');
-        if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(this.hk.fases()[0]); }
+        if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(ABERTAS[MUNDOS[0].id][0]); }
         else { const s = active(); if (s) { s.skin = { ...this.draft }; persist(); } this.show('home'); }
         return;
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
@@ -121,10 +131,10 @@ export class UI {
 
   // ——— Menu ———
   private home() {
-    const s = active(), n = slots().filter(Boolean).length, f = proxima(this.hk.fases(), this.p), q = this.soma();
+    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n;
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
-        ${s ? `<button class="tinta" data-a="continuar"><b>Continuar</b><small>${f ? `Fase ${f.ordem}<br>${f.nome}` : 'Caderno concluído'}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
+        ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
         <button class="linha" data-a="carregar" ${n ? '' : 'disabled'}>Carregar partida<small>${n ? `${n} de 3` : 'nenhuma'}</small></button>
@@ -165,7 +175,7 @@ export class UI {
     const carta = (s: Save | null, i: number) => {
       if (!s) return `<div class="slot"><button class="carta vazia" data-a="slot:${i}"><b>Página em branco</b><small>Começar um jogo aqui</small></button></div>`;
       const del = this.armed === 'apagar' + i, ant = s.antigos?.length ? Math.max(...s.antigos.map(a => a.record)) : 0;
-      return `<div class="slot"><button class="carta" data-a="slot:${i}"><canvas data-mini="${chave(s.skin)}" width="200" height="190"></canvas><b>Jogo ${i + 1}</b><small>${(l => `${l.filter(f => s.fases[f.id]?.vitorias).length} de ${l.length} fases · ${(n => `${n} ${n === 1 ? 'estrela' : 'estrelas'}`)(l.reduce((a, f) => a + (s.fases[f.id]?.estrelas ?? 0), 0))}`)(this.hk.fases())}<br>recorde ${pontos(s.record)}${ant ? `<br><i>recorde antigo ${pontos(ant)}</i>` : ''}</small></button>
+      return `<div class="slot"><button class="carta" data-a="slot:${i}"><canvas data-mini="${chave(s.skin)}" width="200" height="190"></canvas><b>Jogo ${i + 1}</b><small>${(q => `${q.feitas} de ${q.n} fases · ${q.estrelas} ${q.estrelas === 1 ? 'estrela' : 'estrelas'}`)(this.tudo(s.fases))}<br>recorde ${pontos(s.record)}${ant ? `<br><i>recorde antigo ${pontos(ant)}</i>` : ''}</small></button>
         <button class="link ${del ? 'perigosa' : ''}" data-a="apagar:${i}">${del ? 'Apagar mesmo?' : 'Apagar'}</button></div>`;
     };
     return `<section class="solta larga"><header><button data-a="home">Voltar</button><h2>Carregar partida</h2><span></span></header><div class="slots">${slots().map(carta).join('')}</div></section>`;
@@ -185,55 +195,55 @@ export class UI {
     return `<section class="solta ajustes"><nav>${SECOES.map((n, i) => `<button data-a="aba:${i}" aria-pressed="${this.aba === i}">${n}</button>`).join('')}</nav><div class="folha"><h2>${SECOES[this.aba]}</h2><div class="rola">${corpo}</div><footer><button class="tinta" data-a="cfg-ok"><b>Pronto</b></button></footer></div></section>`;
   }
 
+  private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
     if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
-    return `<section class="solta pausa"><small>Fase ${this.hk.atual().ordem} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : 'Voltar ao mapa'}</button></section>`;
+    return `<section class="solta pausa"><small>${this.numero(this.hk.atual())} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : 'Voltar ao mapa'}</button></section>`;
   }
 
   // ——— Campanha ———
   private mundosPanel() {
-    const m = MUNDOS[0], q = this.soma(), fim = q.feitas === q.n;
-    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span></span></header><div class="cadernos">
-      <button class="caderno" data-a="mundo:${m.id}">${capa(m, fim)}<b>${m.nome}</b><small>${q.feitas} de ${q.n} fases · ${q.estrelas} de ${q.n * 3} estrelas</small></button>
-      <div class="caderno branco">${capa(null)}<b>Em branco</b><small>Ninguém desenhou aqui ainda</small></div></div></div>`;
+    const t = this.tudo();
+    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos">
+      ${MUNDOS.map((m, i) => { const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div></div>`;
   }
   // Mesa de testes das mecânicas novas (?lab)
   private labPanel() {
     return `<div class="mesa"><header><span></span><h2>Laboratório</h2><button data-a="cfg" style="justify-self:end">Ajustes</button></header><div class="ensaios">${this.hk.fases().map(f => `<button class="ensaio" data-a="jogar:${f.id}">${peca(f.id.replace('laboratorio-', ''))}<b>${f.nome}</b><span>${pontas(f.dificuldade)}</span></button>`).join('')}</div><p class="obs">Percursos de teste: nada aqui conta para a campanha.</p></div>`;
   }
   private mapaPanel() {
-    const l = this.hk.fases(), q = this.soma(), nos = l.map(f => ({ fase: f, aberta: aberta(f.desbloqueio, this.p), feita: this.feita(f), estrelas: this.p[f.id]?.estrelas ?? 0, desafios: this.p[f.id]?.desafios.length ?? 0 })), px = proxima(l, this.p), f = l.find(k => k.id === this.sel);
-    return `<div class="mesa"><header><button data-a="mundos">Cadernos</button><h2>${MUNDOS[0].nome}</h2><span class="total">${estrelas(1, 1, 90)}<b>${q.estrelas}</b>de ${q.n * 3}</span></header><div class="quadro"><div class="mapa">${mapa(nos, px ? l.indexOf(px) : -1)}</div></div></div>${f ? this.detalhe(f) : ''}`;
+    const l = this.lista, m = this.m, q = this.soma(), folhas = Math.ceil(l.length / POR_FOLHA), nos = l.map(f => ({ fase: f, aberta: faseAberta(f, this.p), feita: this.feita(f), estrelas: this.p[f.id]?.estrelas ?? 0, desafios: this.p[f.id]?.desafios.length ?? 0 })), px = proxima(l, this.p), f = l.find(k => k.id === this.sel);
+    return `<div class="mesa m${m.ordem}"><header><button data-a="mundos">Cadernos</button><h2>${m.nome}</h2><span class="total">${estrelas(1, 1, 90)}<b>${q.estrelas}</b>de ${q.n * 3}</span></header><div class="quadro"><div class="mapa">${mapa(nos, px ? l.indexOf(px) : -1, m.ordem, this.folha)}</div></div>${folhas > 1 ? `<nav class="folhas"><button data-a="virar:-1" ${this.folha ? '' : 'disabled'} aria-label="Página anterior">‹</button><span>${this.folha + 1} de ${folhas}</span><button data-a="virar:1" ${this.folha < folhas - 1 ? '' : 'disabled'} aria-label="Próxima página">›</button></nav>` : ''}</div>${f ? this.detalhe(f) : ''}`;
   }
   private detalhe(f: Fase) {
-    const p = this.p[f.id], ok = aberta(f.desbloqueio, this.p), antes = this.hk.fases()[f.ordem - 2];
+    const p = this.p[f.id], ok = faseAberta(f, this.p), antes = this.lista[f.ordem - 2];
     if (!ok) return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe presa"><div>${cadeado()}</div><div><h2>${f.nome}</h2><p>Conclua ${antes ? `<b>${antes.nome}</b>` : 'a fase anterior'} para abrir esta página.</p></div><button data-a="mapa">Voltar</button></section>`;
-    return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe"><div class="rosto"><small>Fase ${f.ordem}</small><h2>${f.nome}</h2><div class="dif">${pontas(f.dificuldade)}<small>${['Fácil', 'Tranquila', 'Média', 'Difícil', 'Muito difícil'][f.dificuldade - 1]} · ${f.distancia} m</small></div>
-        <div class="marcas"><div><b>${p?.pontos ? pontos(p.pontos) : '–'}</b><span>Melhor pontuação</span></div><div><b>${p?.precisao ? p.precisao + '%' : '–'}</b><span>Melhor precisão</span></div></div></div>
+    return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe"><div class="rosto"><small>${this.numero(f)}</small><h2>${f.nome}</h2><div class="dif">${pontas(f.dificuldade)}<small>${['Fácil', 'Tranquila', 'Média', 'Difícil', 'Muito difícil'][f.dificuldade - 1]} · ${f.distancia} m</small></div>
+        <div class="marcas"><div><b>${p?.pontos ? pontos(p.pontos) : '–'}</b><span>Recorde</span></div><div><b>${p?.precisao ? p.precisao + '%' : '–'}</b><span>Precisão</span></div><div><b>${p?.tempo ? relogio(p.tempo) : '–'}</b><span>Tempo</span></div></div></div>
       <div class="metas"><h3>Estrelas</h3><ul>${f.estrelas.map((e, i) => `<li class="${(p?.estrelas ?? 0) > i ? 'on' : ''}">${estrelas((p?.estrelas ?? 0) > i ? 1 : 0, 1, 30 + i)}${descreve(e)}</li>`).join('')}</ul>
         <h3>Desafios</h3><ul>${f.desafios.map(d => `<li class="${p?.desafios.includes(d.id) ? 'on' : ''}">${visto(!!p?.desafios.includes(d.id))}${d.nome}</li>`).join('')}</ul></div>
       <footer><button data-a="mapa">Fechar</button><button class="tinta verm" data-a="jogar:${f.id}"><b>Jogar</b></button></footer></section>`;
   }
   // Fim do caderno: a capa fecha, a borracha fica para trás, o carimbo bate. Um toque pula para o resultado
   private cadernoPanel() {
-    const q = this.soma(), t = this.hk.fases().reduce((a, f) => { const p = this.p[f.id]; return p ? { n: a.n + p.partidas, s: a.s + (p.tempo ?? 0), pr: a.pr + (p.precisao ?? 0) } : a; }, { n: 0, s: 0, pr: 0 }), dado = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`;
-    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro"><span class="miolo"></span><span class="frente">${capa(MUNDOS[0])}</span><svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${selo('CADERNO', 'CONCLUÍDO')}</svg></span></button>
-      <section class="saldo"><h2>Ele saiu do papel.</h2><p>${MUNDOS[0].nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">Mas a borracha ainda está na mesa.</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
+    this.mundo = this.hk.atual().mundo; const m = this.m, q = this.soma(), t = this.lista.reduce((a, f) => { const p = this.p[f.id]; return p ? { n: a.n + p.partidas, s: a.s + (p.tempo ?? 0), pr: a.pr + (p.precisao ?? 0) } : a; }, { n: 0, s: 0, pr: 0 }), dado = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`;
+    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro e${m.estilo}">${m.estilo === 1 ? pranchaDobra(m) : m.estilo === 2 ? paginaGibi() : `<span class="miolo"></span><span class="frente">${capa(m)}</span>`}<svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${selo('CADERNO', 'CONCLUÍDO')}</svg></span></button>
+      <section class="saldo"><h2>${m.fim[0]}</h2><p>${m.nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">${m.fim[1]}</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
   }
 
   // ——— Resultado ———
   private endPanel() {
-    const { r, reg, fase, liberou } = this.res!, venceu = !!reg?.concluiu || (!reg && r.fim === 'win'), p = this.p[fase.id], prox = venceu ? this.seguinte() : null, n = venceu ? reg?.estrelas ?? fase.estrelas.filter(e => cumpreTudo(e, r)).length : 0, melhor = p?.estrelas ?? 0;
+    const { r, reg, fase, liberou, caderno } = this.res!, venceu = !!reg?.concluiu || (!reg && r.fim === 'win'), p = this.p[fase.id], prox = venceu ? this.seguinte() : null, n = venceu ? reg?.estrelas ?? fase.estrelas.filter(e => cumpreTudo(e, r)).length : 0, melhor = p?.estrelas ?? 0, novo = fase.final ? MUNDOS.find((m, i) => MUNDOS[i - 1]?.id === fase.mundo && mundoAberto(m, this.p)) : undefined;
     const dado = (n: string, v: string, marca = false) => `<div><b>${v}</b><span>${n}${marca ? ' <em>melhor!</em>' : ''}</span></div>`;
     return `<section class="solta fim ${venceu ? 'venceu' : ''}">
-      <div class="placar"><small class="qual">${fase.mundo === 'laboratorio' ? 'Teste' : 'Fase'} ${fase.ordem} · ${fase.nome}</small><h2>${venceu ? 'Escapou!' : r.fim === 'fell' ? 'Caiu!' : r.fim === 'win' ? 'Quase!' : 'Apagado!'}</h2>${venceu ? `<div class="ganhas">${estrelas(n, 3, 5)}${melhor > n ? `<small>você já tem ${melhor}</small>` : ''}</div>` : `<p>${r.motivo || (r.fim === 'win' ? 'Faltou um objetivo' : 'A borracha alcançou você')}</p>`}
+      <div class="placar"><small class="qual">${this.numero(fase)} · ${fase.nome}</small><h2>${venceu ? 'Escapou!' : r.fim === 'fell' ? 'Caiu!' : r.fim === 'win' ? 'Quase!' : 'Apagado!'}</h2>${venceu ? `<div class="ganhas">${estrelas(n, 3, 5)}${melhor > n ? `<small>você já tem ${melhor}</small>` : ''}</div>` : `<p>${r.motivo || (r.fim === 'win' ? 'Faltou um objetivo' : 'A borracha alcançou você')}</p>`}
         <strong id="soma">${pontos(r.pontos)}</strong>${reg?.novo && r.pontos ? '<em class="carimbo">Novo recorde</em>' : `<small>${p?.pontos ? `Recorde ${pontos(p.pontos)}` : ''}</small>`}
-        ${venceu ? (liberou ? `<div class="abriu">${cadeado(true)}<span>Fase ${liberou.ordem} aberta<b>${liberou.nome}</b></span></div>` : '') : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div>`}</div>
+        ${venceu ? (caderno ? `<div class="abriu">${cadeado(true)}<span>Caderno ${caderno.ordem} aberto<b>${caderno.nome}</b></span></div>` : liberou ? `<div class="abriu">${cadeado(true)}<span>Fase ${liberou.ordem} aberta<b>${liberou.nome}</b></span></div>` : '') : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div>`}</div>
       <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
         <ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul></div>
-      <footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? 'mundos' : 'jogar'}"><b>${venceu && fase.final ? 'Ver o caderno' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
+      <footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
   }
   // Pontuação subindo até o total. Dá para jogar de novo a qualquer momento, sem esperar.
   private sobe() {

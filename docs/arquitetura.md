@@ -41,7 +41,7 @@ export const FASE_02: Fase = {
 2. Acrescente `FASE_02` em `src/conteudo/caderno-1/index.ts`.
 3. `npm run validar`, depois `npm run balanco 300 caderno-1-fase-02`, e jogue em `?dev=play`.
 
-A fase aparece sozinha no mapa. As posições dos nós e os desenhos ao lado de cada um estão em `NOS` e `VINHETA`, em `src/desenhos.ts`: hoje há cinco. Mais fases num caderno pedem mais posições ali.
+A fase aparece sozinha no mapa. As posições dos nós e os desenhos de cada caderno estão em `LUGARES` e `MAPAS`, em `src/desenhos.ts`. Um caderno com mais de cinco fases ganha outra página no mapa sozinho.
 
 ### A linguagem do percurso
 Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a corrida normal faz 335 por segundo.
@@ -68,12 +68,12 @@ Dois buracos com menos de 260 entre eles formam uma plataforma curta. Uma parede
 - `borracha`: só o que muda em `regras.ts`, por exemplo `{ longe: 360 }`; `false` tira a perseguição. Mexer nos limites pede cuidado: Crítico < Perigo < Atenção < longe.
 
 ## Adicionar um mundo
-Crie `src/conteudo/caderno-2/index.ts` exportando `FASES` e uma linha em `MUNDOS`:
-
+Crie `src/conteudo/caderno-4/index.ts` exportando `FASES` e uma linha em `MUNDOS`:
 ```ts
-{ id: 'caderno-2', nome: 'Fora das Linhas', ordem: 2, tema: 'planta', desbloqueio: [{ mundo: 'caderno-1', estrelas: 2 }],
-  fases: () => import('./caderno-2').then(m => m.FASES) }
+{ id: 'caderno-4', nome: '…', ordem: 4, tema: 'escolar', estilo: 0, desbloqueio: [{ mundo: 'caderno-3', concluir: true }],
+  lista: cinco('caderno-4'), fim: ['título da conclusão', 'gancho'], fases: () => import('./caderno-4').then(m => m.FASES) }
 ```
+`lista` traz os ids na ordem, para a estante mostrar o progresso sem baixar nada; o validador confere. `estilo` escolhe os efeitos. Um visual novo é um arquivo em `src/cenas/` (camadas do cenário + `Estilo`), registrado em `CENAS` (cenario.ts), em `THEMES` (render.ts) e em `temas.ts`.
 
 O `import()` faz as fases baixarem só quando o mundo abre. Só cadastre mundos com fases prontas. A direção dos sete mundos (O Primeiro Rabisco, Fora das Linhas, Entre Quadros, Mancha de Tinta, Página Rasgada, Prova Final, Caderno Perdido) está no documento da etapa 13.
 

@@ -10,11 +10,11 @@ import { Hud } from './hud';
 import { hexOf } from './skins';
 import { active, calmo, cfg, persist } from './save';
 import { UI, type Pose, type Screen } from './ui';
-import { kitPronto, paginaPronta, preparar, usarTemas } from './cenario';
+import { ESTILOS, kitPronto, paginaPronta, preparar, usarTemas } from './cenario';
 import { logotipo, vestir } from './traco';
 import { Tutorial } from './tutorial';
 import { avisa } from './atos';
-import { ABERTAS, PRIMEIRA, aberta, buscaFase, pista, proxima } from './conteudo';
+import { ABERTAS, MUNDOS, PRIMEIRA, abreMundo, buscaFase, faseAberta, mundoAberto, mundoAtual, mundoDe, pista, proxima } from './conteudo';
 import type { Fase } from './conteudo/tipos';
 import { CAMPANHA, LABORATORIO, type Partida } from './modos';
 import { resultado } from './resultado';
@@ -46,7 +46,8 @@ const ui = new UI($('ui'), {
   play(f) { if (f) fase = f; sfx.recomeca(); passaFolha(); const P = partida = (lab ? LABORATORIO : CAMPANHA).prepara({ fase }, active()), aula = P.aula; usarTemas(P.pista.temas ?? [0]); start(new Game(false, aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
   resume() { ui.show(''); hud.hidden = false; mode = 'volta'; voltaT = 0; voltaN = 0; },
   quit(s = 'home') { passaFolha(); lobby(lab ? 'lab' : s); },
-  fases: () => ABERTAS[fase.mundo], atual: () => fase, borracha: () => view.borracha(),
+  fases: () => ABERTAS[fase.mundo], atual: () => fase, borracha: () => { const e = mundoDe(fase.mundo)?.estilo ?? 0; return view.borracha(ESTILOS[e] ? e : 0); },
+  abre: m => abreMundo(m).then(l => l.length > 0, () => false),
   prepara(f) { usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') game.troca(hexOf(ui.skin)); },
   pose, nivel: () => view.nivel,
@@ -90,10 +91,10 @@ function idleMoves() {
 
 function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; game.esquece(); hud.hidden = true; ui.show('pause'); } }
 function finish() {
-  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => aberta(q.desbloqueio, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => aberta(q.desbloqueio, prog))[antes] ?? null;
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => faseAberta(q, prog)).length, livros = MUNDOS.filter(m => mundoAberto(m, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => faseAberta(q, prog))[antes] ?? null, caderno = MUNDOS.filter(m => mundoAberto(m, prog))[livros] ?? null; if (caderno) void abreMundo(caderno.id).catch(() => null);
   if (s && reg) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
   if (g.tutDone) fimDaAula(); const prox = reg?.concluiu ? lista[lista.indexOf(f) + 1] : null; if (prox) usarTemas([...g.level.temas, ...pista(prox).temas!]); // já vai preparando a próxima
-  ui.end({ r, reg, fase: f, liberou });
+  ui.end({ r, reg, fase: f, liberou, caderno });
 }
 function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; persist(); } }
 $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
@@ -184,7 +185,8 @@ function adapt() {
   if (before) { if (med > before * .93 && med < .095) { alvo = --auto; slowFor = -1; } before = 0; if (slowFor < 0) return; }
   slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; alvo = ++auto; }
 }
-{ const f = lab ? null : proxima(ABERTAS[fase.mundo], active()?.fases ?? {}); if (f) fase = f; usarTemas([0, ...pista(fase).temas!]); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
+// Onde o jogador parou. O caderno em que ele está começa a baixar já na abertura; o menu não espera por isso
+{ const p = active()?.fases ?? {}, f = lab ? null : proxima(ABERTAS[fase.mundo], p), m = mundoAtual(p); if (f) fase = f; usarTemas([0, ...(f || lab || m.id === fase.mundo ? pista(fase).temas! : [])]); if (!lab && !ABERTAS[m.id]) void abreMundo(m.id).then(l => { const q = proxima(l, active()?.fases ?? {}) ?? l[l.length - 1]; if (q && mode !== 'play') { fase = q; usarTemas([0, ...pista(q).temas!]); ui.atualiza(); } }, () => null); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
 const q = new URLSearchParams(location.search), api = { tick, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });

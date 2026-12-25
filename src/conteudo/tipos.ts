@@ -2,7 +2,7 @@ import type { Borracha } from '../regras';
 import type { Condicao } from './objetivos';
 import type { TemaId, TrilhaId } from './temas';
 // Contrato do conteúdo. Uma fase é só dado: nada aqui importa o motor.
-export type Requisito = { fase: string; estrelas?: number } | { mundo: string; estrelas: number }; // concluir (ou somar estrelas em) algo antes
+export type Requisito = { fase: string; estrelas?: number } | { mundo: string; estrelas: number } | { mundo: string; concluir: true }; // concluir uma fase, somar estrelas num caderno ou terminar o caderno inteiro
 export interface Fase {
   id: string;                          // permanente: é a chave do progresso salvo. Nunca renomeie nem reaproveite
   revisao: number;                     // suba quando percurso, regras ou metas mudarem: o recorde antigo é arquivado
@@ -23,4 +23,10 @@ export interface Fase {
   tutorial?: boolean;                  // ensina os gestos na primeira vez
 }
 export interface Desafio { id: string; nome: string; condicoes: readonly Condicao[] }
-export interface Mundo { id: string; nome: string; ordem: number; tema: TemaId; desbloqueio: readonly Requisito[]; fases: () => Promise<readonly Fase[]> } // as fases chegam só quando o mundo é aberto
+export interface Mundo {
+  id: string; nome: string; ordem: number; tema: TemaId; desbloqueio: readonly Requisito[];
+  estilo: 0 | 1 | 2;                   // como o mundo reage: 0 caderno, 1 prancha técnica, 2 quadrinhos (efeitos, virada de página, chegada, borracha)
+  lista: readonly string[];            // ids das fases, na ordem: a estante mostra o progresso sem baixar o caderno
+  fim: readonly [titulo: string, fio: string]; // o que a tela de conclusão diz
+  fases: () => Promise<readonly Fase[]>; // as fases chegam só quando o mundo é aberto
+}

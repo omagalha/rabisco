@@ -3,6 +3,8 @@ export const TEMAS = {
   escolar: { indice: 0, nome: 'Caderno escolar', arte: 'caderno.webp' },
   planta: { indice: 1, nome: 'Planta arquitetônica', arte: 'planta.webp' },
   quadrinhos: { indice: 2, nome: 'Quadrinhos', arte: 'quadrinhos.webp' },
+  projeto: { indice: 3, nome: 'Prancha de projeto', arte: 'planta.webp' },
+  gibi: { indice: 4, nome: 'Gibi antigo', arte: 'quadrinhos.webp' },
 } as const;
 export type TemaId = keyof typeof TEMAS;
 export const TRILHAS = { rabisco: 'Trilha gerada por código, que cresce com o Flow (audio.ts)' } as const;

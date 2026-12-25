@@ -1,11 +1,25 @@
 import { ALTURA } from './camera';
 import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp'; import urlEfeitos from './kit/efeitos.webp';
 // Kit visual do Thales: desenhos escolhidos entram nas mesmas faixas, tingidos com a cor da camada. Depois de pronta, a faixa custa o mesmo por quadro.
-const KIT: Record<string, HTMLImageElement> = {}, URLS: Record<string, string> = { c: urlCaderno, p: urlPlanta, q: urlQuadrinhos, e: urlEfeitos }, ARTE = ['c', 'p', 'q']; let kitPend = 0; const pedidos = new Set<string>();
+const KIT: Record<string, HTMLImageElement> = {}, URLS: Record<string, string> = { c: urlCaderno, p: urlPlanta, q: urlQuadrinhos, e: urlEfeitos }, ARTE = ['c', 'p', 'q', '', '']; let kitPend = 0; const pedidos = new Set<string>();
 function busca(n: string) { if (pedidos.has(n)) return; pedidos.add(n); kitPend++; const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = URLS[n]; } // se a imagem falhar, a página fica só com o desenho por código
+// Mundos que chegam por import(): a cena (três camadas) e o estilo (efeitos, virada de página, chegada, borracha) só baixam se uma corrida usar o tema
+export interface Estilo {
+  farelo: readonly string[]; residuo: string;                                                    // cores do que a borracha solta e do que sobra no papel
+  virada(g: CanvasRenderingContext2D, x: number, top: number, vh: number): void;                 // junção entre duas páginas
+  chegada(g: CanvasRenderingContext2D, x: number, y: number, q: (cor: string, ...p: number[]) => void): void; // o mastro da linha de chegada
+  alem(g: CanvasRenderingContext2D, b: number, top: number, bot: number, y: number): void;       // o que existe depois da borda da última página
+  impacto(g: CanvasRenderingContext2D, u: number, tam: number, forte: boolean, cor: string, t: { ink: string; accent: string }): void; // acerto, centrado na origem; u vai de 0 a 1
+  borracha(g: CanvasRenderingContext2D): void;                                                   // sujeira pintada uma vez sobre o corpo dela
+  rastro(g: CanvasRenderingContext2D, perigo: number, tempo: number): void;                      // o que a acompanha quando chega perto, centrado nela
+}
+export interface Cena { camadas: Camada[]; estilo: Estilo }
+const CENAS: Record<number, () => Promise<{ CENA: Cena }>> = { 3: () => import('./cenas/tecnico'), 4: () => import('./cenas/gibi') };
+export const ESTILOS: (Estilo | undefined)[] = []; // pelo estilo do mundo: 1 prancha técnica, 2 quadrinhos. 0 é o desenho de sempre
+function traz(t: number) { const c = CENAS[t]; if (!c || CAMADAS[t] || pedidos.has('t' + t)) return; pedidos.add('t' + t); kitPend++; c().then(m => { CAMADAS[t] = m.CENA.camadas; ESTILOS[t - 2] = m.CENA.estilo; }).catch(() => { pedidos.delete('t' + t); }).finally(() => { kitPend--; }); } // sem rede, a página fica só com o papel e tenta de novo na próxima corrida
 let temas: number[] = [];
 // Diz quais temas a próxima corrida usa: só a arte deles é baixada e desenhada, e as faixas dos outros são soltas da memória
-export function usarTemas(l: readonly number[]) { const n = [...new Set(l)]; if (n.join() === temas.join()) return; temas = n; busca('e'); for (const t of n) busca(ARTE[t]); feitas = 0; for (let i = 0; i < FAIXAS.length; i++) if (!n.includes(Math.floor(i / 3))) delete FAIXAS[i]; }
+export function usarTemas(l: readonly number[]) { const n = [...new Set(l)]; for (const t of n) traz(t); if (n.join() === temas.join()) return; temas = n; busca('e'); for (const t of n) if (ARTE[t]) busca(ARTE[t]); feitas = 0; for (let i = 0; i < FAIXAS.length; i++) if (!n.includes(Math.floor(i / 3))) delete FAIXAS[i]; }
 export const kitPronto = () => kitPend <= 0;
 // Efeitos do kit, tingidos uma vez por cor e reaproveitados
 const TINTAS = new Map<string, HTMLCanvasElement>();
@@ -18,7 +32,7 @@ export function decalque(k: number, cor: string) {
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 type P = [number, number];
 const TAU = Math.PI * 2, SOBRA = 40; // folga vertical da faixa, para o movimento da câmera
-class Lapis {
+export class Lapis {
   n = 0; constructor(public g: CanvasRenderingContext2D, public cor: string, public fill: string, public larg = 2.2) { g.lineCap = g.lineJoin = 'round'; }
   private j(a: number) { return (hash(++this.n * 3.7) - .5) * 2 * a; }
   tinta(cor: string, larg = this.larg, al = 1) { this.g.strokeStyle = cor; this.g.lineWidth = larg; this.g.globalAlpha = al; }
@@ -44,7 +58,7 @@ class Lapis {
   txt(s: string, x: number, y: number, t: number, cor = this.cor, rot = 0, fonte = 'Patrick Hand', al: CanvasTextAlign = 'left') { const g = this.g; g.save(); g.translate(x, y); g.rotate(rot); g.font = `${t}px '${fonte}'`; g.textAlign = al; g.fillStyle = cor; g.fillText(s, 0, 0); g.restore(); }
   curva(p: P[], larg = this.larg, cor = this.cor, traco: number[] = []) { const g = this.g; this.tinta(cor, larg); g.setLineDash(traco); g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); const u = p[p.length - 1]; g.lineTo(u[0], u[1]); g.stroke(); g.setLineDash([]); }
 }
-interface Camada { w: number; h: number; q: number; f: number; v: number; cor: string; fill: string; larg: number; pinta(l: Lapis): void }
+export interface Camada { w: number; h: number; q: number; f: number; v: number; cor: string; fill: string; larg: number; pinta(l: Lapis): void }
 
 // ——— 1. Caderno escolar ———
 const VERM = '#ecb9ae';
@@ -190,12 +204,12 @@ function faixa(i: number, c: number) {
   for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, Q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
   g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
 }
-export const paginaPronta = (i: number) => [0, 1, 2].every(c => !usa(c) || FAIXAS[i * 3 + c]);
-export const preparar = () => { const T = temas.length * 3; while (feitas < T && !usa(feitas % 3)) feitas++; if (feitas < T && kitPronto()) { faixa(temas[Math.floor(feitas / 3)], feitas % 3); feitas++; } return T ? feitas / T : 1; };
+export const paginaPronta = (i: number) => !CAMADAS[i] || [0, 1, 2].every(c => !usa(c) || FAIXAS[i * 3 + c]);
+export const preparar = () => { const T = temas.length * 3; while (feitas < T && !usa(feitas % 3)) feitas++; if (feitas < T && kitPronto()) { const t = temas[Math.floor(feitas / 3)]; if (CAMADAS[t]) faixa(t, feitas % 3); feitas++; } return T ? feitas / T : 1; };
 
 // s = pixels por unidade; x, y = centro da câmera. Longe quase não anda; perto anda metade do chão. O zoom da câmera não afeta o fundo.
 export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: number, x: number, y: number, tempo: number, menu: boolean, corte: number) {
-  const s = H / ALTURA, vw = W / s, fim = corte / s; // abaixo do corte só há chão: não vale a pena pintar
+  if (!CAMADAS[i]) return; const s = H / ALTURA, vw = W / s, fim = corte / s; // abaixo do corte só há chão: não vale a pena pintar
   g.save(); g.setTransform(s, 0, 0, s, 0, 0);
   CAMADAS[i].forEach((K, c) => {
     if (!usa(c) || (menu && c === 2)) return; // no menu, nada atrás do título

@@ -1,6 +1,6 @@
 import { buildLevel, le, pecas, type Level } from '../level';
 import { metros } from '../medidas';
-import { CONFORTO, TIPOS, folgaMinima, grupoDe } from '../obstaculos';
+import { CONFORTO, OBSTACULOS, TIPOS, folgaMinima, grupoDe } from '../obstaculos';
 import { NOME } from '../parkour';
 import { REGRAS } from '../regras';
 import { CONDICOES, type Condicao } from './objetivos';
@@ -40,16 +40,16 @@ export function valida(fases: readonly Fase[], mundos: readonly Mundo_[]): Probl
   const L: Problema[] = [], M = new Map(mundos.map(m => [m.id, m])), F = new Map<string, Fase>(), P = (nivel: Problema['nivel'], onde: string, texto: string) => { L.push({ nivel, onde, texto }); };
   const repetidos = (l: string[], o: string) => { for (const id of new Set(l.filter((v, i) => l.indexOf(v) !== i))) P('erro', id, `${o} duplicado`); }; repetidos(fases.map(f => f.id), 'ID de fase'); repetidos(mundos.map(m => m.id), 'ID de mundo');
   repetidos(fases.map(f => `${f.mundo}, ordem ${f.ordem}`), 'lugar na campanha'); for (const f of fases) F.set(f.id, f);
-  const cond = (o: string, l: readonly Condicao[]) => { for (const c of l) {
+  const cond = (o: string, l: readonly Condicao[], lv: Level | null = null) => { for (const c of l) {
     if (!CONDICOES.includes(c.tipo)) { P('erro', o, `condição desconhecida: "${c.tipo}"`); continue; }
     for (const k of ['min', 'max', 'segundos'] as const) if (k in c && !((c as unknown as Record<string, number>)[k] > 0)) P('erro', o, `${c.tipo}: "${k}" precisa ser maior que zero`);
-    if (c.tipo === 'manobra' && !(c.manobra in NOME)) P('erro', o, `manobra desconhecida: "${c.manobra}"`); if (c.tipo === 'precisao' && c.min > 100) P('erro', o, 'precisão vai até 100');
+    if (c.tipo === 'todas') for (const t of c.pecas) { if (!(t in OBSTACULOS)) P('erro', o, `peça desconhecida: "${t}"`); else if (lv && !lv.obs.some(q => q.tipo === t)) P('erro', o, `a fase não tem nenhuma peça "${t}"`); } if (c.tipo === 'manobra' && !(c.manobra in NOME)) P('erro', o, `manobra desconhecida: "${c.manobra}"`); if (c.tipo === 'precisao' && c.min > 100) P('erro', o, 'precisão vai até 100');
   } };
   const req = (o: string, l: readonly Requisito[]) => { for (const r of l) {
-    if ('fase' in r) { if (!F.has(r.fase)) P('erro', o, `desbloqueio pede uma fase que não existe: "${r.fase}"`); } else if (!M.has(r.mundo)) P('erro', o, `desbloqueio pede um mundo que não existe: "${r.mundo}"`); else if (r.estrelas > 3 * fases.filter(f => f.mundo === r.mundo).length) P('erro', o, `pede ${r.estrelas} estrelas, mais do que "${r.mundo}" oferece`);
+    if ('fase' in r) { if (!F.has(r.fase)) P('erro', o, `desbloqueio pede uma fase que não existe: "${r.fase}"`); } else if (!M.has(r.mundo)) P('erro', o, `desbloqueio pede um mundo que não existe: "${r.mundo}"`); else if ('estrelas' in r && r.estrelas > 3 * fases.filter(f => f.mundo === r.mundo).length) P('erro', o, `pede ${r.estrelas} estrelas, mais do que "${r.mundo}" oferece`);
     if ('fase' in r && (r.estrelas ?? 0) > 3) P('erro', o, 'uma fase tem no máximo 3 estrelas');
   } };
-  for (const m of mundos) { if (!(m.tema in TEMAS)) P('erro', m.id, `tema desconhecido: "${m.tema}"`); req(m.id, m.desbloqueio); if (!fases.some(f => f.mundo === m.id)) P('aviso', m.id, 'mundo sem fases'); }
+  for (const m of mundos) { if (!(m.tema in TEMAS)) P('erro', m.id, `tema desconhecido: "${m.tema}"`); req(m.id, m.desbloqueio); const l = fases.filter(f => f.mundo === m.id).sort((a, b) => a.ordem - b.ordem); if (!l.length) P('aviso', m.id, 'mundo sem fases'); else if (l.map(f => f.id).join() !== m.lista.join()) P('erro', m.id, 'a lista do mundo não bate com as fases dele'); }
   for (const f of fases) {
     const o = f.id, e = (t: string) => P('erro', o, t); if (!M.has(f.mundo)) e(`mundo desconhecido: "${f.mundo}"`); if (!f.id.startsWith(f.mundo + '-') || !/^[a-z0-9-]+$/.test(f.id)) e('o ID deve ser o do mundo, um traço e o nome da fase, em minúsculas sem acento');
     if (!f.nome.trim()) e('sem nome'); if (!(f.revisao >= 1)) e('revisão começa em 1'); if (![1, 2, 3, 4, 5].includes(f.dificuldade)) e('dificuldade vai de 1 a 5');
@@ -58,7 +58,7 @@ export function valida(fases: readonly Fase[], mundos: readonly Mundo_[]): Probl
     const { problemas, level } = validaPercurso(o, f.percurso); L.push(...problemas); if (level) { if (f.temas.length !== level.pages.length) e(`${level.pages.length} páginas e ${f.temas.length} temas`); if (Math.abs(metros(level.end) - f.distancia) > 1) e(`distância declarada ${f.distancia} m, percurso tem ${metros(level.end)} m`); }
     if (level) for (const [m, s] of f.bilhetes ?? []) { const x = m * 60, fim = x + s.length * 11 + 60, p = level.floors.find(q => q.x0 <= x && x < q.x1); if (x > level.end) e(`bilhete depois do fim: "${s}"`); else if (!p || x - p.x0 < 60 || p.x1 < fim - 160 || level.obs.some(q => (q.kind === 'b' && q.x1 > x - 40 && q.x0 < fim) || (q.kind === 'w' && q.x0 > x && q.x0 < fim))) L.push({ nivel: 'aviso', onde: o, texto: `bilhete "${s}" no metro ${m} fica atrás de régua ou parede, ou longe do chão` }); }
     if (!f.objetivos.length) e('precisa de pelo menos um objetivo obrigatório'); cond(o, f.objetivos); if (f.estrelas.length !== 3 || f.estrelas.some(l => !l.length)) e('são três estrelas, cada uma com pelo menos uma condição'); f.estrelas.forEach((l, i) => cond(`${o}, estrela ${i + 1}`, l));
-    const D = f.desafios.map(d => d.id); if (new Set(D).size !== D.length) e('desafio duplicado'); for (const d of f.desafios) { if (!d.condicoes.length) e(`desafio "${d.id}" sem condição`); cond(`${o}, desafio ${d.id}`, d.condicoes); } req(o, f.desbloqueio);
+    const D = f.desafios.map(d => d.id); if (new Set(D).size !== D.length) e('desafio duplicado'); for (const d of f.desafios) { if (!d.condicoes.length) e(`desafio "${d.id}" sem condição`); cond(`${o}, desafio ${d.id}`, d.condicoes, level); } req(o, f.desbloqueio);
   }
   // Ciclos: percorre "para abrir X preciso de Y", contando o que o mundo da fase também exige
   const pede = (id: string): string[] => { const f = F.get(id), l = f ? [...f.desbloqueio, ...(M.get(f.mundo)?.desbloqueio ?? [])] : []; return l.flatMap(r => 'fase' in r ? [r.fase] : fases.filter(q => q.mundo === r.mundo && r.mundo !== f!.mundo).map(q => q.id)); };
