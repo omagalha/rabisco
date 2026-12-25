@@ -1,4 +1,4 @@
-# Etapa 19 — Álbum de conquistas
+# Etapa 18 — Álbum de conquistas
 
 200 conquistas disponíveis e 5 reservadas (desafio diário). Base: os pacotes `RABISCO_Conquistas_v1` e `v2`; o motor, os IDs e quase todas as condições vieram de lá.
 

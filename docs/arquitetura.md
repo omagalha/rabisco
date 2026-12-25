@@ -102,7 +102,7 @@ Um modo é um objeto `Modo`: `prepara` (carrega ou gera a pista), `encerra` (fim
 O infinito ainda vai precisar que `Level` cresça durante a corrida (hoje a pista é montada inteira) e que o desenho do chão acompanhe.
 
 ## Conquistas
-Feitas na etapa 19: veja `etapa-19-album.md`. São avaliadas no fim da corrida, com o resultado e o jogo salvo.
+Feitas na etapa 18: veja `etapa-18-album.md`. São avaliadas no fim da corrida, com o resultado e o jogo salvo.
 
 ### Acontecimentos
 O motor chama `avisa(ato)` e quem quiser usa `ouvir(fn)`:
