@@ -65,6 +65,10 @@ export class Renderer {
 
     const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
     g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9 && !this.calmo) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
+    if (!gm.over && (p.st === 'hang' || (p.st === 'fall' && p.chance) || p.st === 'salva')) { // a única tentativa: a seta esvazia junto com o tempo que resta
+      const nf = lv.floors[p.fi + 1], x = nf.x0 - 34, y = -nf.y - 58 + 4 * Math.sin(time * 14), k = p.st === 'hang' ? 1 - p.u : 1; g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -46); g.lineTo(34, -8); g.lineTo(14, -10); g.lineTo(15, 32); g.lineTo(-15, 32); g.lineTo(-14, -10); g.lineTo(-34, -8); g.closePath();
+      g.lineWidth = 12; g.strokeStyle = th.paper; g.stroke(); g.fillStyle = th.paper; g.fill(); g.save(); g.clip(); g.fillStyle = th.accent; g.fillRect(-40, 34 - 84 * k, 80, 90); g.restore(); g.lineWidth = 4; g.strokeStyle = th.ink; g.stroke(); g.restore();
+    }
     if (p.st === 'wall' && p.t > .1 && !gm.over) { const k = 5 * Math.sin(time * 9), x = p.x - 34, y = -p.y - 132; g.font = "34px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = th.paper; g.fillStyle = th.accent; g.strokeText('↑ escale!', x, y + k); g.fillText('↑ escale!', x, y + k); }
     g.textAlign = 'center';
     for (const q of gm.pops) if (q.nota) { // precisão em destaque, nome da manobra discreto embaixo
@@ -294,6 +298,9 @@ export class Renderer {
     const E = gm.era, e = gm.er, g = this.g; if (!E.on || e.x < left - 90 || E.end > 2.2) return; const c = this.corpo ??= this.body();
     const k = .9 + .2 * E.danger * (E.end >= 0 ? .4 : 1), fim = E.end >= 0 ? 0 : 1; // na cena final o centro fica sobre o desenho
     g.save(); g.translate(e.x - 50 * k * fim, -e.y); g.globalAlpha = .13; g.fillStyle = '#000'; g.beginPath(); g.ellipse(-4, 14, 60 * k, 104 * k, e.tilt * Math.PI / 180, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (E.sombra > .02 && fim) { // erguida para o bote: a sombra dela cobre o corredor
+      const f = gm.v.lv.floors[gm.v.fi]; g.save(); g.translate(gm.v.x + 50 * k - e.x - 12, e.y - Math.max(f.y, gm.v.st === 'hang' ? gm.v.y : f.y) - 44); g.fillStyle = '#17131c'; for (const [q, a] of [[1, .1], [.78, .1], [.56, .1]]) { g.globalAlpha = a * E.sombra; g.beginPath(); g.ellipse(-14, 0, 104 * q, 78 * q, -.35, 0, 7); g.fill(); } g.restore(); g.globalAlpha = 1;
+    }
     g.rotate(e.tilt * Math.PI / 180); g.scale(k * (1 + .07 * e.squash), k * (1 - .09 * e.squash)); g.strokeStyle = '#17131c'; g.lineWidth = 74; g.beginPath(); g.moveTo(-640, -420); g.lineTo(-100, -67); g.stroke(); g.strokeStyle = '#fff4e2'; g.lineWidth = 66; g.stroke();
     g.drawImage(c, -166, -126, 240, 244); g.stroke(); g.restore();
   }

@@ -25,7 +25,7 @@ export const PERFIS: Perfil[] = [
 export function dado(semente: number) { let s = (semente * 48271 + 11) % 2147483647 || 1; const u = () => (s = s * 16807 % 2147483647) / 2147483647; return { u, n: () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.283185 * u()) }; }
 
 export interface Passagem { i: number; vel: number; estagio: number; reacao: number; gestos: string[]; res: string }
-export interface Corrida { fim: string; causa: string; onde: number; x: number; tempo: number; pontos: number; combo: number; erros: number; notas: number[]; fases: number[]; sufocos: number; escapes: number; passagens: Passagem[]; ignorados: number; gestos: number }
+export interface Corrida { fim: string; causa: string; onde: number; x: number; tempo: number; pontos: number; combo: number; erros: number; notas: number[]; fases: number[]; sufocos: number; escapes: number; escorregou: number; agarrou: number; fugas: number; passagens: Passagem[]; ignorados: number; gestos: number }
 // Comandos colados pesam: a variação cresce até 50% quando há menos de 1,2 s entre dois gestos, e mais 15% se a direção muda.
 // É uma hipótese de modelo, igual para todos os perfis, e não um dado medido em pessoas.
 const carga = (dt: number, muda: boolean) => { const k = Math.max(0, Math.min(1, (1.2 - dt) / .6)); return 1 + k * (.5 + (muda ? .15 : 0)); };
@@ -35,8 +35,8 @@ const T_CHAO = (g: Game, o: Obs) => { const p = g.p, h = p.y - (o.y - o.h), v = 
 export const caindo = (g: Game, o: Obs) => { const p = g.p; if (p.x <= o.x0) return 9; return p.st === 'air' ? T_CHAO(g, o) : p.st === 'stick' && p.floor.y < o.y ? -p.t : 9; };
 
 export function jogar(G: Fabrica, pf: Perfil, semente: number, src?: string): Corrida {
-  const g = new G(false, false, src), p = g.p, r = dado(semente), obs = g.level.obs, idx = new Map(obs.map((o, i) => [o, i])); let alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tGesto = -9, dirA = '', errosAntes = 0, ult = -1;
-  const P: Passagem[] = [], C: Corrida = { fim: '', causa: '', onde: -1, x: 0, tempo: 0, pontos: 0, combo: 0, erros: 0, notas: [], fases: [0, 0, 0, 0], sufocos: 0, escapes: 0, passagens: P, ignorados: 0, gestos: 0 }; let faseA = 0, cur: Passagem | null = null;
+  const g = new G(false, false, src), p = g.p, r = dado(semente), obs = g.level.obs, idx = new Map(obs.map((o, i) => [o, i])); let queda = 0, pend = 0, alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tGesto = -9, dirA = '', errosAntes = 0, ult = -1;
+  const P: Passagem[] = [], C: Corrida = { fim: '', causa: '', onde: -1, x: 0, tempo: 0, pontos: 0, combo: 0, erros: 0, notas: [], fases: [0, 0, 0, 0], sufocos: 0, escapes: 0, escorregou: 0, agarrou: 0, fugas: 0, passagens: P, ignorados: 0, gestos: 0 }; let faseA = 0, cur: Passagem | null = null;
   const vai = (d: Dir) => { const s = p.serial, b = (p as unknown as { buf: string }).buf, a = p.rollAge; C.gestos++; g.swipe(d); cur?.gestos.push(`${d === 'up' ? '↑' : '↓'}${alvo ? p.timeTo(alvo).toFixed(2) : ''}`); if (s === p.serial && (p as unknown as { buf: string }).buf === b && a === p.rollAge) C.ignorados++; };
   for (let k = 0; k < 400 / STEP && !g.over; k++) {
     const o = p.nextObs(), agora = k * STEP, n = g.notas[1] + g.notas[2] + g.notas[3], e = g.errors, antes = [...g.notas]; if (o !== alvo) { alvo = o; if (o) { const cansa = g.errors > errosAntes ? pf.susto : 1; errosAntes = g.errors; const d = o.kind === 'b' || o.kind === 'd' ? 'down' : 'up'; tira = pf.vies + r.n() * pf.ruido * cansa * carga(agora + Math.min(3, Math.max(0, p.timeTo(o))) - tGesto, d !== dirA); falta = r.u() < pf.esquece; errado = r.u() < pf.troca; feito = false; cur = { i: idx.get(o)!, vel: 0, estagio: g.flow.stage, reacao: 0, gestos: [], res: '' }; P.push(cur); } }
@@ -48,11 +48,14 @@ export function jogar(G: Fabrica, pf: Perfil, semente: number, src?: string): Co
       }
     }
     if (p.st === 'wall') { if (parado <= 0) parado = Math.max(.15, pf.reacao * (1 + .3 * r.n())); if (p.t > parado) { vai('up'); parado = 0; } }
+    // Escorregou ou se pendurou: ninguém reage na hora. O tempo de reação é o mesmo da parede, com o mesmo sorteio.
+    if (p.st === 'fall' && p.chance) { if (!queda) { C.escorregou++; queda = Math.max(.15, pf.reacao * (1 + .3 * r.n())); } if ((queda -= STEP) <= 0) { queda = 9; vai('up'); } } else queda = 0;
+    if (p.st === 'hang') { if (!pend) { C.agarrou++; pend = Math.max(.15, pf.reacao * (1 + .3 * r.n())); } if (p.t > pend) { pend = 9; vai('up'); } } else pend = 0;
     g.update(STEP); C.fases[g.era.fase]++; if (g.era.fase === 3 && faseA < 3) C.sufocos++; if (faseA === 3 && g.era.fase < 3) C.escapes++; faseA = g.era.fase;
     const quem = (q: Obs | undefined) => q && P.find(z => z.i === idx.get(q) && !z.res); if (g.notas[1] + g.notas[2] + g.notas[3] > n) { const nota = g.notas[3] > antes[3] ? 'P' : g.notas[2] > antes[2] ? 'O' : 'B', z = quem(obs.filter(q => q.done && !q.hit).pop()); if (z) z.res = nota; }
     if (g.errors > e) { const q = obs.filter(q => q.hit).sort((a, b) => a.hit - b.hit)[0], z = quem(q); if (z) z.res = 'X'; ult = q ? idx.get(q)! : ult; }
   }
-  C.fim = g.over; C.causa = g.over === 'fell' ? 'buraco' : g.over === 'caught' ? 'borracha' : ''; C.onde = g.over === 'win' ? -1 : ult; C.x = Math.min(1, p.x / g.level.end); C.tempo = g.tempo; C.pontos = g.score; C.combo = g.flow.best; C.erros = g.errors; C.notas = [...g.notas]; return C;
+  C.fim = g.over; C.causa = g.over === 'fell' ? 'buraco' : g.over === 'caught' ? 'borracha' : ''; C.onde = g.over === 'win' ? -1 : ult; C.x = Math.min(1, p.x / g.level.end); C.tempo = g.tempo; C.pontos = g.score; C.combo = g.flow.best; C.erros = g.errors; C.notas = [...g.notas]; C.fugas = g.fugas; return C;
 }
 
 // Varre o momento do gesto num obstáculo, com o Flow travado num estágio, e devolve a faixa que passa e a nota de cada instante

@@ -20,8 +20,10 @@ export const REGRAS = {
   borracha: {
     longe: 440, minimo: 40, limites: [1e9, 330, 200, 90],                     // folga máxima, menor folga sem derrota, e onde começam Atenção, Perigo e Crítico
     climax: { de: .6, ate: .92, longe: 315 },                                 // na reta final ela acompanha mais de perto: a folga máxima encolhe à vista de todos
-    erro: 95, parede: 60, pressao: 335, folego: 4, aviso: 1.2,                // custo do erro, custo por segundo parado, alívio por segundo, aviso antes de poder perder
-    recuo: [0, 10, 30, 34], fuga: [1, 1, 1.1, 1.25, 1.5],                     // quanto cada nota afasta, vezes o estágio do Flow
+    erro: 95, repetido: 45, parede: 60, pressao: 335, folego: 2, aviso: 1.2,  // custo do erro, quanto pesa a mais cada erro em sequência, custo por segundo parado, alívio por segundo, aviso antes de poder perder
+    beirada: 80, escapa: 235, raspa: 50,                                      // onde ela chega quando ele se pendura; para onde vai quando ele escapa com PERFEITO no Crítico; quanto um BOM no Crítico custa
+    recuo: [0, 3, 14, 22], fuga: [1, 1, 1.1, 1.25, 1.5],                     // quanto cada nota afasta, vezes o estágio do Flow
   },
+  beirada: { reacao: .24, camera: .36, alcance: 150, segura: 1.15 },           // escorregou: por quanto tempo da queda ainda dá para se jogar, câmera lenta nesse instante, altura que a mão alcança e quanto ele aguenta pendurado
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };

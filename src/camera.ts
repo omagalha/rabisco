@@ -11,7 +11,7 @@ export class Camera {
   // proporcao = largura / altura da tela
   update(gm: Game, p: Player, proporcao: number, livre: boolean, dt: number) {
     if (dt <= 0) return; const dx = p.x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = p.x; return; }
-    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'wall' || p.st === 'slam', v = 335 * gm.flow.mult;
+    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = 335 * gm.flow.mult;
     // Enquadramento: quanto mais rápido, mais espaço à frente e mais campo de visão. No perigo chega perto, mas só até onde o caminho permite.
     let foco = .33 - .055 * fl + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
     if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
@@ -30,7 +30,7 @@ export class Camera {
   }
   // Altura: acompanha saltos e escaladas e desce ou sobe antes do degrau, para mostrar onde ele vai pisar
   private alvoY(gm: Game, p: Player, z: number) {
-    const F = gm.level.floors, f = F[p.fi]; if (p.st === 'fall') return f.y - 232; if (p.st === 'caught') return f.y;
+    const F = gm.level.floors, f = F[p.fi]; if (p.st === 'fall') return p.chance ? f.y - 40 : f.y - 232; if (p.st === 'caught') return f.y; if (p.st === 'salva' || p.st === 'hang') return (F[p.fi + 1] ?? f).y - 40;
     // "base" é o piso onde ele está ou está prestes a pisar: assim a vista já se prepara durante a escalada ou o salto
     const sobe = p.st === 'climb', passou = p.x > f.x1 + 2 && !!F[p.fi + 1], base = sobe || passou ? F[p.fi + 1] ?? f : f, nf = F[F.indexOf(base) + 1];
     let y = sobe ? p.y + 8 : passou && base.y < f.y ? base.y + Math.max(0, p.y - base.y) * .3 : base.y + (p.y - base.y) * (p.st === 'air' ? .32 : .25);

@@ -73,7 +73,7 @@ const TOMBO: Record<Exclude<Golpe, 'canela'>, Key[]> = {
   duro: [[0, pose(20, 90, 34, -70, 30, 40, 50, 14, 46, 38)], [.1, pose(56, 40, 14, 22, 18, 112, 134, 96, 130, 15, 9)], [.42, pose(48, 30, 20, 14, 22, 100, 118, 4, 96, 20, 8)], [.72, pose(34, 6, 44, -4, 50, 84, 92, -10, 74, 30, 4)], [1, PE]],
 };
 const GROUND: Partial<Record<State, 1>> = { run: 1, stumble: 1, prep: 1 };
-const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, prep: 24, stick: 22, fall: 14 };
+const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, salva: 26, hang: 22, prep: 24, stick: 22, fall: 14 };
 const pt = (): Pt => ({ x: 0, y: 0 });
 
 export class Animator {
@@ -183,6 +183,11 @@ export class Animator {
       case 'caught': { // puxado para trás, ainda tenta correr
         const t = p.t, k = Math.exp(-2.2 * t), q = Math.sin(t * 19), z = ramp(t, 0, .3); o.set(FALL); o[0] = 45 - 5 * z; o[1] = lerp(26, -20, z) + 5 * k * q; o[2] = lerp(12, 8, z);
         o[3] = 96 + 34 * k * q; o[4] = 24; o[5] = 74 - 40 * k * q; o[6] = 30; o[7] = 34 + 34 * k * q; o[8] = 40 + 22 * k * q; o[9] = 6 - 34 * k * q; o[10] = 34 - 20 * k * q; o[11] = o[7] - o[8] - 4; o[12] = o[9] - o[10] - 4; return;
+      }
+      case 'salva': { const u = ramp(p.u, 0, 1); o.set(FALL); o[0] = 46; o[1] = lerp(48, 6, u); o[2] = -14; this.armTo(o, 0, lerp(34, 13, u), lerp(16, 40, u)); this.armTo(o, 1, lerp(30, 10, u), lerp(20, 41, u)); o[7] = lerp(52, 24, u); o[8] = lerp(70, 40, u); o[9] = lerp(-46, -8, u); o[10] = lerp(20, 30, u); return; } // se joga inteiro, braços na frente
+      case 'hang': { // pendurado pelas mãos: balança com o embalo, pedala e olha para trás
+        const t = p.t, b = Math.exp(-t * 2.6) * Math.sin(t * 9 + .6), q = Math.sin(t * 11); o.set(FALL); o[0] = 46; o[1] = 3 - 9 * b; o[2] = -12 - 40 * ramp(this.medo, .3, .8) * ramp(Math.sin(t * 5), 0, .5); this.armTo(o, 0, 13, 41); this.armTo(o, 1, 9, 42);
+        o[7] = 16 + 24 * b + 17 * q; o[8] = 26 + 20 * q; o[9] = 4 + 24 * b - 17 * q; o[10] = 26 - 20 * q; o[11] = o[7] - o[8] + 30; o[12] = o[9] - o[10] + 30; o[13] = 3; return;
       }
       case 'fall': o.set(FALL); o[1] = lerp(34, 6, ramp(p.t, .05, .3)); for (let i = 3; i < 11; i++) o[i] += Math.sin(p.t * 17 + i * 2) * 16; return;
       default: o.set(SPAWN);

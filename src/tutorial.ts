@@ -7,6 +7,7 @@ const BILHETES: Bilhete[] = [
   { id: 'erro', txt: 'Errou, a borracha chega. Acerte para ela recuar.', quando: g => g.errors > 0 },
   { id: 'nota', txt: 'Bem em cima da hora vale mais: BOM, ÓTIMO, PERFEITO.', quando: g => g.notas[1] + g.notas[2] + g.notas[3] > 0 },
   { id: 'flow', txt: 'Acertos seguidos enchem o Flow: mais rápido, mais pontos.', quando: g => g.flow.best >= 3 },
+  { id: 'beira', txt: 'Escorregou? Deslize ↑ na hora e segure a beirada.', quando: g => g.p.st === 'hang' || (g.p.st === 'fall' && g.p.chance) },
   { id: 'rolar', txt: 'Queda alta? Deslize ↓ no ar para rolar.', quando: g => g.p.nextObs()?.kind === 'd' && g.p.timeTo(g.p.nextObs()!) < 1.6 },
   { id: 'fim', txt: 'É isso. Não deixe a borracha te alcançar!', quando: g => g.tutDone },
 ];

@@ -1,5 +1,5 @@
 // Som: efeitos em amostras WAV (public/sfx) e trilha gerada por código, cada um com seu volume.
-let ac: AudioContext | null = null, fx: GainNode, bus: DynamicsCompressorNode, mus: GainNode, noise: AudioBuffer, step = 0, nextT = 0;
+let abafa: BiquadFilterNode, ac: AudioContext | null = null, fx: GainNode, bus: DynamicsCompressorNode, mus: GainNode, noise: AudioBuffer, step = 0, nextT = 0;
 const vol = { musica: .28, efeitos: .43 };
 // Ganho de cada amostra e intervalo mínimo, em segundos, entre duas iguais. 'achievement' está na pasta, reservado para as conquistas.
 const MIX = {
@@ -24,7 +24,7 @@ export function carregar() {
 export function unlock() {
   if (!ac) {
     const Ctx = window.AudioContext ?? W.webkitAudioContext; if (!Ctx) return;
-    ac = new Ctx({ latencyHint: 'interactive' }); fx = ac.createGain(); mus = ac.createGain(); fx.connect(ac.destination); mus.connect(ac.destination);
+    ac = new Ctx({ latencyHint: 'interactive' }); fx = ac.createGain(); mus = ac.createGain(); fx.connect(ac.destination); abafa = ac.createBiquadFilter(); abafa.type = 'lowpass'; abafa.frequency.value = 18000; mus.connect(abafa).connect(ac.destination); // com ela perto, a trilha fica abafada
     bus = ac.createDynamicsCompressor(); bus.threshold.value = -9; bus.knee.value = 6; bus.ratio.value = 12; bus.attack.value = .002; bus.release.value = .12; bus.connect(fx); // segura a soma quando vários sons coincidem
     noise = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; apply();
@@ -50,6 +50,8 @@ function solta(v: Voz | null, d: number) { if (!v || !ac) return; const t = ac.c
 let passo = 0, chaoT = -9, fim: Voz | null = null, laco: Voz | null = null;
 const PASSOS = ['footstep_01', 'footstep_02', 'footstep_03'] as const, FLOW = ['flow_ritmo', 'flow_impulso', 'flow_ativo', 'flow_max'] as const;
 const agora = () => ac?.currentTime ?? 0;
+function grave(de: number, ate: number, d: number, v: number, espera = 0) { if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime + espera, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(ate, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(bus); o.start(t); o.stop(t + d + .02); o.onended = () => g.disconnect(); }
+function chiado(de: number, ate: number, d: number, v: number) { if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime, s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; q.type = 'bandpass'; q.Q.value = 1.1; q.frequency.setValueAtTime(de, t); q.frequency.exponentialRampToValueAtTime(ate, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(q).connect(g).connect(bus); s.start(t); s.stop(t + d + .02); s.onended = () => g.disconnect(); }
 // Um evento do jogo, um som
 export const sfx = {
   ui: (n: 'ui_click' | 'ui_confirm' | 'ui_back' | 'page_turn') => { tocar(n); },
@@ -71,6 +73,11 @@ export const sfx = {
   },
   flow: (s: number) => { tocar(FLOW[s - 1]); },
   esfrega: (perigo: number) => { tocar('eraser_rub', .12 + .3 * perigo, .96 + Math.random() * .1); },
+  // Feitos por código: respiração antes do bote, a pancada no papel, a fuga e o coração
+  arma: () => { chiado(500, 2600, .5, .12); grave(70, 96, .5, .3); },
+  pancada: (f: number) => { grave(150, 38, .26, .3 + .6 * f); chiado(1600, 500, .16, .1 + .3 * f); },
+  escapou: () => { chiado(900, 5200, .22, .34); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 5, 12].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .06; o.type = 'triangle'; o.frequency.value = 523 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.16, h + .01); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
+  coracao: (f: number) => { grave(78, 44, .13, .5 * f); grave(66, 40, .12, .34 * f, .15); },
   perto: () => { tocar('eraser_near'); },
   apagado: () => { fim = tocar('player_erased'); },
   derrota: () => { solta(fim, .08); fim = tocar('defeat'); },
@@ -79,6 +86,7 @@ export const sfx = {
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.
 export function perseguir(perigo: number) {
+  if (ac) abafa.frequency.setTargetAtTime(perigo > .55 ? 18000 * (1 - (perigo - .55) / .45) ** 2 + 750 : 18000, ac.currentTime, .2);
   if (perigo < 0) { solta(laco, .12); laco = null; return; } if (!ac || ac.state !== 'running') return;
   if (!laco) { const b = buf.get('eraser_chase'); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus); s.start(); s.onended = () => g.disconnect(); laco = { s, g }; }
   laco.g.gain.setTargetAtTime(.035 + .3 * perigo ** 1.4, ac.currentTime, .12);
