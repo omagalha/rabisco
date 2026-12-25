@@ -3,7 +3,7 @@ import type { Raridade } from '../conquistas/tipos';
 // Depois de mexer: npm run economia joga milhares de corridas e mostra níveis, ganhos por semana e poder de compra.
 type PorDif = readonly [0, facil: number, media: number, dificil: number];
 export interface Valor { grafite: number; xp: number }
-export const GRAFITE = { // as figurinhas valem pouco cada uma porque são 205 e dezenas saem na primeira meia hora
+export const GRAFITE = { // as figurinhas valem pouco cada uma porque são mais de duzentas e dezenas saem na primeira meia hora
   fase: 50, estrela2: 25, estrela3: 50, caderno: 150, proeza: 10, // uma vez cada. proeza = desafio de uma fase da campanha
   repete: 10, recorde: 20, corridaDoDia: 50,
   diario: [0, 15, 30, 50] as PorDif, semanal: [0, 100, 150, 250] as PorDif, evento: [0, 30, 60, 120] as PorDif,

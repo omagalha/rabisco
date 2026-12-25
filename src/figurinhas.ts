@@ -91,6 +91,11 @@ const balao = (x: number, y: number, s: string, tam = 15, w = 40) => t(`M${x - w
 const pilha = (x: number, y: number, n: number, w = 44) => vezes(n, i => t(`M${x - w / 2 + (i % 3) * 3 - 3} ${y - i * 8}h${w}v-8h-${w}z`, TINTA, 2.2, [AM, AZ, VERM, VD, RX, CREME][i % 6]));
 const risquinhos = (x: number, y: number, n: number) => vezes(Math.ceil(n / 5), k => t(vezes(Math.min(5, n - k * 5), i => i === 4 ? `M${x + k * 25 - 3} ${y + 15}l22 -13` : `M${x + k * 25 + i * 5} ${y}l${f1(j(1))} 17`), k % 2 ? VERM : TINTA, 2.4));
 
+// Dos Cadernos 4 e 5: avião e tsuru dobrados, e um caderno aberto visto de cima
+const aviaoP = (x: number, y: number, k = 1, r = 0) => em(x, y, t('M-46 -7L52 3L-28 2z', TINTA, 2.6, '#cfdde0') + t('M-54 1L52 3L-34 15z', TINTA, 2.6, PAPEL) + t('M-42 8L52 3L-22 25z', TINTA, 2.6, '#e4ecec'), k, r);
+const tsuruP = (x: number, y: number, k = 1) => em(x, y, t('M-10 4L-44 -16L-2 10z', TINTA, 2, '#df8468') + t('M6 4L30 -20L26 -4L12 10z', TINTA, 2, '#f6a98f') + t('M30 -20L42 -15L28 -12z', TINTA, 2, '#df8468') + t('M-6 0L-14 -34L4 0z', TINTA, 2, '#df8468') + t('M-12 2L12 0L8 15L-4 15z', TINTA, 2, '#f6a98f') + t('M-10 2L12 1L20 -38z', TINTA, 2, '#f6a98f'), k);
+const livrinho = (x: number, y: number, k = 1, cor = AZ) => em(x, y, `<ellipse rx="26" ry="14" fill="${cor}" opacity=".3"/>` + t('M-15 -8H15V9H-15z', TINTA, 1.8, cor) + t('M0 -8V9', TINTA, 1.6), k, -8);
+
 // ——— Fundos ———
 let cur = ''; // para os recortes não se confundirem quando há várias figurinhas na mesma página
 const mancha = (c: string) => { const p = Array.from({ length: 11 }, (_, i) => { const a = i * Math.PI / 5.5, r = 47 + j(5); return [60 + Math.cos(a) * r * 1.06, 60 + Math.sin(a) * r * .95] as P; }); return `<path d="${risca(p, 3, true)}" fill="${c}"/>`; };
@@ -102,6 +107,8 @@ const FUNDO: Record<string, () => string> = {
   sol: () => `<rect width="120" height="120" fill="#fff1b8"/>` + `<path d="${vezes(12, i => { const a = i * Math.PI / 6, b = a + .26; return `M60 60L${f1(60 + Math.cos(a) * 95)} ${f1(60 + Math.sin(a) * 95)}L${f1(60 + Math.cos(b) * 95)} ${f1(60 + Math.sin(b) * 95)}z`; })}" fill="#ffd456"/>`,
   verm: () => `<rect width="120" height="120" fill="#f7cfc8"/>` + t(vezes(11, i => `M${i * 14 - 20} 120L${i * 14 + 22} 0`), '#eeaaa1', 3),
   noite: () => `<rect width="120" height="120" fill="#33304a"/>` + vezes(12, i => `<circle cx="${f1(hash(i * 5.3) * 120)}" cy="${f1(hash(i * 9.1) * 70)}" r="${f1(.9 + hash(i) * 1.3)}" fill="#fff6d8"/>`),
+  dobras: () => `<rect width="120" height="120" fill="#e2eef0"/><path d="M-10 120L34 62L78 120zM52 120L92 52L134 120z" fill="#bcdad6"/><path d="M34 62L40 92L30 120H78zM92 52L99 86L88 120H134z" fill="#a5cbc5"/><path d="M0 0H120L0 60z" fill="#fff" opacity=".45"/>`,
+  rasgo: () => `<rect width="120" height="120" fill="#3c201e"/><path d="M0 20L50 0H0zM120 60L70 120H120zM60 40L104 22L90 66zM10 70L46 88L18 118z" fill="#fff" opacity=".05"/>`,
   limpo: () => '',
 };
 const GIZ = '#e6f1f8';
@@ -329,6 +336,20 @@ export const CENA: Record<string, Cena> = {
   'v2-acrobata-azarado': ['am', () => eu('mortal', 34, 34, .75) + t('M50 34Q74 32 78 62', TINTA, 2.2, 'none', 'stroke-dasharray="4 5"') + vao(58, 104, 82) + t('M74 96l-4 -8M82 98v-10M90 96l4 -8', TINTA, 2.6) + letra('clap', 92, 26, 19, VERM, 8) + letra('clap', 24, 72, 17, VERM, -10)],
   'v2-tres-vaults-sem-speed': ['rs', () => chao(106) + vezes(3, i => caixa(10 + i * 36, 106, 24, 18)) + eu('kong', 20, 74, .62) + eu('lazy', 60, 74, .62) + eu('dash', 96, 74, .62) + letra('Speed', 60, 32, 24, GRAF) + t('M30 26H90', VERM, 4)],
   'v2-final-de-cinema': ['noite', () => t('M20 40H100V98H20z', TINTA, 3, PAPEL) + em(20, 38, t('M0 0L78 -16L82 -4L2 12z', TINTA, 2.6, '#4a4853') + t('M14 -3L22 8M34 -7L42 4M54 -11L62 0', PAPEL, 4)) + eu('vence', 44, 76, .7) + ela(82, 78, .45, 10, 'tonta') + estrelaP(66, 58, 7)],
+
+  // Cadernos 4 e 5 e Supercorrida (v0.23.1)
+  'v3-caderno-dobras': ['dobras', () => aviaoP(66, 78, .98, -14) + eu('voa', 62, 60, .82) + t('M100 6V114', TINTA, 2.4, 'none', 'stroke-dasharray="8 6"') + t('M8 104Q24 104 34 94', VERM, 2.2, 'none', 'stroke-dasharray="3 5"')],
+  'v3-caderno-rasgada': ['rasgo', () => t('M8 8H70L62 24L74 40L60 58L70 76L56 92L64 114H8z', '#ecd9b6', 4, '#6b352e') + t('M12 92H52', '#fbeedb', 3) + eu('voa', 78, 52, 1.05, { cor: '#fbeedb' }) + livrinho(92, 98, .8, AZ) + livrinho(74, 108, .55, RX)],
+  'v3-dobras-impecavel': ['dobras', () => tsuruP(58, 74, 1.35) + estrelaP(26, 30, 10) + estrelaP(60, 22, 13) + estrelaP(94, 30, 10)],
+  'v3-rasgada-impecavel': ['rasgo', () => folhaP(58, 66, 1.4, -5, t('M-12 8H12M-12 15H6', '#b99e73', 1.6), '#ecdcb9') + em(34, 38, t('M-15 -5H15V5H-15z', TINTA, 1.8, '#f0dc9a'), 1, -34) + em(86, 92, t('M-15 -5H15V5H-15z', TINTA, 1.8, '#f0dc9a'), 1, -30) + estrelaP(40, 58, 9) + estrelaP(60, 52, 12) + estrelaP(80, 58, 9)],
+  'v3-setenta-cinco-estrelas': ['sol', () => t('M8 96H112V104H8z', TINTA, 2.8, '#d8a55c') + vezes(5, i => em(20 + i * 20, 74 + (i % 2) * 2, t('M-9 -24H9V20H-9z', TINTA, 2.6, [AM, NOITE, VERM, '#a9d8d2', '#6b2a26'][i]) + t('M-5 -17H5M-5 -12H5', PAPEL, 1.8), 1, [-3, 2, -1, 3, -4][i])) + estrelaP(60, 26, 17) + letra('75', 60, 118, 24, VERM)],
+  'v3-primeira-travessia': ['az', () => vao(30, 90, 92) + eu('voa', 60, 50, 1.08) + t('M20 78Q58 18 100 78', VERM, 2.4, 'none', 'stroke-dasharray="4 6"')],
+  'v3-travessia-perfeita': ['am', () => vao(38, 84, 96) + em(38, 88, t('M0 0V-9M-6 -2L-9 -9M6 -2L9 -9', VERM, 2.6)) + eu('voa', 56, 58, 1) + alvoP(98, 80, 13) + estrelaP(24, 26, 9)],
+  'v3-impulso-maximo': ['rx', () => chao(100) + veloz(4, 44, 5, 28) + eu('speed', 66, 72, 1.22) + raioP(96, 32, .72, AM, 12) + t(vezes(3, i => `M${20 + i * 16} 104l8 6l-8 6`), VERM, 3)],
+  'v3-role-do-outro-lado': ['vd', () => t('M6 40H34V112', TINTA, 2.8) + chao(100, 48, 114) + t('M34 34Q66 10 76 66', TINTA, 2.2, 'none', 'stroke-dasharray="4 5"') + eu('rola', 82, 84, 1) + t('M60 92l-8 -4M62 84l-8 -8', TINTA, 2.2)],
+  'v3-quatro-precipicios': ['verm', () => t(risca([[4, 62], [18, 62]], .5) + vezes(4, i => `M${18 + i * 25} 62V88M${31 + i * 25} 88V62H${i === 3 ? 116 : 43 + i * 25}`), TINTA, 2.8) + t('M12 54' + vezes(4, i => `Q${24 + i * 25} 26 ${37 + i * 25} 54`), VERM, 2.4, 'none', 'stroke-dasharray="4 5"') + eu('salta', 98, 34, .72) + letra('×4', 58, 112, 28, VERM)],
+  'v3-papel-inteiro': ['rasgo', () => t('M34 72L42 76L50 71L60 76L70 71L80 76L90 71L100 75L112 71V64H34z', TINTA, 2.4, '#ecdcb9') + t('M22 66l8 5l-7 6zM10 82l9 2l-4 9zM24 94l8 3l-6 7z', TINTA, 1.8, '#ecdcb9') + eu('corre', 72, 42, 1.05, { cor: '#fbeedb' }) + t('M44 100h12M64 104h16M88 99h12', '#a17360', 2.4)],
+  'v3-ultimo-traco-limpo': ['sol', () => em(60, 62, t('M-40 -32L-12 -36L8 -31L38 -34L36 -4L41 18L34 34L6 31L-16 35L-39 31L-36 6L-42 -12z', TINTA, 3, '#5b3029')) + t('M30 84Q50 76 66 80T92 70', PAPEL, 4) + lapisP(92, 70, .8, 26) + eu('vence', 50, 54, .82, { cor: '#fbeedb' }) + estrelaP(22, 98, 10) + estrelaP(100, 102, 8)],
 };
 const SEGREDO: Cena = ['cz', () => t('M22 30Q60 22 98 30Q100 62 97 96Q60 102 23 96Q20 62 22 30z', '#a39d8d', 2.8, '#ece5d2', 'stroke-dasharray="7 6"') + letra('?', 60, 86, 64, '#8d887c', 0, '#fffdf6')];
 const RESERVA: Cena = ['cr', () => estrelaP(60, 60, 34)];

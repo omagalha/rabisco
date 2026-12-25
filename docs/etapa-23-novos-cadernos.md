@@ -92,13 +92,9 @@ Regras de percurso: 200 de chão firme depois de `]`; 200 livres antes de `s`, `
 
 Provas: 400 sementes de 5 km e 730 Corridas do Dia idênticas às da v0.22.0; 450 km de pistas experimentais percorridos pelo robô sem erro.
 
-## Conquistas prontas, à espera de autorização
+## Conquistas
 
-Estão em `conquistas/reservadas.ts`, com `reserva`: não aparecem, não contam e não são avaliadas. Para ligar: apagar o campo e desenhar a figurinha.
-
-Além da Margem · Sobrou Ele · Dobra Perfeita · Sem um Arranhão · Estante de Ouro (75 estrelas) · Para o Outro Lado · No Limite da Folha · Pernas de Grafite · Pouso de Mestre · Corra e Não Caia · Pisada Leve · O Último Traço, Limpo.
-
-As de travessia só valem a partir do dia em que forem ligadas: o jogo não guarda travessias antigas.
+As 12 deste pacote entraram na v0.23.1. Veja `etapa-23-1-colecao.md`.
 
 ## Sons para o Muse
 

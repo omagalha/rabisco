@@ -23,6 +23,18 @@ const PESSOAS: readonly (readonly [string, Raridade, Colecao, Forma | number])[]
   ['rabisco', C, 'traco', livre], ['urbano', C, 'grafite', 500], ['mensageiro', C, 'traco', 600], ['origami', I, 'traco', 900], ['explorador', I, 'traco', 1200], ['arquiteto', I, 'traco', 1300], ['grafite', I, 'grafite', 1500],
   ['nanquim', R, 'sombras', 2400], ['circuito', R, 'orbita', 3000], ['ronin', R, 'sombras', 3500], ['natal', R, 'natal', 2800], ['carnaval', R, 'grafite', 2600], ['abobora', R, 'assombrado', 2500], ['virada', R, 'virada', evento('ano-novo', 3)],
   ['astral', E, 'orbita', 6000], ['eclipse', E, 'sombras', 8000], ['rei', L, 'realeza', 15000], ['inapagavel', L, 'ultima', nivel(100)], ['mestre', L, 'ultima', feito('quarenta-cinco-estrelas')],
+  ['postit', C, 'traco', 450],
+  ['clipes', I, 'traco', 950],
+  ['pincel-seco', I, 'grafite', 1400],
+  ['marionete', R, 'traco', 2200],
+  ['fosforo', R, 'grafite', 2700],
+  ['borrao-vivo', R, 'sombras', 3200],
+  ['giz-fantasma', R, 'assombrado', 3000],
+  ['corvo-tinta', E, 'sombras', 5200],
+  ['escafandro', E, 'traco', 6300],
+  ['relogio-bolso', E, 'ultima', nivel(60)],
+  ['cavaleiro-margem', E, 'ultima', nivel(35)],
+  ['dragao-papel', L, 'ultima', nivel(85)],
 ];
 export const ITENS: readonly Item[] = [
   ...PESSOAS.map(([id, raridade, colecao, f]): Item => { const p = PRESETS.find(q => q.id === id)!; return { id, classe: 'personagem', nome: p.nome, desc: p.desc, raridade, colecao, forma: typeof f === 'number' ? { por: 'grafite', preco: f } : f }; }),

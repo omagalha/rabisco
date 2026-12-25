@@ -41,6 +41,9 @@ function pack(g:Ctx,w:number,h:number,c:string,t:Theme) {
 function star(g:Ctx,x:number,y:number,r:number,c:string,stroke:string) {
   g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,d=i%2?r*.42:r;g[i?'lineTo':'moveTo'](x+Math.cos(a)*d,y+Math.sin(a)*d);}g.closePath();g.fillStyle=c;g.fill();g.strokeStyle=stroke;g.lineWidth=.9;g.stroke();
 }
+const NOVOS = new Set(['postit','clip','brush','puppet','match','blot','chalk','raven','diver','clock','knight','dragon']);
+const DORSO_NOVO = new Set(['diver','raven','knight','dragon']);
+const avermelhada=(t:Theme)=>parseInt(t.paper.slice(1,3),16)>parseInt(t.paper.slice(5,7),16);
 function visor(g:Ctx,fill:string,stroke:string) {
   poly(g,fill,stroke,1.2,-4,-5,9,-6,12,-2,9,3,-3,3,-7,0);
   line(g,WHITE,1.2,1,-3,8,-4);
@@ -50,6 +53,26 @@ function visor(g:Ctx,fill:string,stroke:string) {
 // Parte de trás é desenhada antes do corpo, parte de frente depois das mãos.
 export function drawPresetBack(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   const kind=presetOf(s)?.visual;if(!kind)return;
+  if(DORSO_NOVO.has(kind)) {
+    if(s.costas)return;
+    g.save();g.lineCap=g.lineJoin='round';g.globalAlpha*=.3+.7*room;torso(g,r);g.scale(.65+.35*room,.65+.35*room);
+    const outline='#253044';
+    switch(kind){
+      case 'diver':
+        g.beginPath();g.roundRect(-16,-13,9,25,4);g.fillStyle='#caa461';g.fill();g.strokeStyle=outline;g.lineWidth=1.6;g.stroke();
+        line(g,'#658286',2,-15,-5,-8,-5);line(g,'#658286',2,-15,5,-8,5);line(g,WHITE,1.1,-13,-10,-13,7);break;
+      case 'raven':
+        poly(g,'#343449',parseInt(t.ink.slice(1,3),16)>128?'#bbd5e7':t.paper,1.6,-3,-10,-18,-8,-12,-2,-23,7,-13,6,-19,14,-4,10);
+        line(g,'#8582a2',1.3,-5,-6,-14,0,-7,3,-15,9);break;
+      case 'knight':
+        poly(g,'#82909e',outline,1.5,-4,-10,-14,-9,-18,-1,-12,11,-4,7);
+        line(g,WHITE,1.2,-13,-6,-10,-4,-13,2,-10,5);break;
+      case 'dragon':
+        poly(g,'#388b7b',outline,1.5,-4,-11,-13,-16,-10,-6,-19,-9,-14,0,-21,3,-13,6,-16,14,-5,10);
+        line(g,'#e5ce78',1.2,-10,-8,-11,8);break;
+    }
+    g.restore();return;
+  }
   if(kind!=='courier'&&kind!=='scout'&&kind!=='star'&&kind!=='eclipse'&&kind!=='inapagavel')return;
   if(kind==='eclipse'||kind==='inapagavel'?!!s.cabeca:!!s.costas)return;
   g.save();g.lineCap=g.lineJoin='round';g.globalAlpha*=.25+.75*room;
@@ -73,12 +96,82 @@ export function drawPresetBack(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
 export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   const kind=presetOf(s)?.visual;if(!kind)return;
   // Na planta azul o corpo é claro: peças claras (papel do Origami, óculos do Explorador) pedem contorno escuro
-  const claro=parseInt(t.ink.slice(1,3),16)>128,accent=corDaPeca(s),ink=claro&&(kind==='origami'||kind==='scout')?'#14305a':t.ink;
+  const claro=parseInt(t.ink.slice(1,3),16)>128,accent=corDaPeca(s),ink=claro&&(kind==='origami'||kind==='scout')?avermelhada(t)?'#24110f':'#14305a':t.ink;
+  const edge=claro?avermelhada(t)?'#24110f':'#15335a':'#262633'; // contorno escuro da própria página: azul na planta, marrom na página rasgada
   g.save();g.lineCap=g.lineJoin='round';
   // Head ornament. Local x = forward; local negative y = up.
   if(!escondeCabeca(kind,s)){
   head(g,r,s,room);
+  if(NOVOS.has(kind)&&room<1){g.translate(0,-4);g.scale(1,1-.34*(1-room));g.translate(0,4);}
   switch(kind) {
+    case 'postit':
+      poly(g,'#f5d65d',edge,1.5,-11,-11,11,-11,11,4,5,12,-11,12);
+      poly(g,'#ffedb4',edge,.8,5,12,5,4,11,4);
+      line(g,'#c4a451',.9,-7,-7,5,-7);line(g,'#c4a451',.9,-7,-4,-1,-4);
+      line(g,edge,1.6,1,-1,6,-1);line(g,RED,1.4,-5,5,-2,7,2,3);break;
+    case 'clip':
+      // Arame aberto, com fundo contrastante e as duas voltas reconhecíveis.
+      g.beginPath();g.moveTo(-8,8);g.bezierCurveTo(-19,-4,-14,-16,-5,-16);g.bezierCurveTo(3,-16,7,-11,7,-6);g.lineTo(7,5);g.bezierCurveTo(7,12,-3,13,-5,6);g.lineTo(-5,-5);g.bezierCurveTo(-5,-9,1,-9,1,-5);g.lineTo(1,4);
+      g.lineWidth=5;g.strokeStyle=t.paper;g.stroke();g.lineWidth=3;g.strokeStyle='#71858f';g.stroke();g.lineWidth=1;g.strokeStyle='#d8eff0';g.stroke();
+      ellipse(g,8,3,2,2,CYAN,edge,.7);break;
+    case 'brush':
+      poly(g,claro?'#6d4a40':'#453032',claro?'#e9cda6':edge,1.3,-10,-8,-13,-16,-9,-15,-8,-23,-4,-19,0,-24,3,-18,9,-22,12,-15,10,-8);
+      line(g,'#9f6b52',1.2,-7,-18,-6,-10);line(g,'#e29b60',1,-1,-19,0,-10);line(g,'#a65d41',1,5,-17,6,-10);
+      poly(g,'#c79158',edge,1.3,-12,-10,12,-10,11,-3,-11,-3);line(g,WHITE,1.1,-9,-8,9,-8);
+      ellipse(g,5,4,2,2,WHITE,edge,.8);break;
+    case 'puppet':
+      ellipse(g,0,0,11.6,11.6,'#d5a277',edge,1.5);
+      line(g,'#9e6a4d',1,-8,-7,-2,-3,-4,2);line(g,'#9e6a4d',1,-8,5,-3,7,0,6);
+      ellipse(g,-3,-2,3,3,'#713e44',edge,1);ellipse(g,6,-2,3,3,'#713e44',edge,1);
+      line(g,WHITE,.8,-4,-3,-2,-1);line(g,WHITE,.8,5,-3,7,-1);line(g,edge,1,-1,5,5,5);
+      for(const x of [-1,2,5])line(g,edge,.7,x,4,x,6);
+      line(g,'#d6bf81',1,-7,-13,-7,-18,1,-18);break;
+    case 'match':
+      ellipse(g,1,3,10.8,10.2,'#8f3a29',edge,1.4);
+      poly(g,'#e85d29',edge,1.2,-11,-2,-12,-9,-5,-13,-4,-22,1,-16,6,-20,7,-12,13,-6,11,1,4,4,-4,3);
+      poly(g,'#ffd472','',0,-5,-2,-5,-8,0,-14,1,-7,5,-9,8,-3,3,0);
+      ellipse(g,5,5,2,1.7,WHITE,edge,.7);break;
+    case 'blot':
+      poly(g,t.ink,t.paper,2.2,-12,-5,-17,-8,-11,-10,-9,-16,-5,-11,2,-16,5,-10,12,-13,10,-5,17,-3,11,1,13,8,6,8,2,15,-3,9,-10,12,-10,5,-16,4,-11,0);
+      {const olho=claro?'#31213a':'#ffeac0';ellipse(g,0,-1,2.6,3,olho,'#31213a',.7);ellipse(g,7,-1,2.4,2.5,olho,'#31213a',.7);}
+      ellipse(g,-15,-13,2.4,1.8,t.ink,t.paper,1);ellipse(g,14,10,1.2,2,t.ink,t.paper,.8);break;
+    case 'chalk':
+      ellipse(g,0,-1,11.6,11,'#eee8da',edge,1.5);
+      poly(g,'#eee8da',edge,1.3,-7,4,9,4,7,12,-4,12,-7,9);
+      ellipse(g,-3,-2,3.2,3.8,edge,'',0);ellipse(g,5,-2,3.2,3.8,edge,'',0);
+      poly(g,edge,'',0,2,2,0,5,4,5);
+      for(const x of [-3,1,5])line(g,edge,.9,x,8,x,11);break;
+    case 'raven':
+      poly(g,'#303043',claro?'#bbd5e7':t.paper,1.8,-12,-7,-8,-15,-6,-10,-1,-16,4,-10,9,-8,11,-3,20,0,13,4,8,6,8,11,-6,12,-12,6);
+      poly(g,'#7a6b88',edge,1,9,-3,20,0,12,3,8,2);
+      ellipse(g,4,-5,2.6,2.5,'#f5d582',edge,.8);ellipse(g,5,-5,1,1,edge,'',0);line(g,'#79718c',1.2,-8,-5,-4,-8);break;
+    case 'diver':
+      ellipse(g,0,0,12.8,12.5,'#caa461',edge,1.5);
+      ellipse(g,4,-1,8.4,8.1,'#725c43',edge,1);
+      ellipse(g,4,-1,6.6,6.4,'#487b81',edge,1.1);
+      for(const x of [1,5,9])line(g,'#bfa45f',1,x,-6,x,4);
+      line(g,WHITE,1.1,0,-6,5,-7);
+      for(const a of [-2.7,-1.7,-.7,.4,1.4,2.4])ellipse(g,Math.cos(a)*10.8,Math.sin(a)*10.3,1.1,1.1,GOLD,edge,.6);
+      line(g,'#7c684a',2.2,-12,8,-9,12,-3,12);break;
+    case 'clock':
+      ellipse(g,0,0,12.2,12.2,'#c19b53',edge,1.6);
+      ellipse(g,0,0,9.4,9.4,'#fff2cb',edge,1);
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;line(g,edge,.8,Math.cos(a)*7.3,Math.sin(a)*7.3,Math.cos(a)*8.5,Math.sin(a)*8.5);}
+      line(g,edge,1.6,0,-6,0,0,5,2);line(g,RED,1.1,-2,4,0,0,4,-5);ellipse(g,0,0,1.4,1.4,GOLD,edge,.5);
+      ellipse(g,0,-15,4,2.5,'#c19b53',edge,1.2);line(g,edge,1,0,-12,0,-14);break;
+    case 'knight':
+      poly(g,'#aab6c0',edge,1.5,-12,-5,-7,-12,7,-12,13,-5,12,6,5,12,-7,9,-12,3);
+      poly(g,'#596978',edge,1,-8,-4,12,-3,12,4,6,8,-8,5);
+      line(g,'#e6e9e7',1.5,-3,-9,5,-9);line(g,edge,2,-6,0,9,1);
+      for(const x of [0,4,8])line(g,'#adb7be',1,x,3,x,5);
+      poly(g,'#b83c3d',edge,1.2,-6,-11,-12,-18,-4,-21,5,-17,4,-12,0,-16);break;
+    case 'dragon':
+      poly(g,'#3f9c83',edge,1.5,-12,-4,-13,-13,-6,-9,-3,-18,2,-11,8,-14,9,-5,17,-1,17,4,10,7,5,12,-4,10,-12,5);
+      poly(g,'#e6d28d',edge,.9,-10,-10,-13,-18,-6,-12);
+      poly(g,'#e6d28d',edge,.9,3,-10,7,-18,9,-10);
+      poly(g,'#b5c995',edge,1,4,5,17,4,10,8,5,11);
+      ellipse(g,7,-5,3,2.2,'#ffdb77',edge,.8);line(g,edge,1.3,8,-7,8,-3);
+      ellipse(g,14,0,1.1,1.1,edge,'',0);line(g,edge,1.2,9,5,15,4);break;
     case 'inapagavel':
       // A cinta da borracha, amarrada como faixa de vencedor
       poly(g,'#2f6fb7',ink,1.3,-11,-7,10,-8.5,11.3,-3,-11.3,-1.5);
@@ -158,6 +251,18 @@ export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   // Torso badges follow the spine; no limb lengths, joints, collision radii or timing change.
   g.save();torso(g,r);g.lineCap=g.lineJoin='round';
   switch(kind){
+    case 'postit':poly(g,'#f5d65d',edge,.8,-4,-6,4,-6,4,1,-4,1);line(g,RED,1,-2,-3,1,-1,3,-4);break;
+    case 'clip':line(g,t.paper,3,-3,-7,3,-3,3,3,-3,7);line(g,'#82949b',1.7,-3,-7,3,-3,3,3,-3,7);break;
+    case 'brush':line(g,'#c79158',3,-3,-6,3,5);line(g,'#e4be90',1,-2,-5,3,4);break;
+    case 'puppet':line(g,'#d5a277',3,-3,-6,3,6);ellipse(g,0,0,2.6,2.6,'#713e44',t.paper,.8);break;
+    case 'match':poly(g,'#ffe09b',edge,.8,-4,7,-4,-7,0,-4,4,-7,4,7);line(g,'#a25d32',1,-2,-1,2,-1);break;
+    case 'blot':ellipse(g,1,-2,3.2,4.4,'#f2daba',t.paper,.7,-.3);break;
+    case 'chalk':for(const y of [-6,-2,2]){line(g,'#e5dfd2',3.3,-4,y,4,y);line(g,edge,.6,-3,y,3,y);}break;
+    case 'raven':poly(g,'#8582a2',t.paper,.9,-3,-6,4,-6,0,3,-3,6);break;
+    case 'diver':ellipse(g,0,-3,4,4,'#caa461',edge,1);line(g,edge,1,0,-3,2,-5);break;
+    case 'clock':line(g,GOLD,2,-4,-8,4,7);ellipse(g,-1,0,3.4,3.4,'#c19b53',t.paper,.7);ellipse(g,-1,0,1.8,1.8,'#fff2cb',edge,.6);break;
+    case 'knight':poly(g,'#aab6c0',edge,1,-5,-7,5,-7,4,1,0,6,-4,1);line(g,RED,2,0,-5,0,2);line(g,RED,2,-3,-2,3,-2);break;
+    case 'dragon':for(const y of [-6,-1,4])poly(g,'#73c29a',edge,.7,-4,y,0,y-3,4,y,0,y+3);break;
     case 'inapagavel':line(g,'#2f6fb7',4.2,-5,-9,4,7);line(g,WHITE,1.2,-5,-9,4,7);ellipse(g,1,1,3,3,GOLD,ink,.9);break;
     case 'mestre':star(g,1,-5,5,GOLD,ink);break;
     case 'courier':line(g,'#c47a37',2.1,-2,-9,3,8);ellipse(g,1,4,2.2,2.2,GOLD,ink,.7);break;

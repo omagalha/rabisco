@@ -215,7 +215,7 @@ export class UI {
   // Acerto de contas: de onde veio cada recompensa por progresso anterior à economia
   private acertoPanel() {
     const a = active()?.economia?.acerto, q = saldoDe(active()); if (!a || !q) return ''; const g = a.linhas.reduce((x, l) => x + l.grafite, 0), xp = a.linhas.reduce((x, l) => x + l.xp, 0);
-    return `<section class="solta acerto"><h2>Acerto de contas</h2><p>Agora correr rende Grafite e nível. Isto é pelo que você já tinha feito.</p><ul>${a.linhas.map(l => `<li><span>${l.nome}</span><small>${pontos(l.n)}</small><b>+${pontos(l.grafite)}</b><i>${pontos(l.xp)} XP</i></li>`).join('')}</ul>
+    return `<section class="solta acerto">${a.linhas.every(l => l.nome === 'Figurinhas do álbum') ? '<h2>O álbum cresceu</h2><p>Entraram figurinhas novas, e estas você já tinha merecido.</p>' : '<h2>Acerto de contas</h2><p>Agora correr rende Grafite e nível. Isto é pelo que você já tinha feito.</p>'}<ul>${a.linhas.map(l => `<li><span>${l.nome}</span><small>${pontos(l.n)}</small><b>+${pontos(l.grafite)}</b><i>${pontos(l.xp)} XP</i></li>`).join('')}</ul>
       <footer><span class="nota-n">${q.nivel}</span><span class="tot"><b>${pedra()}${pontos(g)}</b><small>${pontos(xp)} XP · ${q.titulo}</small></span><button class="tinta verm" data-a="acerto-ok"><b>Guardar</b></button></footer></section>`;
   }
 
