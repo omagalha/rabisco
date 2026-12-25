@@ -28,12 +28,12 @@ export class Eraser implements Pose {
   teto: number; // folga máxima neste ponto da fase
   progresso(k: number) { this.teto = this.R.longe + (this.R.climax.longe - this.R.longe) * clamp((k - this.R.climax.de) / (this.R.climax.ate - this.R.climax.de)); }
   // nota: 1 BOM, 2 ÓTIMO, 3 PERFEITO
-  hit(nota: number, recuo: number, stage: number) {
+  hit(nota: number, stage: number) {
     const perfeito = nota > 1; this.streak = perfeito ? this.streak + 1 : 0; if (perfeito) this.seguidos = 0;
     if (this.on && this.fase === 3 && !this.doomed) { // no Crítico, só um PERFEITO abre distância de verdade: ela dá o bote e acerta o papel
       if (nota === 3) { this.gap = Math.min(this.teto, Math.max(this.gap, this.R.escapa)); this.mode('golpe'); this.gx = this.px - 6; this.bateu = false; this.onBote(false); return; }
       if (nota === 1) { this.gap -= this.R.raspa; if (this.gap <= 0 && this.tFase >= this.R.aviso) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : this.R.minimo); return; } // de raspão: o primeiro BOM ainda passa, o segundo não
-    } let r = recuo * this.R.fuga[stage];
+    } let r = this.R.recuo[nota] * this.R.fuga[stage];
     if (this.fase >= 2 && perfeito) r += 9 * Math.min(4, this.streak); // sequência perfeita tira do sufoco
     this.gap = Math.min(this.teto, this.gap + r); if (perfeito && this.fase > 0) { if (this.fase < 2 && this.streak > 0 && this.streak % 6 === 0) this.mode('hesita'); else if (this.modo !== 'hesita' && this.modo !== 'golpe') { this.mode('recua'); this.ov -= 70; } }
   }
@@ -42,6 +42,8 @@ export class Eraser implements Pose {
     const avisado = this.fase === 3 && this.tFase >= this.R.aviso; this.streak = 0; this.gap -= (parede ? this.R.parede : this.R.erro) + this.R.repetido * Math.min(2, this.seguidos++); if (beirada) this.gap = Math.min(this.gap, this.R.beirada);
     if (this.gap <= 0 && avisado) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : this.R.minimo); this.mode('bote'); this.ov -= 150;
   }
+  desloca(d: number) { this.x -= d; this.px -= d; this.wiped -= d; this.gx -= d; }
+  ajusta(r: Partial<Borracha>) { this.R = { ...this.R, ...r }; } // o modo sem fim aperta aos poucos; a folga máxima encolhe devagar, nunca num salto
   catch() { this.end = 0; this.ph = 2.35; this.f = 2.7; /* mesmo compasso sempre: as passadas abrem espaço para ver o corpo e o acessório sumirem */ this.mode('fim'); this.lag = 0; }
 
   update(p: Player, dt: number) {

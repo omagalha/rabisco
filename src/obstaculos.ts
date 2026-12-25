@@ -40,7 +40,8 @@ export const FORMACOES = {
 // Medido na física real, no pior caso entre os estágios 0, 2 e 4 do Flow (tools/folga.mjs refaz a medição).
 const ORDEM: Grupo[] = ['h', 'b', 'g', 'w', 'd', 'm', 'f', 'p'];
 const APOS: Record<Grupo, number[]> = { h: [100, 110, 0, 110, 0, 70, 0, 100], b: [60, 170, 30, 70, 80, 30, 30, 60], g: [190, 250, 70, 100, 0, 170, 70, 200], w: [50, 60, 0, 60, 0, 20, 0, 50], d: [370, 380, 350, 380, 410, 350, 350, 380], m: [150, 210, 130, 170, 130, 130, 130, 160], f: [80, 140, 60, 100, 0, 60, 60, 90], p: [210, 270, 190, 220, 0, 190, 190, 220] };
-export const folgaMinima = (antes: Grupo, depois: Grupo) => APOS[antes][ORDEM.indexOf(depois)];
+// Depois de uma queda, quanto mais alta, mais longe ele aterrissa: a tabela vale para 200 de altura, e cada 10 a mais pedem 4,5 de pista (medido de 150 a 460)
+export const folgaMinima = (antes: Grupo, depois: Grupo, altura = 200) => APOS[antes][ORDEM.indexOf(depois)] + (antes === 'd' ? Math.ceil(Math.max(0, altura - 200) * .45 / 10) * 10 : 0);
 // Espaço para voltar a acertar depois de errar o obstáculo anterior, também medido
 export const RECUPERA: Record<Kind, number> = { h: 40, b: 0, g: 60, w: 60, d: 250, m: 60 };
 export const CONFORTO = 340;                  // abaixo disto há menos de 1 s para reagir: só de propósito

@@ -1,0 +1,28 @@
+import { STEP, type Game } from '../game';
+import type { Obs } from '../level';
+import { ALVO, caindo, dado, travar, type Fabrica, type Perfil } from '../balanco';
+import { Gerador, type Opcoes } from './gerador';
+export { CATALOGO, ESTREIAS, ficha } from './catalogo';
+// Joga o modo sem fim sem tela, com os mesmos jogadores simulados da campanha. Só carrega nas ferramentas.
+export interface CorridaSemFim { fim: string; causa: string; metros: number; pontos: number; tempo: number; combo: number; erros: number; notas: number[]; peca: string; trecho: string; flowMaximo: number; manobras: Record<string, number>; pecas: Record<string, [number, number]>; ger: Gerador; g: Game }
+export interface Limite { segundos?: number; metros?: number; flow?: number; aCada?: (g: Game, k: number) => void; borracha?: false }
+export function correr(G: Fabrica, pf: Perfil, semente: string | number, sorte: number, lim: Limite = {}, o: Opcoes = {}, guarda = false): CorridaSemFim {
+  const ger = new Gerador(semente, o); ger.guarda = guarda; const g = new G(false, false, { percurso: '', fonte: ger, borracha: lim.borracha }), p = g.p, r = dado(sorte); if (lim.flow !== undefined) travar(g, lim.flow);
+  let alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tG = -9, dirA = '', eA = 0, queda = 0, pend = 0, ultima = ''; const pecas: Record<string, [number, number]> = {}, S = (lim.segundos ?? 3600) / STEP, M = (lim.metros ?? 1e9) * 60;
+  for (let k = 0; k < S && !g.over && p.base + p.x < M; k++) {
+    const obs = p.nextObs(), agora = k * STEP, e = g.errors;
+    if (obs !== alvo) { alvo = obs; if (obs) { const cansa = g.errors > eA ? pf.susto : 1; eA = g.errors; const d = obs.kind === 'b' || obs.kind === 'd' ? 'down' : 'up', dt = agora + Math.min(3, Math.max(0, p.timeTo(obs))) - tG, c = Math.max(0, Math.min(1, (1.2 - dt) / .6)); tira = pf.vies + r.n() * pf.ruido * cansa * (1 + c * (.5 + (d !== dirA ? .15 : 0))); falta = r.u() < pf.esquece; errado = r.u() < pf.troca; feito = false; (pecas[obs.tipo] ??= [0, 0])[0]++; ultima = obs.tipo; } }
+    if (obs && !feito && !falta) {
+      if (obs.kind === 'd') { if (caindo(g, obs) < ALVO.d + tira) { feito = true; tG = agora; dirA = 'down'; g.swipe(errado ? 'up' : 'down'); } }
+      else if (p.st !== 'wall' && p.st !== 'slam' && p.timeTo(obs) < Math.max(.005, (ALVO[obs.tipo] ?? ALVO[obs.kind]) + tira)) { feito = true; tG = agora; dirA = obs.kind === 'b' ? 'down' : 'up'; g.swipe((obs.kind === 'b') !== errado ? 'down' : 'up'); }
+    }
+    const demora = () => Math.max(.15, pf.reacao * (1 + .3 * r.n()));
+    if (p.st === 'wall') { if (parado <= 0) parado = demora(); if (p.t > parado) { g.swipe('up'); parado = 0; } }
+    if (p.st === 'fall' && p.chance) { if (!queda) queda = demora(); if ((queda -= STEP) <= 0) { queda = 9; g.swipe('up'); } } else queda = 0;
+    if (p.st === 'hang') { if (!pend) pend = demora(); if (p.t > pend) { pend = 9; g.swipe('up'); } } else pend = 0;
+    g.update(STEP); if (g.errors > e && ultima) pecas[ultima][1]++; lim.aCada?.(g, k);
+  }
+  const m = Math.floor((p.base + p.x) / 60); let trecho = ''; for (const q of ger.feitos) if (q.metro <= m) trecho = q.id;
+  return { fim: g.over || 'tempo', causa: g.over === 'fell' ? 'buraco' : g.over === 'caught' ? 'borracha' : '', metros: m, pontos: g.score, tempo: g.tempo, combo: g.best, erros: g.errors, notas: [...g.notas], peca: ultima, trecho, flowMaximo: g.flowMaximo, manobras: { ...g.manobras } as Record<string, number>, pecas, ger, g };
+}
+export const ROBO: Perfil = { nome: 'robô', ruido: 0, vies: 0, esquece: 0, troca: 0, susto: 1, reacao: .3 };

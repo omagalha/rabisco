@@ -28,7 +28,7 @@ export function validaPercurso(onde: string, percurso: string): { problemas: Pro
   for (let i = 1; i < lv.floors.length; i++) { const a = lv.floors[i - 1], b = lv.floors[i]; if (b.x0 < a.x1 || (b.x0 > a.x1 && !O.some(o => o.kind === 'g' && o.x0 === a.x1 && o.x1 === b.x0))) erro(`plataformas desconectadas no metro ${metros(a.x1)}`); }
   for (const [i, o] of O.entries()) {
     const id = `#${i} ${o.kind} no metro ${metros(o.x0)}`; if (!i) { if (o.x0 < 500) erro(`${id}: precisa de 500 livres antes do primeiro obstáculo`); continue; }
-    const a = O[i - 1], d = o.x0 - a.x1, min = folgaMinima(grupoDe(a.tipo), grupoDe(o.tipo)); if (d < 0) erro(`${id}: sobreposto ao anterior`);
+    const a = O[i - 1], d = o.x0 - a.x1, min = folgaMinima(grupoDe(a.tipo), grupoDe(o.tipo), a.h); if (d < 0) erro(`${id}: sobreposto ao anterior`);
     else if (d < min) erro(`${id}: só ${d} de espaço depois de ${a.kind}; o mínimo medido é ${min}`); else if (o.tipo === 'pagina-dobrada' && d < 200) erro(`${id}: a dobra precisa de 200 livres antes da borda`); else if (d < CONFORTO && !(a.kind === 'g' && o.kind === 'g')) aviso(`${id}: ${d} de espaço, menos de 1 s para reagir`);
   }
   if (O.length && lv.end - O[O.length - 1].x1 < 250) erro('precisa de 250 livres depois do último obstáculo');

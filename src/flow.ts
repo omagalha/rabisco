@@ -7,7 +7,7 @@ const SOBE = .11, DESCE = .28;                       // quanto a velocidade muda
 // Precisão do gesto: 1 = BOM (passou), 2 = ÓTIMO (na janela), 3 = PERFEITO (no miolo da janela). Errar zera o combo.
 export type Nota = 1 | 2 | 3;
 export const NOTAS = ['', 'BOM', 'ÓTIMO', 'PERFEITO'];
-const PONTOS = REGRAS.pontos, RECUO = REGRAS.borracha.recuo;
+const PONTOS = REGRAS.pontos;
 
 export class Flow {
   combo = 0; best = 0; stage = 0; mult = 1;
@@ -18,7 +18,7 @@ export class Flow {
   hit(nota: Nota) {
     this.combo++; this.best = Math.max(this.best, this.combo); const before = this.stage;
     while (this.stage < MAX && this.combo >= STAGES[this.stage + 1].min) this.stage++;
-    return { pontos: Math.round(PONTOS[nota] * STAGES[this.stage].pontos), recuo: RECUO[nota], subiu: this.stage > before };
+    return { pontos: Math.round(PONTOS[nota] * STAGES[this.stage].pontos), subiu: this.stage > before };
   }
   fail() { this.combo = 0; this.stage = 0; }
   update(dt: number) { const v = STAGES[this.stage].vel; this.mult = this.mult < v ? Math.min(v, this.mult + SOBE * dt) : Math.max(v, this.mult - DESCE * dt); }

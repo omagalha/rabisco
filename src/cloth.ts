@@ -7,6 +7,7 @@ const STEP = 1 / 120, GRAV = 820;
 export class Cloth {
   nodes: Node[] = []; show: Pt[] = []; private wind = .8; private time = 0; private ax = 0; private ay = 0; private rest = 0;
   constructor(private n: number, private len: number, private drag: number) {}
+  desloca(d: number) { for (const q of this.nodes) { q.x -= d; q.px -= d; } for (const q of this.show) q.x -= d; this.ax -= d; }
   update(a: Pt, r: Rig, lv: Level | null, dt: number) {
     if (!this.nodes.length || Math.hypot(a.x - this.ax, a.y - this.ay) > 110) { this.nodes = Array.from({ length: this.n }, (_, i) => { const x = a.x - i * this.len, y = a.y - i * 1.2; return { x, y, px: x, py: y }; }); this.ax = a.x; this.ay = a.y; this.rest = 0; return; }
     // passo fixo; a sobra de tempo fica guardada e o ponto preso anda só o trecho correspondente, sem trepidar

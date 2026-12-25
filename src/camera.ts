@@ -8,6 +8,7 @@ const ZOOM_MIN = .7;
 export class Camera {
   x = 0; y = 0; zoom = 1; focus = .33; ix = 0; iy = 0; private vx = 0; private vy = 0; private vz = 0; private vix = 0; private viy = 0; private vf = 0; private lastX = 0; private novo = true;
   snap(x: number, y: number) { this.x = this.lastX = x; this.y = y; this.vx = this.vy = this.vf = this.vz = this.ix = this.iy = this.vix = this.viy = 0; this.novo = true; this.zoom = 1; this.focus = .33; }
+  desloca(d: number) { this.x -= d; this.lastX -= d; }
   // proporcao = largura / altura da tela
   update(gm: Game, p: Player, proporcao: number, livre: boolean, dt: number) {
     if (dt <= 0) return; const dx = p.x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = p.x; return; }

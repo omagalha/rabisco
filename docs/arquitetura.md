@@ -135,3 +135,6 @@ Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quand
 | `?dev=balanco` | relatório no navegador, com CSV |
 
 Uma fase válida ainda pode ser injusta ou sem graça. O simulador estima; quem decide é uma pessoa jogando.
+
+## Modo sem fim
+Veja `docs/etapa-17-sem-ultima-pagina.md`. O motor recebe uma `Pista` com `fonte` em vez de percurso; `Montador` (level.ts) é o mesmo para os dois.

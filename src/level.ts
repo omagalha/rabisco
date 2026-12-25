@@ -8,9 +8,10 @@ export type { Kind };
 // Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number; papel?: boolean; rampa?: boolean } // papel cede depois do contato; rampa sobe até a borda
 export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number }
+export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
+export interface Marca { x: number; y: number; s: string; recorde: boolean } // aviso de distância no caminho, ou o recorde do jogador
 // O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
-export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean; estilo?: number }
+export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean; estilo?: number; fonte?: Fonte }
 
 const POR_SINAL = new Map(TIPOS.map(t => [t.sinal, t]));
 export const pecas = (percurso: string) => percurso.trim().split(/\s+/);
@@ -20,28 +21,38 @@ export function le(tk: string): { tipo: (typeof TIPOS)[number]; n: number } | { 
   const t = POR_SINAL.get(tk[0]), n = tk.slice(1); if (!t || (t.medida ? !/^\d+(\.\d+)?$/.test(n) : n !== '')) return null; return { tipo: t, n: +n };
 }
 
-export function buildLevel(pista: Pista): Level {
-  let x = 0, y = 0;
-  const floors: Floor[] = [{ x0: -1200, x1: 0, y: 0 }], obs: Obs[] = [], pages = [-1200], seen = new Set<Kind>();
-  for (const tk of pecas(pista.percurso)) {
-    const q = le(tk); if (!q) throw new Error(`peça desconhecida na pista: "${tk}"`);
-    const f = floors[floors.length - 1];
-    if (q === 'pagina') pages.push(x);
-    else if (q === '[') { if (f.x1 === f.x0) f.papel = true; else floors.push({ x0: x, x1: x, y, papel: true }); }
-    else if (q === ']') floors.push({ x0: x, x1: x, y });
-    else if ('corre' in q) x += q.corre;
-    else {
-      const { familia: kind, largura, altura, dica } = q.tipo, w = kind === 'g' ? q.n : largura, h = kind === 'w' || kind === 'd' || kind === 'm' ? q.n : altura; if (q.tipo.id === 'pagina-dobrada') f.rampa = true;
-      obs.push({ kind, x0: x, x1: x + w, y, h, done: false, perfect: false, fino: false, hit: 0, hint: seen.has(kind) ? '' : dica, tipo: q.tipo.id }); seen.add(kind); x += w;
-      if (kind === 'm') f.x1 = x;
-      if (kind === 'w' || kind === 'm') y += q.n; else if (kind === 'd') y -= q.n;
-      if (kind === 'g' || kind === 'w' || kind === 'd' || kind === 'm') floors.push({ x0: x, x1: x, y });
+// Monta a geometria peça por peça. A campanha monta tudo de uma vez; o modo sem fim vai acrescentando à frente do corredor
+export class Montador {
+  x = 0; y = 0; private seen = new Set<Kind>();
+  readonly lv: Level = { papel: false, final: false, estilo: 0, versao: 0, bilhetes: [], marcas: [], floors: [{ x0: -1200, x1: 0, y: 0 }], obs: [], boxes: [], bars: [], pages: [-1200], temas: [], end: 0 };
+  pagina(tema?: number, estilo = 0) { const lv = this.lv; lv.pages.push(this.x); if (tema !== undefined) { lv.temas.push(tema); (lv.estilos ??= []).push(estilo); } }
+  poe(percurso: string) {
+    const { floors, obs, boxes, bars } = this.lv;
+    for (const tk of pecas(percurso)) {
+      const q = le(tk), x = this.x; if (!q) throw new Error(`peça desconhecida na pista: "${tk}"`);
+      const f = floors[floors.length - 1];
+      if (q === 'pagina') this.pagina();
+      else if (q === '[') { this.lv.papel = true; if (f.x1 === f.x0) f.papel = true; else floors.push({ x0: x, x1: x, y: this.y, papel: true }); }
+      else if (q === ']') floors.push({ x0: x, x1: x, y: this.y });
+      else if ('corre' in q) this.x += q.corre;
+      else {
+        const { familia: kind, largura, altura, dica } = q.tipo, w = kind === 'g' ? q.n : largura, h = kind === 'w' || kind === 'd' || kind === 'm' ? q.n : altura; if (q.tipo.id === 'pagina-dobrada') f.rampa = true;
+        const o: Obs = { kind, x0: x, x1: x + w, y: this.y, h, done: false, perfect: false, fino: false, hit: 0, hint: this.seen.has(kind) ? '' : dica, tipo: q.tipo.id }; obs.push(o); if (kind === 'b') bars.push(o); else if (kind === 'h' && o.tipo !== 'lapis-rolante') boxes.push(o); this.seen.add(kind); this.x += w;
+        if (kind === 'm') f.x1 = this.x;
+        if (kind === 'w' || kind === 'm') this.y += q.n; else if (kind === 'd') this.y -= q.n;
+        if (kind === 'g' || kind === 'w' || kind === 'd' || kind === 'm') floors.push({ x0: this.x, x1: this.x, y: this.y });
+      }
+      floors[floors.length - 1].x1 = this.x;
     }
-    floors[floors.length - 1].x1 = x;
   }
-  floors[floors.length - 1].x1 = x + 3000;
-  const chao = (q: number) => floors.reduce((a, f) => f.x0 <= q ? f.y : a, 0);
-  return { papel: floors.some(f => f.papel), final: !!pista.final, estilo: pista.estilo ?? 0, bilhetes: (pista.bilhetes ?? []).map(([m, s]) => ({ x: m * 60, y: chao(m * 60), s })), floors, obs, boxes: obs.filter(o => o.kind === 'h' && o.tipo !== 'lapis-rolante'), bars: obs.filter(o => o.kind === 'b'), pages, temas: pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)), end: x };
+}
+// De onde vem uma pista sem fim. Só a posição do corredor decide QUANDO gerar; O QUE é gerado sai da semente, e nunca de como a pessoa joga
+export interface Fonte { alimenta(m: Montador, base: number): void; vive?(metros: number): void; jogo?: unknown } // acrescenta o próximo trecho; base = quanto as coordenadas já foram recentradas
+
+export function buildLevel(pista: Pista): Level {
+  const m = new Montador(), lv = m.lv; m.poe(pista.percurso); lv.end = m.x; lv.floors[lv.floors.length - 1].x1 = m.x + 3000; lv.final = !!pista.final; lv.estilo = pista.estilo ?? 0;
+  const chao = (q: number) => lv.floors.reduce((a, f) => f.x0 <= q ? f.y : a, 0); lv.bilhetes = (pista.bilhetes ?? []).map(([n, s]) => ({ x: n * 60, y: chao(n * 60), s }));
+  lv.temas = lv.pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)); return lv;
 }
 
 const { rampa: RAMPA, regua: REGUA } = REGRAS.ambiente;

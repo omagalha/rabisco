@@ -12,7 +12,9 @@ export type Ato =
   | { t: 'escorregou' } | { t: 'agarrou' } | { t: 'resgate' }   // saiu da borda, segurou, subiu de volta
   | { t: 'critico' } | { t: 'fuga' }                            // a borracha encostou; ele escapou do bote
   | { t: 'fim'; fim: 'win' | 'caught' | 'fell'; tempo: number }
-  | { t: 'recorde'; fase: string; pontos: number };
+  | { t: 'recorde'; fase: string; pontos: number }
+  // Só no modo sem fim: passou por um marco (500, 1000, 2000…), entrou numa faixa de dificuldade, bateu o próprio recorde de distância
+  | { t: 'marco'; metros: number } | { t: 'faixa'; faixa: number } | { t: 'distancia'; metros: number };
 const OUVINTES = new Set<(a: Ato) => void>();
 export function ouvir(f: (a: Ato) => void) { OUVINTES.add(f); return () => { OUVINTES.delete(f); }; }
 export function avisa(a: Ato) { for (const f of OUVINTES) try { f(a); } catch (e) { console.error('ouvinte falhou em', a.t, e); } } // quem escuta nunca derruba a corrida

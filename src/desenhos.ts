@@ -137,3 +137,16 @@ const PECAS: Record<string, string> = {
   misto: t('M8 78H112', TINTA, 3) + t('M18 78V58H40V78M18 58L40 78M40 58L18 78', TINTA, 2.6) + t('M52 78L66 73L52 68L66 63L52 58', VERM, 3.4) + t('M78 78Q100 74 106 50V78z', TINTA, 2.6, PAPEL) + t('M14 40Q34 12 58 44Q80 2 110 34', VERM, 2.6, 'none', 'stroke-dasharray="4 8"'),
 };
 export const peca = (id: string) => `<svg viewBox="0 0 120 92" aria-hidden="true">${PECAS[id] ?? ''}</svg>`;
+// ——— Sem Última Página ———
+// Uma bobina de papel que não para de desenrolar, com ele correndo em cima e o recorde marcado
+export function bobina(recorde: number) {
+  const onda = (y: number) => `M196 ${y}C330 ${y - 26} 420 ${y + 34} 560 ${y + 8}S820 ${y - 34} 1040 ${y + 4}`, X = 800, Y = 171;
+  let furos = ''; for (let i = 0; i < 17; i++) { const x = 236 + i * 48; furos += `M${x} ${[196, 193, 193, 196, 201, 206, 209, 208, 205, 200, 194, 189, 185, 183, 183, 185, 189][i]}l0 9`; }
+  let pauta = ''; for (let i = 0; i < 34; i++) pauta += `M${220 + i * 24} 140V250`; for (const y of [186, 196, 206]) pauta += onda(y);
+  return `<svg viewBox="0 0 1000 250" aria-hidden="true"><defs><clipPath id="bf"><path d="${onda(176)}V214C820 180 700 214 560 222S330 188 196 214z"/></clipPath><linearGradient id="bs" x1="0" x2="1"><stop offset="0" stop-color="#d8cfb8"/><stop offset=".16" stop-color="#fffdf6"/><stop offset="1" stop-color="#fffdf6"/></linearGradient></defs>
+    <path d="${onda(176)}V${214}C820 180 700 214 560 222S330 188 196 214z" fill="url(#bs)" stroke="${TINTA}" stroke-width="3.4" stroke-linejoin="round"/><g clip-path="url(#bf)">${t(pauta, '#bcd3e4', 2)}${t('M236 0V250', '#eab4ae', 0)}</g>${t(furos, '#c9c1ac', 2)}
+    <g>${t('M92 52C40 52 24 92 24 128S46 214 96 214H206C256 214 262 170 262 130S246 52 200 52z', TINTA, 3.6, '#fffdf6')}${t('M66 78H176M44 104H152M36 130H144M42 156H148M62 184H160M92 54Q64 130 94 212M124 54Q98 130 126 212', '#bcd3e4', 2)}${t('M200 52C152 52 142 92 142 130S158 214 206 214S262 170 262 130S248 52 200 52z', TINTA, 3.6, '#efe7d3')}${t('M202 78C174 78 166 104 166 130S176 188 204 188S240 160 240 132S230 78 202 78z', '#b5a98d', 2.2)}${t('M203 112C192 112 190 122 190 131S194 151 204 151S216 142 216 132S213 112 203 112z', TINTA, 3, VERM)}${t('M204 131H232V139H204', TINTA, 2.6, '#c3bdb0')}</g>
+    <g class="nafita">${corredor(520, 122, 1.02, TINTA)}</g>${t('M418 108h-52M430 132h-74M424 156h-46', '#b5ae9e', 3)}
+    <g transform="translate(330 ${Y - 12})"><path d="M-22 -58L20 -62L24 12L-18 18z" fill="#f58ca0" stroke="${TINTA}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-22 -58L20 -62L22 -26L-20 -22z" fill="#2f6fb7" stroke="${TINTA}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-20 -36L21 -40" stroke="#fffdf6" stroke-width="5"/></g>
+    ${recorde >= 60 ? `<g>${t(`M${X} ${Y}V62`, VERM, 3, 'none', 'stroke-dasharray="8 9"')}${t(`M${X} 60Q${X + 26} 52 ${X + 50} 62L${X + 40} 74L${X + 50} 88Q${X + 24} 78 ${X} 88z`, TINTA, 2.8, VERM)}<text x="${X + 4}" y="44" text-anchor="middle" font-family="Caveat Brush" font-size="26" fill="${VERM}">${String(recorde).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} m</text></g>` : `<text x="${X}" y="118" text-anchor="middle" font-family="Caveat Brush" font-size="30" fill="${GRAF}" transform="rotate(-4 ${X} 118)">até onde?</text>`}</svg>`;
+}

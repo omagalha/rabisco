@@ -30,6 +30,8 @@ const { papel: PAPEL, mola: MOLA } = REGRAS.ambiente;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export class Player {
+  base = 0; // modo sem fim: quanto as coordenadas já foram recentradas. A distância de verdade é base + x
+  desloca(d: number) { this.base += d; this.x -= d; this.from.x -= d; this.pulso -= d; this.rasgo -= d; }
   x = 0; y = 0; vy = 0; st: State = 'run'; t = 0; dur = 0; serial = 0;
   fi = 0; ritmo = 1; mult = 1; stage = 0; slow = 1; airV = 335; private brake = 0; // mult e stage vêm do Flow
   apex = 0; rollAge = -1; trick = false; u = 0; impact = 0; landed = 0; move: Move = 'jump'; v0 = 620;

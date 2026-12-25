@@ -6,14 +6,16 @@ import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
-import { POR_FOLHA, cadeado, capa, estrelas, mapa, paginaGibi, peca, pontas, pranchaDobra, selo, visto } from './desenhos';
+import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, paginaGibi, peca, pontas, pranchaDobra, selo, visto } from './desenhos';
+import { FAIXAS } from './infinito/faixas';
+import type { FimSemFim, RegistroSemFim } from './infinito/registro';
 import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf';
 export type Pose = 'correr' | 'saltar' | 'parar';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null } // liberou, caderno = o que acabou de abrir
-interface Hooks { play(f?: Fase): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -36,7 +38,10 @@ export class UI {
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
   // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
-  again() { const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
+  again() { if (this.livre) { this.garanteLivre(); this.hk.semFim(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
+  private livre = false; private inf: { r: FimSemFim; reg: RegistroSemFim | null } | null = null; // livre = a corrida é do modo sem fim
+  private garanteLivre() { if (!active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
+  fimSemFim(q: { r: FimSemFim; reg: RegistroSemFim | null }) { this.inf = q; this.show('fimsf'); }
   end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
   private get p(): Progresso { return active()?.fases ?? {}; }
   private feita(f: Fase) { return (this.p[f.id]?.vitorias ?? 0) > 0; }
@@ -65,9 +70,12 @@ export class UI {
   private act(a: string, v: string) {
     const i = +v;
     switch (a) {
-      case 'comecar': this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
-      case 'continuar': { const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
-      case 'jogar': { const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'semfim': if (this.screen === 'fimsf' || this.screen === 'pause') this.hk.quit('semfim'); else this.show('semfim'); this.hk.preparaSemFim(); return;
+      case 'correr': this.garanteLivre(); this.livre = true; this.hk.semFim(); return;
+      case 'encerrar': this.hk.encerra(); return;
+      case 'comecar': this.livre = false; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
+      case 'continuar': { this.livre = false; const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
+      case 'jogar': { if (!v && this.livre) { this.hk.semFim(); return; } this.livre = false; const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
       case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
       case 'mundo': { const m = mundoDe(v); if (!m || !mundoAberto(m, this.p)) { this.sel = this.sel === v ? '' : v; this.render(); return; } const fim = this.screen === 'end'; void this.vai(v, () => { this.sel = ''; if (fim) { this.folha = 0; this.hk.quit('mapa'); } else this.mapa(); }); return; }
       case 'virar': { const n = Math.ceil(this.lista.length / POR_FOLHA); this.folha = Math.max(0, Math.min(n - 1, this.folha + i)); this.sel = ''; this.render(); return; }
@@ -97,7 +105,7 @@ export class UI {
         if (this.draft[a] === v) return; delete this.draft.preset; this.draft[a] = v; this.hk.changed(); this.marca(); return;
       case 'skin-ok':
         this.hk.pose('correr');
-        if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(ABERTAS[MUNDOS[0].id][0]); }
+        if (this.target >= 0) { this.livre = false; create(this.target, { ...this.draft }); this.hk.play(ABERTAS[MUNDOS[0].id][0]); }
         else { const s = active(); if (s) { s.skin = { ...this.draft }; persist(); } this.show('home'); }
         return;
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
@@ -118,13 +126,13 @@ export class UI {
     t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol;
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
-    if (this.screen === 'end' && !pronta) this.sobe(); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
+    if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
   }
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel();
     }
     return '';
   }
@@ -136,6 +144,7 @@ export class UI {
       <div class="sombra"></div><nav class="pagina menu">
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
+        <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
         <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
         <button class="linha" data-a="carregar" ${n ? '' : 'disabled'}>Carregar partida<small>${n ? `${n} de 3` : 'nenhuma'}</small></button>
         <button class="linha" data-a="cfg">Ajustes</button>
@@ -198,6 +207,7 @@ export class UI {
   private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
+    if (this.livre) return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
     if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
     return `<section class="solta pausa"><small>${this.numero(this.hk.atual())} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : 'Voltar ao mapa'}</button></section>`;
   }
@@ -232,6 +242,24 @@ export class UI {
       <section class="saldo"><h2>${m.fim[0]}</h2><p>${m.nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">${m.fim[1]}</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
   }
 
+  // ——— Sem Última Página ———
+  private semFimPanel() {
+    const q = active()?.semFim, d = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`, ja = !!q?.partidas;
+    return `<div class="fita"><header><button data-a="home">Menu</button><span></span>${ja ? `<span class="total"><b>${pontos(q!.partidas)}</b>${q!.partidas === 1 ? 'corrida' : 'corridas'} · ${(q!.metros / 1000).toFixed(1).replace('.', ',')} km</span>` : '<span></span>'}</header>
+      <div class="papelsemfim">${bobina(q?.distancia ?? 0)}</div>
+      <div class="convite"><div><h2>Sem Última Página</h2><p>${ja ? 'O papel continua saindo. A borracha também.' : 'Não tem chegada. Corra até a borracha alcançar.'}</p></div>
+        ${ja ? `<div class="quatro">${d(pontos(q!.distancia) + ' m', 'Melhor distância')}${d(pontos(q!.pontos), 'Melhor pontuação')}${d(String(q!.combo), 'Maior combo')}${d(relogio(q!.tempo), 'Mais tempo vivo')}</div>` : ''}
+        <button class="tinta verm" data-a="correr"><b>Correr</b></button></div></div>`;
+  }
+  private fimSemFimPanel() {
+    const { r, reg } = this.inf!, n = new Set(reg?.novos ?? []), a = reg?.antes, melhor = Math.max(a?.distancia ?? 0, r.metros), dado = (nome: string, v: string, m = false) => `<div><b>${v}</b><span>${nome}${m ? ' <em>melhor!</em>' : ''}</span></div>`, antes = a?.distancia ?? 0;
+    return `<section class="solta fim semfim ${n.has('distancia') ? 'bateu' : ''}"><div class="placar"><small class="qual">Sem Última Página · ${FAIXAS[r.faixa].nome}</small><h2>${pontos(r.metros)}<i> m</i></h2>${n.has('distancia') ? '<em class="carimbo">Novo recorde</em>' : ''}<p>${r.motivo}</p>
+        <div class="regua"><i style="--v:${melhor ? r.metros / melhor : 0}"></i>${antes ? `<u style="--v:${antes / melhor}"></u>` : ''}</div><small>${reg?.primeira ? 'Primeira marca. Agora é bater.' : n.has('distancia') ? `Antes: ${pontos(antes)} m` : `Recorde ${pontos(antes)} m${antes > r.metros ? ` · faltaram ${pontos(antes - r.metros)} m` : ''}`}</small></div>
+      <div class="dados"><div class="quatro">${dado('Pontuação', `<span id="soma">${pontos(r.pontos)}</span>`, n.has('pontos'))}${dado('Tempo vivo', relogio(r.tempo), n.has('tempo'))}${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo), n.has('combo'))}</div>
+        <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p><p class="pista">pista ${r.semente}</p></div>
+      <footer><button data-a="semfim">Recordes</button><button data-a="sair">Menu</button><button class="tinta verm" data-a="correr"><b>Correr de novo</b><small>ou deslize ↑</small></button></footer></section>`;
+  }
+
   // ——— Resultado ———
   private endPanel() {
     const { r, reg, fase, liberou, caderno } = this.res!, venceu = !!reg?.concluiu || (!reg && r.fim === 'win'), p = this.p[fase.id], prox = venceu ? this.seguinte() : null, n = venceu ? reg?.estrelas ?? fase.estrelas.filter(e => cumpreTudo(e, r)).length : 0, melhor = p?.estrelas ?? 0, novo = fase.final ? MUNDOS.find((m, i) => MUNDOS[i - 1]?.id === fase.mundo && mundoAberto(m, this.p)) : undefined;
@@ -246,8 +274,8 @@ export class UI {
       <footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
   }
   // Pontuação subindo até o total. Dá para jogar de novo a qualquer momento, sem esperar.
-  private sobe() {
-    const r = this.res!.r, el = this.tela!.querySelector('#soma')!; if (calmo() || r.pontos < 50) return; const t0 = performance.now(); el.textContent = '0';
+  private sobe(total: number) {
+    const r = { pontos: total }, el = this.tela!.querySelector('#soma')!; if (calmo() || r.pontos < 50) return; const t0 = performance.now(); el.textContent = '0';
     this.conta = window.setInterval(() => { const u = Math.min(1, (performance.now() - t0 - 120) / 750), k = u <= 0 ? 0 : 1 - (1 - u) ** 3; el.textContent = pontos(r.pontos * k); if (u >= 1) clearInterval(this.conta); }, 33);
   }
 }

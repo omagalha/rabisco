@@ -91,6 +91,7 @@ export class Animator {
   private c = 0; private cv = 0; private lean = 12; private lv2 = 0; // molas: flexão das pernas e tronco
   private medo = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
 
+  desloca(d: number) { this.px -= d; this.hipX -= d; this.lock[0] -= d; this.lock[1] -= d; }
   // p é o jogador já interpolado entre dois passos da física; medo vai de 0 a 1 conforme a borracha chega perto
   update(p: Player, dt: number, medo = 0): Rig {
     if (Number.isNaN(this.px)) { this.px = p.x; this.v0 = p.speed; this.hipX = p.x; }
@@ -118,7 +119,7 @@ export class Animator {
     if (p.st === 'air' || p.st === 'vault' || p.st === 'climb') { this.c *= Math.exp(-dt * 18); this.cv = 0; }
 
     this.medo = medo; this.target(p, fast); let rot = 0;
-    if (medo > .01 && ground) { const olha = ramp(Math.sin(p.x * .0085), .55, .85) * medo; T[2] -= 30 * olha; T[1] += 5 * medo; T[4] += 9 * medo; T[6] += 9 * medo; } // corre mais fechado e dá olhadas para trás
+    if (medo > .01 && ground) { const olha = ramp(Math.sin((p.x + p.base) * .0085), .55, .85) * medo; T[2] -= 30 * olha; T[1] += 5 * medo; T[4] += 9 * medo; T[6] += 9 * medo; } // corre mais fechado e dá olhadas para trás
     if (p.st === 'air' && p.trick) rot = 360 * ease(clamp((p.t - .04) / .56));
     if (p.st === 'fall') rot = 205 * ease(clamp((p.t - .1) / .75));
     if (p.st === 'roll') { const f = clamp(p.t / p.dur); rot = 360 * (f * 1.35 - .35 * f * f * f); }

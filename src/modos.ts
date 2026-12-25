@@ -3,11 +3,12 @@ import { pista } from './conteudo';
 import type { Game } from './game';
 import type { Pista } from './level';
 import { registra, type Registro } from './progresso';
+import { Gerador, sementeNova, type Opcoes } from './infinito/gerador';
 import type { ResultadoCorrida } from './resultado';
 import type { Save } from './save';
 // Um modo decide de onde vem a pista, quando a corrida acaba e o que é guardado. O motor é o mesmo para todos.
-export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean }
-export interface Pedido { fase?: Fase; data?: string; semente?: number }   // o que quem chama já sabe; cada modo usa o que precisa
+export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean; semente?: string; ensaio?: boolean } // ensaio: corrida das ferramentas, não guarda nada
+export interface Pedido { fase?: Fase; data?: string; semente?: string; ensaio?: Opcoes }   // o que quem chama já sabe; cada modo usa o que precisa
 export interface Modo {
   id: string; nome: string;
   prepara(p: Pedido, s: Save | null): Partida;                            // carrega ou gera o percurso
@@ -18,6 +19,12 @@ export interface Modo {
 export const LABORATORIO: Modo = {
   id: 'laboratorio', nome: 'Laboratório',
   prepara(p) { if (!p.fase) throw new Error('o laboratório precisa de um percurso'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: false }; },
+  registra: () => null,
+};
+// Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/registro.ts, longe do progresso da campanha
+export const INFINITO: Modo = {
+  id: 'infinito', nome: 'Sem Última Página',
+  prepara(p, s) { const semente = p.semente ?? sementeNova(), fonte = new Gerador(semente, p.ensaio ?? { recorde: s?.semFim?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, pista: { percurso: '', temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio }; },
   registra: () => null,
 };
 export const CAMPANHA: Modo = {

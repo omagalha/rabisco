@@ -7,6 +7,7 @@ import { hexOf, widthOf, PADRAO, type Skin } from './skins';
 // Desenha o personagem a partir do esqueleto já resolvido.
 export class Stick {
   skin: Skin = PADRAO; private cloth: Cloth | null = null; private made = ''; private room = 1;
+  desloca(d: number) { this.cloth?.desloca(d); }
   reset() { this.cloth = null; this.room = 1; }
   step(r: Rig, lv: Level | null, dt: number) {
     const acc = this.skin.acc; if (!this.cloth || this.made !== acc) { this.made = acc; this.cloth = acc === 'faixa' ? new Cloth(8, 5, 15) : acc === 'capa' ? new Cloth(9, 6.2, 10) : new Cloth(11, 6.2, 13); }
