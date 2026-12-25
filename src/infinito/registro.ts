@@ -12,9 +12,10 @@ export interface FimSemFim { fim: 'caught' | 'fell' | 'parou'; motivo: string; m
 export const fimSemFim = (g: Game, semente: string): FimSemFim => ({ fim: g.over === 'caught' || g.over === 'fell' ? g.over : 'parou', motivo: g.over === 'fell' ? g.motivo : g.over === 'caught' ? 'A borracha alcançou você' : 'Você parou por aqui', metros: Math.max(0, Math.floor(g.percorrido / 60)), pontos: g.score, tempo: g.tempo, precisao: precisao(g.notas, g.errors), combo: g.best, notas: [...g.notas], erros: g.errors, faixa: g.faixaMax, flowMaximo: g.flowMaximo, resgates: g.resgates, fugas: g.fugas, manobras: { ...g.manobras }, semente, versao: VERSAO });
 export type Marca_ = 'distancia' | 'pontos' | 'combo' | 'tempo';
 export interface RegistroSemFim { antes: SemFim; novos: Marca_[]; primeira: boolean }
-export function registraSemFim(s: SemFim, r: FimSemFim): RegistroSemFim {
-  const antes = { ...s }, novos: Marca_[] = [], v = { distancia: r.metros, pontos: r.pontos, combo: r.combo, tempo: Math.round(r.tempo * 10) / 10 }; for (const k of ['distancia', 'pontos', 'combo', 'tempo'] as const) if (v[k] > s[k]) { s[k] = v[k]; if (s.partidas) novos.push(k); }
-  if (r.metros >= 250) s.precisao = Math.max(s.precisao, r.precisao ?? 0); s.faixa = Math.max(s.faixa, r.faixa); s.flowMaximo = Math.max(s.flowMaximo, Math.round(r.flowMaximo)); s.perfeitos = Math.max(s.perfeitos, r.notas[3]); // precisão de meia dúzia de metros não conta
+// repetida: pista já conhecida. Soma nos totais, mas recorde de distância só vale em pista nova
+export function registraSemFim(s: SemFim, r: FimSemFim, repetida = false): RegistroSemFim {
+  const antes = { ...s }, novos: Marca_[] = [], v = { distancia: r.metros, pontos: r.pontos, combo: r.combo, tempo: Math.round(r.tempo * 10) / 10 }; if (!repetida) for (const k of ['distancia', 'pontos', 'combo', 'tempo'] as const) if (v[k] > s[k]) { s[k] = v[k]; if (s.partidas) novos.push(k); }
+  if (!repetida) { if (r.metros >= 250) s.precisao = Math.max(s.precisao, r.precisao ?? 0); s.faixa = Math.max(s.faixa, r.faixa); s.flowMaximo = Math.max(s.flowMaximo, Math.round(r.flowMaximo)); s.perfeitos = Math.max(s.perfeitos, r.notas[3]); } // precisão de meia dúzia de metros não conta
   s.partidas++; s.metros += r.metros; s.segundos += Math.round(r.tempo); s.erros += r.erros; s.resgates += r.resgates; s.fugas += r.fugas; if (r.fim === 'caught') s.apagado++; if (r.fim === 'fell') s.quedas++; for (const [k, n] of Object.entries(r.manobras) as [Move, number][]) s.manobras[k] = (s.manobras[k] ?? 0) + n;
   return { antes, novos, primeira: s.partidas === 1 };
 }

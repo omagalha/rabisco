@@ -8,8 +8,8 @@ import type { Inventario } from './cosmeticos/inventario';
 import type { Historia } from './historia/roteiro';
 import { SALVA } from './relogio';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia } // semFim só existe depois da primeira corrida do modo sem fim; conquistas, desafios, economia e itens, depois da primeira avaliação
-export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean }
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string } } // semFim só existe depois da primeira corrida do modo sem fim; conquistas, desafios, economia e itens, depois da primeira avaliação
+export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean; fantasma: boolean } // fantasma: desenhar o adversário; desligado, ficam só os números
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
 export const gravacao = { falhou: false }; // o aparelho recusou a última gravação: sem espaço ou navegação privada. O jogo segue, e o menu avisa
@@ -19,7 +19,7 @@ export const PONTUACAO = 3; // sobe quando a conta dos pontos muda; recordes de 
 // Cada gravação é um registro só: marcas, desafios, figurinhas e Grafite entram juntos ou não entram. A cópia é a do começo da sessão anterior que abriu inteira; só serve se o registro principal estiver ilegível
 const COPIA = SALVA + '.copia', inteiro = (d: Dados | null) => d && Array.isArray(d.slots) ? d : null, lido = inteiro(read<Dados>(SALVA)); if (lido?.slots.some(Boolean)) write(COPIA, lido);
 const data = lido ?? inteiro(read<Dados>(COPIA)) ?? { v: PONTUACAO, esquema: ESQUEMA, active: -1, slots: [null, null, null] };
-export const cfg: Config = { musica: 3, efeitos: 4, swipe: 1, tremor: true, vibrar: true, graficos: 0, ...read<Partial<Config>>('rabisco.cfg') };
+export const cfg: Config = { musica: 3, efeitos: 4, swipe: 1, tremor: true, vibrar: true, graficos: 0, fantasma: true, ...read<Partial<Config>>('rabisco.cfg') };
 
 const old = read<number>('rabisco.rec'); // recorde da primeira versão vira o Jogo 1
 if (old && !data.slots.some(Boolean)) { data.slots[0] = { skin: { ...PADRAO }, record: old, pct: 0, combo: 0, runs: 1, tut: !!read('rabisco.tut'), fases: {}, total: novoTotal() }; data.active = 0; data.v = 1; }

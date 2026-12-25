@@ -30,6 +30,12 @@ export class Stick {
     const up = Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y);
     this.cloth.vento = this.vento; this.cloth.estica = this.estica; this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
   }
+  // O fantasma: o mesmo corpo, vazado, como um traço a lápis que ninguém pintou. Sem pano no nível mais leve
+  silhueta(g: CanvasRenderingContext2D, r: Rig, tinta: string, papel: string, cor: string, pano: boolean) {
+    const poly = (p: Pt[], w: number) => { g.lineWidth = w; g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q.x, -q.y)); g.stroke(); }, corpo = (e: number) => { poly(r.armB, 6.5 + e); poly(r.legB, 7.6 + e); poly([r.hip, r.mid, r.neck, r.head], 9 + e); poly(r.legF, 8 + e); g.beginPath(); g.arc(r.head.x, -r.head.y, 10.5 + e / 2, 0, 7); g.fill(); poly(r.armF, 7 + e); };
+    const N = pano ? this.cloth?.show ?? [] : []; for (const e of N.length ? [3.4, 0] : []) { g.strokeStyle = e ? tinta : cor; for (let i = 1; i < N.length; i++) poly([N[i - 1], N[i]], 7.4 * (1 - i * .05) + e); }
+    g.strokeStyle = g.fillStyle = tinta; corpo(4.4); g.strokeStyle = g.fillStyle = papel; corpo(0); const a = Math.atan2(r.neck.x - r.hip.x, r.neck.y - r.hip.y), x = Math.cos(a) * 5, y = -Math.sin(a) * 5; g.strokeStyle = cor; poly([{ x: r.neck.x - x, y: r.neck.y - y + 1 }, { x: r.neck.x + x, y: r.neck.y + y + 1 }], 6.4);
+  }
   // parte: 1 = corpo, 2 = acessório, 3 = os dois
   draw(g: CanvasRenderingContext2D, r: Rig, t: Theme, parte = 3) {
     const corpo = parte & 1, enfeite = parte & 2;

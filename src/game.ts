@@ -29,7 +29,17 @@ const ERROS: Record<Causa, [string, string]> = {
 const FRENTE = 3600, ATRAS = 1700, RECENTRA = 31200;
 export const STEP = 1 / 120; // a física anda sempre em passos iguais, em qualquer tela
 
+// O mesmo jogo sem nenhum som: para o fantasma e para adiantar um replay
+const MUDO = new Proxy(() => undefined, { get: () => MUDO }) as unknown as typeof sfx;
+
 export class Game {
+  // Ganchos do gravador e do reprodutor (src/replay). Só observam ou entregam gestos: sem eles, nada muda
+  passos = 0; aoPasso: (() => void) | null = null; aoGesto: ((g: Dir | 'retoma' | 'sem-aula') => void) | null = null; antes: (() => void) | null = null; private voz = sfx; private mudo = false;
+  cala() { const s = this.voz, m = this.mudo; this.voz = MUDO; this.mudo = true; return () => { this.voz = s; this.mudo = m; }; }
+  retoma() { this.scale = .1; this.aoGesto?.('retoma'); } // o tempo reabre suave depois da pausa, em uns 100 ms
+  semAula() { if (!this.hints) return; this.hints = false; this.aoGesto?.('sem-aula'); }
+  assenta() { const w = this.was, p = this.p, e = this.era, o = this.erWas; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.acc = 0; this.blend(1); } // depois de adiantar em silêncio: nada para interpolar
+  limpa() { this.pops.length = this.avisos.length = 0; } // o fantasma não mostra efeitos
   level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean; nota: number }[] = [];
   p: Player; v: Player; private acc = 0; private was = { x: 0, y: 0, t: 0, u: 0, vy: 0, serial: 0 }; alpha = 1;
   era: Eraser; er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
@@ -38,7 +48,7 @@ export class Game {
   constructor(public demo: boolean, public hints: boolean, pista: Pista | string, private avisa?: (a: Ato) => void, private encerra?: (g: Game) => boolean) {
     if (typeof pista === 'string') pista = { percurso: pista }; this.fonte = pista.fonte ?? null; if (this.fonte) { this.fonte.jogo = this; this.monta = new Montador(); this.level = this.monta.lv; this.level.end = Infinity; while (this.monta.x < FRENTE) this.fonte.alimenta(this.monta, 0); } else this.level = buildLevel(pista); this.era = new Eraser(pista.borracha ? { ...REGRAS.borracha, ...pista.borracha } : undefined); this.era.on = pista.borracha !== false;
     this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s), salto: m => this.supercorrida(m) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
-    this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a); this.era.onBote = () => this.escapou(); this.era.onArma = () => { if (!this.demo) sfx.arma(); }; this.era.onPancada = f => this.pancada(f);
+    this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a); this.era.onBote = () => this.escapou(); this.era.onArma = () => { if (!this.demo) this.voz.arma(); }; this.era.onPancada = f => this.pancada(f);
   }
   // ——— Modo sem fim ———
   private fonte: Fonte | null = null; private monta: Montador | null = null; private faxina = 0; aoDeslocar: ((d: number) => void) | null = null;
@@ -70,7 +80,7 @@ export class Game {
   advance(dt: number) {
     for (const q of this.fila) if (q.ficou) q.idade += dt;
     this.acc = Math.min(this.acc + dt, REGRAS.quadroMaximo + STEP); const w = this.was, p = this.p; // travou? descarta o excesso em vez de acelerar o jogo
-    while (this.acc >= STEP - 1e-9) { while (this.fila.length && this.fila[0].idade > this.acc - STEP + 1e-9) this.swipe(this.fila.shift()!.d); this.acc -= STEP; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; const e = this.era, o = this.erWas; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.update(STEP); }
+    while (this.acc >= STEP - 1e-9) { this.antes?.(); while (this.fila.length && this.fila[0].idade > this.acc - STEP + 1e-9) this.swipe(this.fila.shift()!.d); this.acc -= STEP; w.x = p.x; w.y = p.y; w.t = p.t; w.u = p.u; w.vy = p.vy; w.serial = p.serial; const e = this.era, o = this.erWas; o.x = e.x; o.y = e.y; o.tilt = e.tilt; o.squash = e.squash; o.wiped = e.wiped; this.update(STEP); }
     for (const q of this.fila) q.ficou = true; this.blend(Math.max(0, this.acc / STEP));
   }
   private blend(a: number) {
@@ -78,18 +88,18 @@ export class Game {
     v.x = w.x + (p.x - w.x) * k; v.y = w.y + (p.y - w.y) * k; v.t = same ? w.t + (p.t - w.t) * a : p.t; v.u = same ? w.u + (p.u - w.u) * a : p.u; v.vy = same ? w.vy + (p.vy - w.vy) * a : p.vy; const e = this.era, o = this.erWas, r = this.er; r.x = o.x + (e.x - o.x) * a; r.y = o.y + (e.y - o.y) * a; r.tilt = o.tilt + (e.tilt - o.tilt) * a; r.squash = e.squash; r.wiped = o.wiped + (e.wiped - o.wiped) * a;
   }
   // Partículas reaproveitadas: nenhuma é criada durante a corrida
-  private emit(x: number, y: number, vx: number, vy: number, r: number, life: number, c: string) { const q = this.parts[this.nextPart]; this.nextPart = (this.nextPart + 1) % MAXP; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.r = r; q.life = q.max = life; q.c = c; }
+  private emit(x: number, y: number, vx: number, vy: number, r: number, life: number, c: string) { if (this.mudo) return; const q = this.parts[this.nextPart]; this.nextPart = (this.nextPart + 1) % MAXP; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.r = r; q.life = q.max = life; q.c = c; }
   get alive() { let n = 0; for (const q of this.parts) if (q.life > 0) n++; return n; }
   get combo() { return this.flow.combo; } get best() { return this.flow.best; }
   folhaAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return i; }
   pageAt(x: number) { return this.level.temas[this.folhaAt(x)]; } // o tema da página, não o número dela
-  swipe(d: Dir) { if (!this.over) this.p.swipe(d); }
+  swipe(d: Dir) { if (this.over) return; this.aoGesto?.(d); this.p.swipe(d); }
   private pop(s: string, big = false, bad = false, sub = '', nota = 0) { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad, nota }); }
   private burst(n: number, up: number, c = THEMES[this.pageAt(this.p.x)].ink, x = this.p.x) {
     for (let i = 0; i < n; i++) this.emit(x + Math.random() * 16 - 8, this.p.y + 3, this.p.speed * .5 + Math.random() * 180 - 130, Math.random() * up, 1 + Math.random() * 2.4, .3 + Math.random() * .3, c);
   }
   // Pingos de tinta a cada apoio do pé, mais fortes conforme o estágio
-  footfall(x: number) { const I = this.p.imp, s = Math.max(this.flow.stage, Math.round(I.e * 4)); if (I.e > .12 && !this.over) { const q = this.riscos[this.riscoN = (this.riscoN + 1) % 26]; q.x = x; q.y = this.p.y; q.f = I.e; q.t = 0; } if (!this.demo && !this.over) sfx.passo(Math.max(this.flow.level, I.e * 1.3)); if (s) this.burst(s + Math.min(2, Math.floor(this.combo / 20)), 50 + 28 * s, s > 2 && Math.random() < .5 ? this.cor : undefined, x); }
+  footfall(x: number) { const I = this.p.imp, s = Math.max(this.flow.stage, Math.round(I.e * 4)); if (I.e > .12 && !this.over) { const q = this.riscos[this.riscoN = (this.riscoN + 1) % 26]; q.x = x; q.y = this.p.y; q.f = I.e; q.t = 0; } if (!this.demo && !this.over) this.voz.passo(Math.max(this.flow.level, I.e * 1.3)); if (s) this.burst(s + Math.min(2, Math.floor(this.combo / 20)), 50 + 28 * s, s > 2 && Math.random() < .5 ? this.cor : undefined, x); }
   // Pouso: a poeira abre para os dois lados, rente ao chão, conforme a força da queda
   private poeira(impacto: number) {
     const f = Math.min(1, impacto / 950), n = Math.round(4 + 16 * f * f), t = THEMES[this.pageAt(this.p.x)];
@@ -105,7 +115,7 @@ export class Game {
   }
   // Cada vai e vem solta farelo e som, mais fortes quanto mais perto
   private rub(f: number) {
-    const e = this.era; if (!this.demo && e.end < 0 && e.fase >= 2) sfx.esfrega(e.danger); const n = Math.round(2 + 5 * f);
+    const e = this.era; if (!this.demo && e.end < 0 && e.fase >= 2) this.voz.esfrega(e.danger); const n = Math.round(2 + 5 * f);
     for (let i = 0; i < n; i++) this.emit(e.x - Math.random() * 70, e.y - 40 + Math.random() * 60, 120 - Math.random() * 260 + this.p.speed * .3, 90 - Math.random() * 60, 1.6 + Math.random() * 2, .5 + Math.random() * .3, i % 3 ? FARELO[this.estilo][i % 3 - 1] : THEMES[this.pageAt(e.x)].soft);
     if (e.end > .4 && e.end < 1.7) { const c = e.end > 1.25 ? this.cor : THEMES[this.pageAt(this.p.x)].ink; for (let i = 0; i < 7; i++) this.emit(this.p.x + Math.random() * 50 - 25, this.p.y + 15 + Math.random() * 80, Math.random() * 260 - 130, 60 + Math.random() * 160, 1.2 + Math.random() * 2.4, .55, c); }
   }
@@ -113,11 +123,11 @@ export class Game {
   private barulho = 0; private somMola: Obs | null = null; private somMexe: Obs | null = null; private somPara: Obs | null = null; // de quem foi o último som: cada peça faz o seu uma vez só
   private ambiente(dt: number) {
     const p = this.p; this.barulho -= dt; const o = p.nextObs();
-    if (this.level.papel && p.rasgoFi >= 0 && p.rasgo < this.level.floors[p.rasgoFi].x1 && p.st !== 'fall' && this.barulho <= 0) { this.barulho = .085; if (!this.demo) sfx.rasga(); const t = THEMES[this.pageAt(p.rasgo)], y = this.level.floors[p.rasgoFi].y; for (let i = 0; i < 3; i++) this.emit(p.rasgo - 10 * Math.random(), y - 8 * Math.random(), 60 - 160 * Math.random(), 40 + 90 * Math.random(), 1.6 + 2.2 * Math.random(), .5, i ? t.fill : t.ink); }
-    if (this.demo) return; const m = p.prestes; if (m && m !== this.somMola) { const t = (m.x0 - p.x) / Math.max(1, p.speed); if (t < .09) { this.somMola = m; if (t > .03) sfx.comprime(); } } // o pé chega na mola um instante antes de ela soltar
+    if (this.level.papel && p.rasgoFi >= 0 && p.rasgo < this.level.floors[p.rasgoFi].x1 && p.st !== 'fall' && this.barulho <= 0) { this.barulho = .085; if (!this.demo) this.voz.rasga(); const t = THEMES[this.pageAt(p.rasgo)], y = this.level.floors[p.rasgoFi].y; for (let i = 0; i < 3; i++) this.emit(p.rasgo - 10 * Math.random(), y - 8 * Math.random(), 60 - 160 * Math.random(), 40 + 90 * Math.random(), 1.6 + 2.2 * Math.random(), .5, i ? t.fill : t.ink); }
+    if (this.demo) return; const m = p.prestes; if (m && m !== this.somMola) { const t = (m.x0 - p.x) / Math.max(1, p.speed); if (t < .09) { this.somMola = m; if (t > .03) this.voz.comprime(); } } // o pé chega na mola um instante antes de ela soltar
     const { firme, muda } = REGRAS.ambiente.regua; for (const q of this.level.obs) { // a última troca de altura de cada régua: um som quando começa, outro quando trava
       const d = q.x0 - p.x; if (d > firme + muda) break; if (d < firme - 60 || (q.tipo !== 'regua-desce' && q.tipo !== 'regua-sobe')) continue;
-      if (d > firme) { if (this.somMexe !== q) { this.somMexe = q; sfx.regua((d - firme) / Math.max(1, p.speed)); } } else if (this.somPara !== q) { this.somPara = q; sfx.reguaPara(); }
+      if (d > firme) { if (this.somMexe !== q) { this.somMexe = q; this.voz.regua((d - firme) / Math.max(1, p.speed)); } } else if (this.somPara !== q) { this.somPara = q; this.voz.reguaPara(); }
     }
   }
   // O lápis que se ouve: o mais próximo à frente, ou o que acabou de passar por baixo dele. Quem bateu nele o fez parar
@@ -133,7 +143,7 @@ export class Game {
   private apice = -1;
   kick = 0; alarm = false; // pedidos para a câmera e para a vibração do aparelho
   private fase(n: number, a: number) {
-    if (n === 3 && a < 3) { this.alarm = true; this.ato({ t: 'critico' }); if (!this.demo) sfx.perto(); }
+    if (n === 3 && a < 3) { this.alarm = true; this.ato({ t: 'critico' }); if (!this.demo) this.voz.perto(); }
     if (a === 3 && n < 3 && !this.over && this.era.modo !== 'golpe') { this.pop('Por pouco!', true); this.kick = -.22; }
     else if (a === 2 && n < 2 && this.era.streak > 1) this.kick = -.12;
   }
@@ -142,12 +152,12 @@ export class Game {
   private pulsa = 0;
   // PERFEITO no Crítico: ela dá o bote e erra. O tempo prende por um instante, se o próximo obstáculo deixar
   private escapou() {
-    this.fugas++; this.ato({ t: 'fuga' }); this.pop('Escapou por um triz!', true); this.pops[this.pops.length - 1].y += 48; this.kick = -.34; this.tatil = [18, 40, 70]; if (!this.demo) sfx.escapou(); this.fx(FX.anel, 0, 66, 210, .55, this.cor);
+    this.fugas++; this.ato({ t: 'fuga' }); this.pop('Escapou por um triz!', true); this.pops[this.pops.length - 1].y += 48; this.kick = -.34; this.tatil = [18, 40, 70]; if (!this.demo) this.voz.escapou(); this.fx(FX.anel, 0, 66, 210, .55, this.cor);
     const p = this.p, o = this.level.obs.find(q => !q.done && q !== p.cur && q.x0 > p.x + 30); if (!this.hints && (!o || p.timeTo(o) > .8)) { this.lento = .3; this.lentoT = 0; }
   }
   // Ela bate na página: o papel treme, a poeira de grafite levanta e sobra farelo
   private pancada(f: number) {
-    const e = this.era, t = THEMES[this.pageAt(e.x)]; this.shake = Math.max(this.shake, 9 * f); this.impY -= 300 * f; if (!this.demo) sfx.pancada(f);
+    const e = this.era, t = THEMES[this.pageAt(e.x)]; this.shake = Math.max(this.shake, 9 * f); this.impY -= 300 * f; if (!this.demo) this.voz.pancada(f);
     for (let i = 0; i < 8 + 14 * f; i++) { const l = i & 1 ? 1 : -1, k = Math.random(); this.emit(e.x - 20 + l * 34 * k, e.y - 84, this.p.speed * .2 + l * (80 + 260 * k * f), 60 + 210 * Math.random() * f, 1.5 + 2.6 * Math.random(), .35 + .35 * Math.random(), i % 3 ? FARELO[this.estilo][i % 3 - 1] : t.ink); }
   }
   private caiu() { if (this.over) return; this.over = 'fell'; this.fallSom = false; if (this.travessia && this.faltou) this.ato({ t: 'sem-travessia', motivo: this.motivoVao }); this.motivo = this.faltou && this.travessia ? this.faltou : this.p.cedeu ? 'O papel rasgou' : this.agarrou === this.errors ? 'As mãos escorregaram' : this.cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; }
@@ -155,9 +165,9 @@ export class Game {
   // Cada movimento tem um som só. O vault espera a mão encostar (contato) e os passos esperam o pé (footfall).
   private som(s: State, pousou: boolean) {
     const p = this.p;
-    if (s === 'slide' || s === 'roll') sfx.mover(s); else if (s === 'climb') sfx.mover(p.move === 'wallrun' ? 'wall_run' : 'wall_climb');
-    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap') return; if (p.vy > 0) { if (p.trick) sfx.mortal(); else sfx.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
-    else if (pousou && s !== 'stumble' && p.move !== 'longleap') sfx.pouso(p.impact);
+    if (s === 'slide' || s === 'roll') this.voz.mover(s); else if (s === 'climb') this.voz.mover(p.move === 'wallrun' ? 'wall_run' : 'wall_climb');
+    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap') return; if (p.vy > 0) { if (p.trick) this.voz.mortal(); else this.voz.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
+    else if (pousou && s !== 'stumble' && p.move !== 'longleap') this.voz.pouso(p.impact);
   }
   // ——— Supercorrida ———
   riscos: { x: number; y: number; f: number; t: number }[] = Array.from({ length: 26 }, () => ({ x: 0, y: 0, f: 0, t: 9 })); private riscoN = 0; // marcas de grafite que os pés deixam no chão
@@ -166,14 +176,14 @@ export class Game {
   readonly feitos = { travessias: 0, perfeitas: 0, maximo: 0, rolou: 0, rasgos: 0 }; // para estrelas e desafios das fases: travessias sem se pendurar, perfeitas, no impulso máximo, com rolamento na chegada; trechos de papel rasgado sem errar
   private supercorrida(m: Momento) {
     const p = this.p, I = p.imp, S = p.salto;
-    if (m === 'entrou') { this.sufoco = this.noTopo = false; this.naBeirada = false; this.faltou = ''; this.travessia = p.nextObs(); this.ato({ t: 'supercorrida' }); if (!this.demo) sfx.corrida.pronto(); this.tatil = [14]; }
-    else if (m === 'impulso') { this.pulso = 0; if (!this.demo) sfx.corrida.impulso(I.e); this.kick -= .02 + .03 * I.e; this.burst(3 + Math.round(5 * I.e), 90 + 90 * I.e); if (I.toques % 2) this.fx(FX.vel, -78, 46, 110 + 70 * I.e, .3, '', 0, .5); this.tatil = [6]; }
+    if (m === 'entrou') { this.sufoco = this.noTopo = false; this.naBeirada = false; this.faltou = ''; this.travessia = p.nextObs(); this.ato({ t: 'supercorrida' }); if (!this.demo) this.voz.corrida.pronto(); this.tatil = [14]; }
+    else if (m === 'impulso') { this.pulso = 0; if (!this.demo) this.voz.corrida.impulso(I.e); this.kick -= .02 + .03 * I.e; this.burst(3 + Math.round(5 * I.e), 90 + 90 * I.e); if (I.toques % 2) this.fx(FX.vel, -78, 46, 110 + 70 * I.e, .3, '', 0, .5); this.tatil = [6]; }
     else if (m === 'estagio') this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques });
-    else if (m === 'maximo') { this.noTopo = true; this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques }); if (!this.demo) sfx.corrida.maximo(); this.pop('No limite!', true); this.shake = Math.max(this.shake, 4); this.fx(FX.anel, 0, 60, 200, .45, this.cor); this.tatil = [14, 30, 20]; }
-    else if (m === 'lancou') { const o = this.travessia, nota: Nota = !o?.perfect ? 1 : o.fino ? 3 : 2; this.ato({ t: 'salto-longo', nota, impulso: I.v, vao: S.vao }); this.sufoco = this.era.on && this.era.fase === 3; if (!this.demo) { sfx.corrida.salto(I.e); sfx.corrida.ar(Math.max(.4, S.voo)); } this.kick -= .1; this.impY += 160 + 160 * I.e; this.burst(8 + Math.round(12 * I.e), 260); this.fx(FX.arco, -34, 52, 150 + 70 * I.e, .5, this.cor, -.5); this.fx(FX.pincel, -50, 34, 120 + 60 * I.e, .45, '', -.35, .5); }
+    else if (m === 'maximo') { this.noTopo = true; this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques }); if (!this.demo) this.voz.corrida.maximo(); this.pop('No limite!', true); this.shake = Math.max(this.shake, 4); this.fx(FX.anel, 0, 60, 200, .45, this.cor); this.tatil = [14, 30, 20]; }
+    else if (m === 'lancou') { const o = this.travessia, nota: Nota = !o?.perfect ? 1 : o.fino ? 3 : 2; this.ato({ t: 'salto-longo', nota, impulso: I.v, vao: S.vao }); this.sufoco = this.era.on && this.era.fase === 3; if (!this.demo) { this.voz.corrida.salto(I.e); this.voz.corrida.ar(Math.max(.4, S.voo)); } this.kick -= .1; this.impY += 160 + 160 * I.e; this.burst(8 + Math.round(12 * I.e), 260); this.fx(FX.arco, -34, 52, 150 + 70 * I.e, .5, this.cor, -.5); this.fx(FX.pincel, -50, 34, 120 + 60 * I.e, .45, '', -.35, .5); }
     else if (m === 'beirada') this.naBeirada = !!this.travessia;
     else if (m === 'cruzou') this.cruzou(false);
-    else if (m === 'faltou') { const mt = this.motivoVao = this.porque(); this.faltou = { parado: 'Faltou correr', impulso: 'Faltou impulso', cedo: 'Pulou cedo demais', tarde: 'Faltou pular na beirada' }[mt]; if (!this.demo) sfx.corrida.falha(); }
+    else if (m === 'faltou') { const mt = this.motivoVao = this.porque(); this.faltou = { parado: 'Faltou correr', impulso: 'Faltou impulso', cedo: 'Pulou cedo demais', tarde: 'Faltou pular na beirada' }[mt]; if (!this.demo) this.voz.corrida.falha(); }
   }
   private faltou = ''; private motivoVao: 'parado' | 'impulso' | 'cedo' | 'tarde' = 'parado';
   private porque(): 'parado' | 'impulso' | 'cedo' | 'tarde' { const p = this.p, I = p.imp, S = p.salto; if (p.move !== 'longleap' || p.st !== 'air') return I.toques < 3 ? 'parado' : 'tarde'; return S.ate < S.vao - 13 ? I.toques < 3 ? 'parado' : 'impulso' : 'cedo'; }
@@ -182,13 +192,13 @@ export class Game {
     const o = this.travessia, p = this.p, S = p.salto; if (!o) return; this.travessia = null; const nota: Nota = beirada || !o.perfect ? 1 : o.fino ? 3 : 2, q = Math.min(1, Math.max(0, (S.v - 1.4) / (TOPO - 1.4))), perfeita = nota === 3 && S.v >= 2.2;
     this.ato({ t: 'travessia', tipo: o.tipo, nota, impulso: S.v, perfeita, beirada, critico: this.sufoco }); if (beirada) { if (this.era.on && !this.era.doomed) this.era.gap = Math.max(this.era.gap, 170); return; } // subiu de volta: um respiro antes do próximo obstáculo
     this.feitos.travessias++; if (perfeita) this.feitos.perfeitas++; if (this.noTopo) this.feitos.maximo++; this.voou = true;
-    if (!this.demo) sfx.corrida.pouso(q); this.shake = Math.max(this.shake, 5 + 5 * q); this.impY -= 260 + 300 * q; this.kick += .05; this.tatil = perfeita ? [30, 40, 60] : [26];
+    if (!this.demo) this.voz.corrida.pouso(q); this.shake = Math.max(this.shake, 5 + 5 * q); this.impY -= 260 + 300 * q; this.kick += .05; this.tatil = perfeita ? [30, 40, 60] : [26];
     const n = Math.round(8 + 26 * q * (nota / 3)); for (let i = 0; i < n; i++) { const a = Math.PI * (.08 + .84 * Math.random()), v = (170 + 330 * Math.random()) * (.6 + .5 * q); this.emit(p.x + 20 * Math.cos(a), p.y + 5, p.speed * .45 + Math.cos(a) * v, Math.sin(a) * v, 1.5 + 3.4 * Math.random(), .4 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(p.x)].ink); }
     this.fx(FX.poeira, -20, 26, 150 + 60 * q, .6, '', 0, .5); this.fx(FX.linhas, 0, 44, 130 + 50 * q, .4); if (q > .4) this.fx(FX.anel, 0, 40, 190 + 90 * q, .55, this.cor);
     if (perfeita) { this.espetaculo = 0; this.pop('Travessia perfeita!', true); this.pops[this.pops.length - 1].y += 56; }
   }
   private vaultN = -1;
-  contato() { if (!this.demo && this.p.st === 'vault' && this.vaultN !== this.p.serial) { this.vaultN = this.p.serial; sfx.mover('vault'); } }
+  contato() { if (!this.demo && this.p.st === 'vault' && this.vaultN !== this.p.serial) { this.vaultN = this.p.serial; this.voz.mover('vault'); } }
   private pag = 0;
   // Efeitos de tinta reaproveitados. k = desenho no atlas; cor vazia = tinta da página
   fxs = Array.from({ length: 12 }, () => ({ x: 0, y: 0, k: 0, tam: 0, t: 9, dur: 1, r: 0, cor: '', al: 1 })); private fxN = 0;
@@ -207,9 +217,9 @@ export class Game {
   private act(s: State) {
     if (this.voou) { this.voou = false; if (s === 'roll') this.feitos.rolou++; }
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
-    if (s === 'air' && this.p.move === 'mola') { if (!this.demo) sfx.mola(); this.kick = -.16; this.burst(10, 260); this.fx(FX.arco, -20, 40, 130, .4, this.cor, -1.2); } else if (s === 'air' && this.p.move === 'dobra') { if (!this.demo) sfx.dobra(); this.kick = -.2; }
-    if (s === 'salva') { if (!this.demo) sfx.mover('wall_run'); this.burst(8, 160); return; }
-    if (s === 'hang') { this.agarrou = this.errors; this.subindo = true; this.ato({ t: 'agarrou' }); this.shake = 5; this.impX += 150; this.era.miss(false, true); if (!this.demo) sfx.batida('parede'); this.burst(10, 120); if (!this.era.doomed) { this.pop('agarrou!', false, true); const q = this.pops[this.pops.length - 1]; q.x -= 150; q.y += 10; } return; }
+    if (s === 'air' && this.p.move === 'mola') { if (!this.demo) this.voz.mola(); this.kick = -.16; this.burst(10, 260); this.fx(FX.arco, -20, 40, 130, .4, this.cor, -1.2); } else if (s === 'air' && this.p.move === 'dobra') { if (!this.demo) this.voz.dobra(); this.kick = -.2; }
+    if (s === 'salva') { if (!this.demo) this.voz.mover('wall_run'); this.burst(8, 160); return; }
+    if (s === 'hang') { this.agarrou = this.errors; this.subindo = true; this.ato({ t: 'agarrou' }); this.shake = 5; this.impX += 150; this.era.miss(false, true); if (!this.demo) this.voz.batida('parede'); this.burst(10, 120); if (!this.era.doomed) { this.pop('agarrou!', false, true); const q = this.pops[this.pops.length - 1]; q.x -= 150; q.y += 10; } return; }
     const novo = this.p.landed !== this.lands;
     if (!this.demo) this.som(s, novo);
     if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.poeira(this.p.impact); if (this.p.impact > 650) this.tatil = [16]; }
@@ -223,11 +233,11 @@ export class Game {
     this.score += r.pontos; this.era.hit(nota, this.flow.stage);
     if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
     if (nota === 3) this.tatil = [11]; if (top) this.maximo();
-    if (!this.demo) { if (r.subiu) sfx.flow(this.flow.stage); if (nota > 1 && !top) sfx.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5, nota === 3 ? this.estilo : 0); if (o.hint && o.kind === 'd') this.tutDone = true; }
+    if (!this.demo) { if (r.subiu) this.voz.flow(this.flow.stage); if (nota > 1 && !top) this.voz.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5, nota === 3 ? this.estilo : 0); if (o.hint && o.kind === 'd') this.tutDone = true; }
   }
   // Entrada no Flow Máximo: o tempo prende por um instante, uma onda de tinta varre a página e a trilha abre um acorde
   private maximo() {
-    this.sinceMax = 0; this.ondaX = this.p.x; this.ondaY = this.p.y + 60; this.kick = -.3; this.tatil = [22, 45, 22, 45, 60]; if (!this.demo) sfx.maximo();
+    this.sinceMax = 0; this.ondaX = this.p.x; this.ondaY = this.p.y + 60; this.kick = -.3; this.tatil = [22, 45, 22, 45, 60]; if (!this.demo) this.voz.maximo();
     const p = this.p, o = this.level.obs.find(q => !q.done && q.x0 > p.x + 30); if (!this.hints && (!o || p.timeTo(o) > .75)) { this.lento = .16; this.lentoT = 0; }
   }
   ondaX = 0; ondaY = 0;
@@ -235,7 +245,7 @@ export class Game {
   troca(cor: string) { for (let i = 0; i < 16; i++) { const a = i * .39; this.emit(this.p.x, this.p.y + 55, this.p.speed * .9 + Math.cos(a) * 190, Math.sin(a) * 190 + 60, 1.4 + 2.4 * Math.random(), .45, cor); } }
   private error(why: Causa, cedo: boolean) {
     this.ato(why === 'buraco' ? { t: 'escorregou' } : { t: 'colisao', causa: why });
-    if (!this.demo) { if (why !== 'buraco' && why !== 'beirada') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
+    if (!this.demo) { if (why !== 'buraco' && why !== 'beirada') this.voz.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) this.voz.perdeu(); }
     if (why !== 'buraco' && why !== 'beirada') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
     this.ono(ONO_ERRO[why], true, true); this.flow.fail(); this.errors++; this.seguidos = 0; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
     if (why === 'beirada') return; this.pop(txt, false, true, a || b); if (why === 'parede') { const q = this.pops[this.pops.length - 1]; q.x -= 88; q.y += 34; } if (why === 'buraco') { this.cedo = cedo; if (this.travessia) { const q = this.pops[this.pops.length - 1]; q.s = this.faltou.toLowerCase() + '!'; q.sub = ''; } return; } 
@@ -256,7 +266,7 @@ export class Game {
     return p.st === 'run' && p.timeTo(o) < (o.kind === 'g' ? .13 : .22);
   }
   private fallSom = true;
-  lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) sfx.apagado(); }
+  lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) this.voz.apagado(); }
   // Linha de chegada: tinta para todo lado. Na última fase do caderno, ele salta para fora do papel
   private chegada() { if (this.demo) return; for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI, v = 160 + 260 * Math.random(); this.emit(this.p.x + 20, this.p.y + 50, this.p.speed * .6 + Math.cos(a) * v, Math.sin(a) * v, 1.4 + 3 * Math.random(), .5 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(this.p.x)].ink); } this.fx(FX.anel, 0, 66, 230, .6, this.cor); if (this.level.final) { if (this.level.estilo > 2) this.p.despede(this.level.estilo === 3); else this.p.salta(); } }
   get done() { return this.overT > (this.over === 'fell' && this.p.fundo > FUNDO ? 1.8 : this.over === 'win' && this.level.final ? this.level.estilo > 2 ? 2.3 : 1.5 : this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
@@ -268,24 +278,24 @@ export class Game {
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
     if (!this.over) {
       if (this.era.doomed && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb' && p.st !== 'salva') this.lose();
-      else if (p.x > this.level.end || this.encerra?.(this)) { this.over = 'win'; if (!this.demo) sfx.vitoria(); this.chegada(); }
+      else if (p.x > this.level.end || this.encerra?.(this)) { this.over = 'win'; if (!this.demo) this.voz.vitoria(); this.chegada(); }
       else if (this.flow.stage === MAX) this.flowMaximo += dt; if (this.over) this.ato({ t: 'fim', fim: this.over, tempo: this.tempo });
     } else { if (!this.overT && this.over === 'fell') this.ato({ t: 'fim', fim: 'fell', tempo: this.tempo }); this.overT += dt; }
     // Auge de um salto perfeito: o tempo prende, com a chegada à vista. O gesto continua valendo, porque a física só anda mais devagar
     if (!this.over && p.st === 'air' && p.move === 'longleap' && this.apice !== p.serial && p.vy < 150 && p.salto.fino && p.salto.v >= 2 && p.salto.ate - p.salto.antes >= p.salto.vao) { this.apice = p.serial; this.lento = .3; this.lentoT = 0; }
     // Momento do realce: ponto mais alto do mortal, meio do dash, topo da corrida na parede
     if (!this.over && this.apice !== p.serial && (!p.cur || (p.cur.perfect && p.cur.fino)) && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect && p.nextObs()?.fino) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
-    if (!this.fallSom && p.t > .02) { const v = -p.vy, h = p.y - p.floor.y + p.fundo; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
+    if (!this.fallSom && p.t > .02) { const v = -p.vy, h = p.y - p.floor.y + p.fundo; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) this.voz.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
     if (this.fonte && !this.over) this.segue(); if (!this.fonte) this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
-    const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(this.estiloDe(pg)); } this.pag = pg; }
+    const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) this.voz.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (!this.over) { this.ambiente(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
     this.pulso += dt; this.espetaculo += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;
-    if (!this.over && this.era.on && this.era.fase === 3) { this.pulsa -= dt; if (this.pulsa <= 0) { this.pulsa = this.era.modo === 'arma' ? .46 : .62; if (!this.demo) sfx.coracao(this.era.modo === 'arma' ? 1 : .7); } } else this.pulsa = 0;
+    if (!this.over && this.era.on && this.era.fase === 3) { this.pulsa -= dt; if (this.pulsa <= 0) { this.pulsa = this.era.modo === 'arma' ? .46 : .62; if (!this.demo) this.voz.coracao(this.era.modo === 'arma' ? 1 : .7); } } else this.pulsa = 0;
     this.shake *= Math.exp(-dt * 9);
     for (const q of this.parts) if (q.life > 0) { q.life -= dt; q.vy -= 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
-    for (const q of this.pops) { q.life -= dt * 1.3; q.x += p.speed * .6 * dt; } if (this.pops.length && this.pops[0].life <= 0) this.pops.shift();
+    for (const q of this.pops) { q.life -= dt * 1.3; q.x += p.speed * .6 * dt; } if (this.pops.length && this.pops[0].life <= 0) this.pops.shift(); this.passos++; this.aoPasso?.();
   }
 }

@@ -44,6 +44,8 @@ export class Hud {
     if (g.tempo < this.metaT) return; const d = this.recorde - Math.floor(g.percorrido / 60), s = this.recorde < 60 || g.over ? '' : d > 0 ? d <= 150 ? `faltam ${d} m para o recorde` : '' : d > -60 ? `recorde +${-d} m` : `recorde +${Math.floor(-d / 10) * 10} m`;
     if (s !== this.falta || this.meta.className === 'faixa') { this.falta = s; this.meta.textContent = s; this.meta.className = s ? d > 0 ? 'perto' : 'passou' : ''; }
   }
+  // Fim de uma disputa: o aviso grande, uma vez
+  grita(s: string) { this.news.innerHTML = `<div class="top bateu">${PINGOS}<b>${s}</b>${RISCO}</div>`; const el = this.news.firstElementChild!; setTimeout(() => el.remove(), 1500); }
   private announce(i: number) {
     const top = i === MAX, txt = top ? [...STAGES[i].nome].map((c, k) => `<i style="animation-delay:${k * 28}ms">${c === ' ' ? '&nbsp;' : c}</i>`).join('') : STAGES[i].nome;
     this.news.innerHTML = `<div class="${top ? 'top' : ''}">${top ? PINGOS : ''}<b>${txt}</b>${RISCO}</div>`;

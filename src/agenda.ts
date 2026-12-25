@@ -22,7 +22,7 @@ const lapis = `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 26L8 17L2
 const vale = (id: string) => id[0] === 'd' ? 'diario' as const : id[0] === 's' ? 'semanal' as const : 'evento' as const, bolsa = (n: number) => `<button class="bolsa" data-a="perfil" aria-label="${n} de Grafite. Abrir Meu Caderno">${pedra()}<b>${pontos(n)}</b><small>de Grafite</small></button>`;
 export class Agenda {
   private aba: Aba = 'hoje'; private mes = ''; private recado = ''; private foto: Promise<Blob | null> | null = null;
-  constructor(private save: () => Save | null, private pinta: () => void) {}
+  constructor(private save: () => Save | null, private pinta: () => void, private rival: () => boolean) {}
   entra(a?: Aba) { this.aba = a ?? 'hoje'; this.mes = ''; this.recado = ''; if (this.aba === 'corrida') this.revela(); }
   private get h(): { e: EstadoDesafios; dia: Dia } | null { return emDia(this.save() ?? VAZIO()); }
   act(a: string, v: string) {
@@ -52,7 +52,7 @@ export class Agenda {
     const r = receita(dia, v?.evento.corrida), m = e.corridas[dia], b = m?.melhor, q = (val: string, n: string) => `<div><b>${val}</b><span>${n}</span></div>`;
     return `<header class="topo-a"><h2>Corrida do Dia</h2><small>${curta(dia)} · acaba em ${falta(ateMeiaNoite(dia, agora()))}</small></header><p class="sobre">${v?.evento.corrida ? `Percurso especial: ${v.evento.nome}. ` : ''}A mesma pista para todo mundo, até a meia-noite. ${['Tranquila', 'Média', 'Difícil'][r.dificuldade - 1]}, ${Math.round(planta(dia, v).metros / 10) * 10} m.${m?.chegadas ? '' : ` <span class="vale">A primeira chegada vale ${pedra()}${GRAFITE.corridaDoDia}</span>`}</p>${planta(dia, v).svg}
       <div class="seis">${q(m?.tempo ? relogio(m.tempo) : '–', 'Melhor tempo')}${q(m?.pontos ? pontos(m.pontos) : '–', 'Maior pontuação')}${q(m?.precisao ? m.precisao + '%' : '–', 'Precisão')}${q(m?.combo ? String(m.combo) : '–', 'Maior combo')}${q(String(m?.tentativas ?? 0), m?.tentativas === 1 ? 'Tentativa' : 'Tentativas')}${q(b ? pontos(b.pontos) : m ? `${m.pct}%` : '–', b ? 'Recorde da pista' : 'Mais longe')}</div>
-      <footer>${b ? '<button data-a="agenda-levar">Compartilhar</button>' : ''}<span class="recado">${this.recado}</span><button class="tinta verm" data-a="correr-dia"><b>${m ? 'Correr de novo' : 'Correr'}</b></button></footer>`;
+      <footer>${b ? '<button data-a="agenda-levar">Compartilhar</button>' : ''}${this.rival() ? '<button class="dois" data-a="contra:dia">Contra<br>meu recorde</button>' : ''}<span class="recado">${this.recado}</span><button class="tinta verm" data-a="correr-dia"><b>${m ? 'Correr de novo' : 'Correr'}</b></button></footer>`;
   }
   private evento(e: EstadoDesafios, dia: Dia, v: Vigente | null) {
     if (!v) return `<div class="nada">${festa}<p>Nada marcado nesta página.<br>Quando tiver festa no caderno, ela aparece aqui.</p></div>`;
