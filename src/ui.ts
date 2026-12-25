@@ -2,7 +2,7 @@ import { COLECOES, PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
 import { active, calmo, cfg, choose, create, erase, gravacao, persist, persistCfg, slots, type Save } from './save';
 import { pontos, relogio } from './medidas';
-import { BANCADA, agora } from './relogio';
+import { BANCADA, agora, lojaPedida } from './relogio';
 import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
@@ -16,7 +16,7 @@ import type { Album } from './album';
 import { saldoAlbum } from './premia';
 import type { Aba, Agenda } from './agenda';
 import type { Pose, Vitrine } from './vitrine';
-import { personagens, vestido } from './estojo';
+import { personagens, vestido, recebeItens } from './estojo';
 import { trazPintor } from './cosmeticos/pintor';
 import type { MeuCaderno } from './meu-caderno';
 import { saldoDe, type Recibo } from './paga';
@@ -91,6 +91,7 @@ export class UI {
   // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa
   vitrine: Vitrine | null = null; private semLoja = '';
   async abreVitrine(modo: 'loja' | 'colecao', id = '') {
+    if (lojaPedida && !active()) { this.garanteLivre(); recebeItens(active()!); persist(); } // bancada num aparelho sem jogo salvo: cria um, para ter com o que comprar
     const onde = this.screen; const [ok] = await Promise.all([trazPintor(), this.vitrine ? null : import('./vitrine').then(m => { this.vitrine ??= new m.Vitrine({ save: active, garante: () => { this.garanteLivre(); return active()!; }, grava: persist, pinta: () => { if (this.screen === 'vitrine') this.render(); }, muda: () => this.hk.changed(), pose: p => this.hk.pose(p), som: q => q === 'compra' ? sfx.nivel() : sfx.ui('ui_back') }); }, () => null)]);
     if (this.screen !== onde) return; if (!ok || !this.vitrine) { this.semLoja = modo; if (onde === 'home') this.render(); return; } this.semLoja = '';
     if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('home'); this.vitrine.skin = { ...(active()?.skin ?? PADRAO) }; this.show('vitrine'); this.vitrine.entra(modo, undefined, id); this.render();
