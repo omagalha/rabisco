@@ -1,0 +1,57 @@
+import { CONQUISTAS, conquista, resumo } from './conquistas';
+import { FASES } from './conquistas/tipos';
+import { MUNDOS } from './conteudo';
+import { curta, diaDe } from './desafios/datas';
+import { desafio } from './desafios/motor';
+import { pedra, visto } from './desenhos';
+import type { Economia, Origem, Transacao } from './economia/carteira';
+import { NIVEL_MAX, TITULOS, nivelDe } from './economia/niveis';
+import { pontos, relogio } from './medidas';
+import { economia, refDe } from './paga';
+import type { Save } from './save';
+import type { Skin } from './skins';
+// Meu Caderno: a ficha escolar do jogador, o extrato do Grafite e os títulos. Só carrega quando alguém abre. Lê o que está salvo; não muda nada.
+type Aba = 'ficha' | 'extrato' | 'titulos';
+const ABAS: readonly [Aba, string][] = [['ficha', 'Ficha'], ['extrato', 'Grafite'], ['titulos', 'Títulos']];
+const km = (m: number) => m >= 10000 ? `${pontos(m / 1000)} km` : m >= 1000 ? `${(Math.floor(m / 100) / 10).toString().replace('.', ',')} km` : `${Math.floor(m)} m`, horas = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${Math.floor(s)} s`;
+// Tudo que a ficha mostra, tirado do jogo salvo
+export function numeros(s: Save) {
+  const f = FASES.map(id => s.fases[id]), T = s.total, q = s.semFim, e = economia(s), d = s.desafios, C = d?.contas, dias = Object.values(d?.corridas ?? {}), max = (...n: (number | null | undefined)[]) => Math.max(0, ...n.map(v => v ?? 0)), feitas = f.filter(x => (x?.vitorias ?? 0) > 0);
+  return { metros: T.metros + (q?.metros ?? 0) + (e?.doDia.metros ?? 0), partidas: T.partidas + (q?.partidas ?? 0) + (e?.doDia.partidas ?? 0), tempo: T.tempo + (q?.segundos ?? 0) + (e?.doDia.tempo ?? 0), fases: feitas.length, estrelas: feitas.reduce((a, x) => a + x!.estrelas, 0), figurinhas: resumo(s.conquistas).obtidas,
+    combo: max(q?.combo, ...f.map(x => x?.combo), ...dias.map(x => x.combo)), precisao: max(q?.precisao, ...feitas.map(x => x!.precisao), ...dias.map(x => x.precisao)), recorde: q?.distancia ?? 0, desafios: (C?.diarias ?? 0) + (C?.semanais ?? 0) + (C?.eventos ?? 0), corridas: C?.corridas ?? 0, dias: C?.dias ?? 0, erros: T.erros + (q?.erros ?? 0), perfeitos: T.perfeitos };
+}
+// O bilhete da professora
+const bilhete = (n: ReturnType<typeof numeros>) => n.partidas < 3 ? 'Aluno novo. Já perguntou onde fica a saída.' : n.fases === FASES.length ? 'Terminou os três cadernos e pediu mais folha.' : n.recorde >= 3000 ? 'Foi até a margem e continuou.' : n.combo >= 60 ? 'Não para quieto. Nem deveria.' : n.erros > n.partidas * 4 ? 'Tropeça bastante. Levanta mais ainda.' : n.fases >= 5 ? 'Corre pelos corredores. E pelas paredes.' : 'Desenha na margem e foge da borracha.';
+const GRUPO: Partial<Record<Origem, string>> = { corrida: 'corridas', fase: 'fases', estrela: 'estrelas', caderno: 'cadernos', proeza: 'desafios de fase', figurinha: 'figurinhas', diario: 'desafios do dia', semanal: 'desafios da semana', dia: 'Corridas do Dia', evento: 'desafios de evento', antes: 'corridas antigas' };
+function oque(t: Transacao): string {
+  if (t.tipo === 'compensacao') return `Acerto de contas: ${GRUPO[t.origem] ?? t.origem}`; const id = t.ref.split('/').pop()!;
+  switch (t.origem) { case 'corrida': return refDe(t.ref); case 'fase': return `${refDe(t.ref)} vencida`; case 'estrela': return `${refDe(t.ref)}, mais uma estrela`; case 'caderno': return `Caderno ${MUNDOS.find(m => m.id === t.ref)?.ordem ?? ''} terminado`; case 'proeza': return `${refDe(t.ref)}, desafio da fase`; case 'figurinha': return `Figurinha: ${conquista(t.ref)?.nome ?? 'nova'}`; case 'dia': return 'Corrida do Dia terminada'; case 'diario': case 'semanal': case 'evento': return desafio(id)?.texto ?? 'Desafio'; default: return t.ref; }
+}
+export class MeuCaderno {
+  private aba: Aba = 'ficha';
+  constructor(private save: () => Save | null, private nome: (s: Skin) => string, private pinta: () => void) {}
+  entra() { this.aba = 'ficha'; }
+  act(a: string, v: string) { if (a === 'aba') { this.aba = v as Aba; this.pinta(); } }
+  html() {
+    const s = this.save(), e = s && economia(s); if (!s || !e) return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button></header></section><section class="pagina-a"><p class="nada">${s ? 'Este caderno foi salvo por uma versão mais nova do jogo.<br>Atualize a página para vê-lo.' : 'O caderno ainda está em branco.<br>Corra uma vez e ele ganha dono.'}</p></section></div>`;
+    const n = nivelDe(e.xp), corpo = this.aba === 'ficha' ? this.ficha(s) : this.aba === 'extrato' ? this.extrato(e) : this.titulos(n.nivel);
+    return `<div class="agenda aluno"><section class="cracha"><header><button data-a="home">Menu</button><h2>Meu Caderno</h2></header>
+      <div class="retrato"><canvas data-mini="${JSON.stringify(s.skin).replace(/"/g, '&quot;')}" width="220" height="230"></canvas><svg class="fita-c" viewBox="0 0 70 24" aria-hidden="true"><path d="M3 5L66 2L68 19L5 22z" fill="#f3e2a0" stroke="#d9c26a" stroke-width="1.5" opacity=".9"/></svg><span class="nota-n" aria-label="Nível ${n.nivel}">${n.nivel}</span></div>
+      <b class="quem-e">${this.nome(s.skin)}</b><em class="tit">${n.titulo}</em>
+      <div class="barra" role="img" aria-label="${pontos(n.tem)} de ${pontos(n.precisa)} de XP"><i style="--v:${n.parte}"></i></div><small>${n.precisa ? `${pontos(n.tem)} de ${pontos(n.precisa)} XP para o nível ${n.nivel + 1}` : `Último nível. ${pontos(e.xp)} XP ao todo`}</small>
+      <span class="bolsa">${pedra()}<b>${pontos(e.saldo)}</b> de Grafite</span></section>
+      <section class="pagina-a"><nav class="abas">${ABAS.map(([k, q]) => `<button data-a="perfil-aba:${k}" aria-pressed="${this.aba === k}">${q}</button>`).join('')}</nav>${corpo}</section></div>`;
+  }
+  private ficha(s: Save) {
+    const n = numeros(s), d = (nome: string, v: string) => `<div><span>${nome}</span><b>${v}</b></div>`;
+    return `<div class="campos">${d('Distância total', km(n.metros))}${d('Corridas', pontos(n.partidas))}${d('Tempo jogado', horas(n.tempo))}${d('Fases vencidas', `${n.fases} de ${FASES.length}`)}${d('Estrelas', `${n.estrelas} de ${FASES.length * 3}`)}${d('Figurinhas', `${n.figurinhas} de ${CONQUISTAS.length}`)}${d('Maior combo', String(n.combo))}${d('Melhor precisão', n.precisao ? n.precisao + '%' : '–')}${d('Recorde sem fim', n.recorde ? `${pontos(n.recorde)} m` : '–')}${d('Desafios feitos', pontos(n.desafios))}${d('Corridas do Dia', pontos(n.corridas))}${d('Dias jogados', pontos(n.dias))}</div><p class="obs-p"><small>Observações da professora</small>${bilhete(n)}</p>${n.fases >= 5 ? `<svg class="aprovado" viewBox="-70 -28 140 56" aria-hidden="true"><path d="M-64 -22Q0 -26 64 -21Q67 0 63 22Q0 25 -63 21Q-67 0 -64 -22z" fill="none" stroke="#d6322c" stroke-width="4"/><text text-anchor="middle" y="11" font-family="Caveat Brush" font-size="30" fill="#d6322c">${n.fases === 15 ? 'APROVADO' : 'VISTO'}</text></svg>` : ''}`;
+  }
+  private extrato(e: Economia) {
+    const h = [...e.historico].reverse(), A = Object.values(e.antigas), n = A.reduce((a, q) => a + q![0], 0), g = A.reduce((a, q) => a + q![1], 0);
+    if (!h.length) return `<p class="nada">Nada anotado ainda.<br>Toda corrida de verdade rende alguma coisa.</p>`;
+    return `<div class="rola extrato"><ul>${h.map(t => `<li><small>${curta(diaDe(t.quando))}</small><span>${oque(t)}</span><i>${t.xp ? `${pontos(t.xp)} XP` : ''}</i><b>${t.grafite ? `${t.grafite > 0 ? '+' : '−'}${pontos(Math.abs(t.grafite))}` : ''}</b></li>`).join('')}${n ? `<li class="velhas"><small></small><span>Antes disso, ${pontos(n)} ${n === 1 ? 'anotação' : 'anotações'}</span><i></i><b>${g < 0 ? '−' : '+'}${pontos(Math.abs(g))}</b></li>` : ''}</ul></div><p class="margem">Ganho até hoje: ${pontos(e.ganho)}. O Grafite não vence e só se ganha correndo.</p>`;
+  }
+  private titulos(nivel: number) {
+    return `<ol class="titulos">${TITULOS.map(([ate, nome], i) => { const de = i ? TITULOS[i - 1][0] + 1 : 1, eh = nivel >= de && nivel <= ate, ja = nivel > ate; return `<li class="${eh ? 'eh' : ja ? 'ja' : ''}">${visto(ja || eh)}<b>${nome}</b><small>${de === ate ? `nível ${ate}` : `${de} a ${ate}`}</small></li>`; }).join('')}</ol><p class="margem">Nível é tempo de estrada. Não deixa ninguém mais rápido${nivel >= NIVEL_MAX ? ', e você já sabe disso' : ''}.</p>`;
+  }
+}

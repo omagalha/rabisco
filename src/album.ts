@@ -1,6 +1,8 @@
 import { cartaz, manda } from './cartaz';
 import { cartoes, conquista, resumo, type Cartao, type Categoria, type Raridade } from './conquistas';
 import { COR, RARO, figurinha } from './figurinhas';
+import { pedra } from './desenhos';
+import { GRAFITE, XP } from './economia/tabela';
 import { pontos, relogio } from './medidas';
 import { viu } from './premia';
 import type { Save } from './save';
@@ -50,7 +52,7 @@ export class Album {
   private detalhe(c: Cartao) {
     const seg = c.oculta && !c.desbloqueada, pc = c.meta ? c.progresso! / c.meta : 0;
     return `<button class="veu" data-a="album-fecha" aria-label="Fechar"></button><section class="solta ficha-fig"><div class="grande ${c.desbloqueada ? '' : 'falta'}">${figurinha(c.id, c.raridade, seg)}</div><div class="texto">
-        <small>${seg ? 'Secreta' : `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>${c.oculta ? ' secreta' : ''}`}</small><h2>${seg ? 'Desconhecida' : c.nome}</h2><p>${seg ? 'Só aparece quando acontece. Às vezes, sem querer.' : c.descricao}</p>
+        <small>${seg ? 'Secreta' : `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>${c.oculta ? ' secreta' : ''}<span class="vale">${pedra()}${GRAFITE.figurinha[c.raridade]} e ${XP.figurinha[c.raridade]} XP</span>`}</small><h2>${seg ? 'Desconhecida' : c.nome}</h2><p>${seg ? 'Só aparece quando acontece. Às vezes, sem querer.' : c.descricao}</p>
         ${seg ? '' : c.desbloqueada ? `<p class="quando">${c.historica ? `Reconhecida em ${data(c.obtidaEm!)}, pelo que já estava salvo.` : `Colada em ${data(c.obtidaEm!)}.`}</p>` : c.meta! > 1 ? `<div class="avanco"><i style="--v:${pc}"></i><span>${conta(c)}</span></div>` : '<p class="quando">Ainda não colada.</p>'}
         ${this.recado ? `<p class="recado">${this.recado}</p>` : ''}</div>
       <footer><button data-a="album-fecha">Fechar</button>${c.desbloqueada ? '<button class="tinta" data-a="album-levar"><b>Compartilhar</b></button>' : ''}</footer></section>`;

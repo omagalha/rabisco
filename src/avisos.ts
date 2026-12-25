@@ -9,6 +9,7 @@ let arte: Arte | null = null; export const trazArte = () => import('./figurinhas
 const UMA = 2600, SOLO = 3;
 interface Cartaz { id: string; nome: string; raridade: Raridade | null; sub: string; arte?: string; vai?: string } // vai: divisória dos desafios, em vez do álbum
 const CARIMBO = (cor: string, s: string) => `<svg class="figura" viewBox="0 0 132 132" aria-hidden="true"><path d="M16 38Q66 30 117 37Q121 66 116 96Q66 103 17 97Q12 66 16 38z" fill="#fffdf6" stroke="${cor}" stroke-width="6"/><path d="M25 47Q66 41 108 46Q111 66 107 87Q66 93 26 88Q22 66 25 47z" fill="none" stroke="${cor}" stroke-width="2.4"/><text x="66" y="79" text-anchor="middle" font-family="Caveat Brush" font-size="${s.length > 6 ? 25 : 34}" fill="${cor}">${s}</text></svg>`;
+const NIVEL = (n: number) => `<svg class="figura" viewBox="0 0 132 132" aria-hidden="true"><g fill="#1c1c22"><circle cx="20" cy="34" r="6"/><circle cx="113" cy="26" r="4"/><circle cx="118" cy="102" r="7"/><circle cx="28" cy="110" r="4"/></g><path d="M66 14Q112 16 117 64T68 118Q18 116 15 66T66 14z" fill="#fffdf6" stroke="#d6322c" stroke-width="6"/><path d="M66 25Q102 26 106 65T67 107Q28 106 26 66T66 25z" fill="none" stroke="#d6322c" stroke-width="2.4"/><text x="66" y="${n > 99 ? 82 : 86}" text-anchor="middle" font-family="Caveat Brush" font-size="${n > 99 ? 48 : 60}" fill="#d6322c">${n}</text></svg>`;
 const ONDE = { diario: ['Desafio de hoje', 'hoje', '#d6322c'], semanal: ['Desafio da semana', 'semana', '#2468b0'], evento: ['Desafio do evento', 'evento', '#7a3fbf'], dia: ['Você terminou a', 'corrida', '#2f8a48'] } as const;
 export class Avisos {
   private fila: Cartaz[] = []; private t = 0; private onde: string | null = null;
@@ -26,13 +27,15 @@ export class Avisos {
     if (s.completou) F.unshift({ id: '', nome: 'Página de hoje completa', raridade: null, sub: 'Os três desafios do dia', arte: CARIMBO('#d6322c', 'NOTA 10'), vai: 'hoje' }); else if (resto) F.push({ id: '', nome: `${resto} desafios de uma vez`, raridade: null, sub: 'Todos feitos', arte: CARIMBO('#d6322c', 'FEITO'), vai: ONDE[s.feitos[0].onde][1] });
     this.fila = [...F, ...this.fila].slice(0, 5);
   }
+  // Título novo vem antes de tudo. Subir de nível sem trocar de título não gera papelzinho: o carimbo no resultado já conta
+  titulo(nivel: number, nome: string) { this.fila = [{ id: '', nome, raridade: null, sub: `Título novo, nível ${nivel}`, arte: NIVEL(nivel), vai: 'perfil' }, ...this.fila].slice(0, 5); }
   // Só anda nas telas de descanso. Em qualquer outra, some e espera
-  tela(s: string) { const pode = s === 'end' || s === 'fimsf' || s === 'fimdia' || s === 'home'; if (!pode) { if (s === 'caderno') this.esconde(); else this.limpa(); this.onde = null; return; } if (this.onde === s) return; this.onde = s; this.el.dataset.s = s; if (this.fila.length) { clearTimeout(this.t); this.t = window.setTimeout(() => this.proximo(true), s === 'home' ? 500 : 1000); } }
+  tela(s: string) { const pode = s === 'end' || s === 'fimsf' || s === 'fimdia' || s === 'home'; if (!pode) { if (s === 'caderno' || s === 'acerto') this.esconde(); else this.limpa(); this.onde = null; return; } if (this.onde === s) return; this.onde = s; this.el.dataset.s = s; if (this.fila.length) { clearTimeout(this.t); this.t = window.setTimeout(() => this.proximo(true), s === 'home' ? 500 : 1000); } }
   limpa() { this.fila.length = 0; this.esconde(); }
   private esconde() { clearTimeout(this.t); this.el.hidden = true; this.el.innerHTML = ''; }
   private proximo(primeiro = false) {
     const c = this.fila.shift(); if (!c) { this.esconde(); return; }
-    this.el.hidden = false; this.el.innerHTML = `<button class="papelzinho" data-fig="${c.id}" ${c.vai ? `data-vai="${c.vai}"` : ''} aria-label="${c.sub}: ${c.nome}. Abrir ${c.vai ? 'os desafios' : 'o álbum'}"><span class="cola">${c.arte ? c.arte : c.raridade && arte ? arte.figurinha(c.id, c.raridade) : PILHA}</span><span class="diz ${c.nome.length > 24 ? 'longo' : ''}"><small>${c.sub}</small><b>${c.nome}</b>${c.raridade ? `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>` : ''}</span></button>`;
+    this.el.hidden = false; this.el.innerHTML = `<button class="papelzinho" data-fig="${c.id}" ${c.vai ? `data-vai="${c.vai}"` : ''} aria-label="${c.sub}: ${c.nome}. Abrir ${c.vai === 'perfil' ? 'Meu Caderno' : c.vai ? 'os desafios' : 'o álbum'}"><span class="cola">${c.arte ? c.arte : c.raridade && arte ? arte.figurinha(c.id, c.raridade) : PILHA}</span><span class="diz ${c.nome.length > 24 ? 'longo' : ''}"><small>${c.sub}</small><b>${c.nome}</b>${c.raridade ? `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>` : ''}</span></button>`;
     if (c.raridade || c.arte) setTimeout(() => { if (this.el.hidden) return; if (c.raridade) sfx.conquista(primeiro ? 1 : .6); else sfx.carimbo(); }, calmo() ? 0 : 170); // junto com o carimbo
     this.t = window.setTimeout(() => this.proximo(), UMA + (this.fila.length ? 0 : 900));
   }

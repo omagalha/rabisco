@@ -14,6 +14,8 @@ export function estrela(cheia: boolean, s = 1) {
   return `<svg class="estrela ${cheia ? 'on' : ''}" viewBox="0 0 48 48" aria-hidden="true">${cheia ? `<clipPath id="e${s}"><path d="${d}"/></clipPath>${t(d, VERM, 0, '#f0564d')}<g clip-path="url(#e${s})">${t(h, VERM, 3.4)}</g>` : ''}${t(d, cheia ? TINTA : '#b5af9f', cheia ? 3 : 2.4, 'none', cheia ? '' : 'stroke-dasharray="5 5"')}</svg>`;
 }
 export const estrelas = (n: number, de = 3, s = 1) => `<span class="estrelas" role="img" aria-label="${n} de ${de} estrelas">${Array.from({ length: de }, (_, i) => estrela(i < n, s * 10 + i)).join('')}</span>`;
+// Grafite: uma lasca de ponta de lápis. É a moeda do jogo em todas as telas
+export const pedra = () => `<svg class="pedra" viewBox="0 0 30 30" aria-hidden="true">${t('M4 19L9 7L18 3L26 11L25 21L15 27L6 25z', TINTA, 2.4, '#5a5962')}${t('M9 7L14 14L26 11M14 14L15 27M14 14L4 19', '#25242b', 1.5)}<path d="M10 8L17 5L22 10L14 12z" fill="#a9a8b2"/>${t('M7 19l4 -3M8 22l4 -3', '#8d8c97', 1.4)}</svg>`;
 export const cadeado = (aberto = false) => `<svg class="cadeado ${aberto ? 'abre' : ''}" viewBox="0 0 48 56" aria-hidden="true"><g class="arco">${t('M14 27Q12 7 24 7T35 26', GRAF, 4.5)}</g>${t('M8 26Q24 23 40 26Q42 38 40 50Q24 53 8 50Q6 38 8 26z', GRAF, 3.4, '#ece5d2')}${t('M24 34v8', GRAF, 4.4)}</svg>`;
 export const visto = (sim: boolean) => `<svg class="visto" viewBox="0 0 30 30" aria-hidden="true">${t('M5 7Q14 5 24 6Q25 15 24 25Q14 26 6 25Q4 15 5 7z', sim ? TINTA : '#b5af9f', 2.4)}${sim ? t('M8 14L14 22L28 3', VERM, 4.4) : ''}</svg>`;
 // Dificuldade em pontas de lápis

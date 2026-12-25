@@ -5,8 +5,10 @@ import { vigente, type Vigente } from './desafios/eventos';
 import { COMPLETO, CORREU, FESTA, JOGOU, desafio, sequencia } from './desafios/motor';
 import { pistaDoDia, receita } from './desafios/percurso';
 import { DIF, type EstadoDesafios, type Item } from './desafios/tipos';
-import { estrela, pontas, visto } from './desenhos';
+import { estrela, pedra, pontas, visto } from './desenhos';
+import { GRAFITE } from './economia/tabela';
 import { pontos, relogio } from './medidas';
+import { saldoDe } from './paga';
 import { agora } from './relogio';
 import type { Save } from './save';
 // A central de desafios: cinco divisórias de um caderno. Só carrega quando alguém abre. Lê o estado pronto; não decide nada.
@@ -17,6 +19,7 @@ const num = (v: number, u?: string) => u === 'm' ? v >= 1000 ? `${(Math.floor(v 
 const feito = `<svg class="carimbado" viewBox="-60 -26 120 52" aria-hidden="true"><path d="M-54 -20Q0 -24 54 -19Q57 0 53 20Q0 23 -53 19Q-57 0 -54 -20z" fill="none" stroke="${VERM}" stroke-width="4"/><text text-anchor="middle" y="11" font-family="Caveat Brush" font-size="31" fill="${VERM}">FEITO</text></svg>`;
 const lapis = `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 26L8 17L22 3L27 8L13 22z" fill="#ffd440" stroke="${TINTA}" stroke-width="2.2" stroke-linejoin="round"/><path d="M4 26L6 21.500L9 24z" fill="${TINTA}"/></svg>`, festa = `<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.500" fill="none" stroke="#7a3fbf" stroke-width="2.6"/><path d="M15 8v14M8 15h14M10 10l10 10M20 10L10 20" stroke="#7a3fbf" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
+const vale = (id: string) => id[0] === 'd' ? 'diario' as const : id[0] === 's' ? 'semanal' as const : 'evento' as const, bolsa = (n: number) => `<button class="bolsa" data-a="perfil" aria-label="${n} de Grafite. Abrir Meu Caderno">${pedra()}<b>${pontos(n)}</b><small>de Grafite</small></button>`;
 export class Agenda {
   private aba: Aba = 'hoje'; private mes = ''; private recado = ''; private foto: Promise<Blob | null> | null = null;
   constructor(private save: () => Save | null, private pinta: () => void) {}
@@ -31,12 +34,12 @@ export class Agenda {
     const h = this.h; if (!h) return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button></header></section><section class="pagina-a"><p class="nada">Estes desafios foram salvos por uma versão mais nova do jogo.<br>Atualize a página para vê-los.</p></section></div>`;
     const { e, dia } = h, v = vigente(dia), n = (l: Item[]) => `${l.filter(i => i.feito).length}/${l.length}`, conta: Record<Aba, string> = { hoje: n(e.hoje.itens), semana: n(e.semana.itens), corrida: e.corridas[dia]?.chegadas ? visto(true) : '', evento: v ? n(e.eventos[v.chave] ?? []) : '', calendario: '' };
     const corpo = this.aba === 'hoje' ? this.hoje(e, dia) : this.aba === 'semana' ? this.semana(e, dia) : this.aba === 'corrida' ? this.corrida(e, dia, v) : this.aba === 'evento' ? this.evento(e, dia, v) : this.calendario(e, dia);
-    return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button><h2>Desafios</h2></header><nav>${ABAS.map(([k, nome]) => `<button data-a="agenda-aba:${k}" aria-pressed="${this.aba === k}"><span>${nome}</span><small>${conta[k]}</small></button>`).join('')}</nav></section><section class="pagina-a a-${this.aba}">${corpo}</section></div>`;
+    return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button><h2>Desafios</h2></header><nav>${ABAS.map(([k, nome]) => `<button data-a="agenda-aba:${k}" aria-pressed="${this.aba === k}"><span>${nome}</span><small>${conta[k]}</small></button>`).join('')}</nav>${bolsa(saldoDe(this.save())?.grafite ?? 0)}</section><section class="pagina-a a-${this.aba}">${corpo}</section></div>`;
   }
   // Uma tarefa: caixinha, texto, risco de grafite, pontas de lápis para a dificuldade. Tocar leva aonde ela se faz
   private tarefa(i: Item, k: number) {
     const d = desafio(i.id); if (!d) return ''; const sim = !!i.feito, vai = d.grupo === 'dia' ? 'agenda-aba:corrida' : d.grupo === 'infinito' ? 'semfim' : d.grupo === 'pessoa' ? 'skin' : 'mundos', melhor = d.tipo === 'corrida' && d.meta > 1;
-    return `<button class="tarefa ${sim ? 'sim' : ''}" style="--i:${k}" data-a="${sim ? 'nada' : vai}" aria-label="${d.texto}. ${DIF[d.dif]}. ${sim ? 'Feito' : `${num(i.n, d.unidade)} de ${num(d.meta, d.unidade)}`}">${visto(sim)}<span class="oque"><b>${d.texto}</b>${sim ? '' : `<span class="risco"><i style="--v:${Math.min(1, i.n / d.meta)}"></i></span><small>${d.meta === 1 ? 'Ainda não' : `${melhor ? 'Melhor: ' : ''}${num(i.n, d.unidade)} de ${num(d.meta, d.unidade)}`}</small>`}</span>${sim ? feito : `<span class="nivel">${pontas(d.dif, 3)}<small>${DIF[d.dif]}</small></span>`}</button>`;
+    return `<button class="tarefa ${sim ? 'sim' : ''}" style="--i:${k}" data-a="${sim ? 'nada' : vai}" aria-label="${d.texto}. ${DIF[d.dif]}, vale ${GRAFITE[vale(d.id)][d.dif]} de Grafite. ${sim ? 'Feito' : `${num(i.n, d.unidade)} de ${num(d.meta, d.unidade)}`}">${visto(sim)}<span class="oque"><b>${d.texto}</b>${sim ? '' : `<span class="risco"><i style="--v:${Math.min(1, i.n / d.meta)}"></i></span><small>${d.meta === 1 ? 'Ainda não' : `${melhor ? 'Melhor: ' : ''}${num(i.n, d.unidade)} de ${num(d.meta, d.unidade)}`}</small>`}</span>${sim ? feito : `<span class="nivel">${pontas(d.dif, 3)}<small class="vale">${pedra()}${GRAFITE[vale(d.id)][d.dif]}</small></span>`}</button>`;
   }
   private hoje(e: EstadoDesafios, dia: Dia) {
     const n = e.hoje.itens.filter(i => i.feito).length, s = sequencia(e.contas, dia), nome = SEMANA[semanaEm(dia)];
@@ -47,7 +50,7 @@ export class Agenda {
   }
   private corrida(e: EstadoDesafios, dia: Dia, v: Vigente | null) {
     const r = receita(dia, v?.evento.corrida), m = e.corridas[dia], b = m?.melhor, q = (val: string, n: string) => `<div><b>${val}</b><span>${n}</span></div>`;
-    return `<header class="topo-a"><h2>Corrida do Dia</h2><small>${curta(dia)} · acaba em ${falta(ateMeiaNoite(dia, agora()))}</small></header><p class="sobre">${v?.evento.corrida ? `Percurso especial: ${v.evento.nome}. ` : ''}A mesma pista para todo mundo, até a meia-noite. ${['Tranquila', 'Média', 'Difícil'][r.dificuldade - 1]}, ${Math.round(planta(dia, v).metros / 10) * 10} m.</p>${planta(dia, v).svg}
+    return `<header class="topo-a"><h2>Corrida do Dia</h2><small>${curta(dia)} · acaba em ${falta(ateMeiaNoite(dia, agora()))}</small></header><p class="sobre">${v?.evento.corrida ? `Percurso especial: ${v.evento.nome}. ` : ''}A mesma pista para todo mundo, até a meia-noite. ${['Tranquila', 'Média', 'Difícil'][r.dificuldade - 1]}, ${Math.round(planta(dia, v).metros / 10) * 10} m.${m?.chegadas ? '' : ` <span class="vale">A primeira chegada vale ${pedra()}${GRAFITE.corridaDoDia}</span>`}</p>${planta(dia, v).svg}
       <div class="seis">${q(m?.tempo ? relogio(m.tempo) : '–', 'Melhor tempo')}${q(m?.pontos ? pontos(m.pontos) : '–', 'Maior pontuação')}${q(m?.precisao ? m.precisao + '%' : '–', 'Precisão')}${q(m?.combo ? String(m.combo) : '–', 'Maior combo')}${q(String(m?.tentativas ?? 0), m?.tentativas === 1 ? 'Tentativa' : 'Tentativas')}${q(b ? pontos(b.pontos) : m ? `${m.pct}%` : '–', b ? 'Recorde da pista' : 'Mais longe')}</div>
       <footer>${b ? '<button data-a="agenda-levar">Compartilhar</button>' : ''}<span class="recado">${this.recado}</span><button class="tinta verm" data-a="correr-dia"><b>${m ? 'Correr de novo' : 'Correr'}</b></button></footer>`;
   }

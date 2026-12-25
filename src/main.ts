@@ -26,6 +26,7 @@ import { fimSemFim, novoSemFim, registraSemFim } from './infinito/registro';
 import { resultado } from './resultado';
 import { Avisos } from './avisos';
 import { premia } from './premia';
+import { economia, recebe, type Corrida as Paga } from './paga';
 import { provas } from './conquistas/provas';
 import type { Corrida } from './conquistas/tipos';
 import type { Skin } from './skins';
@@ -69,22 +70,26 @@ const ui = new UI($('ui'), {
   changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') game.troca(hexOf(ui.skin)); },
   pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => avisos.tela(s),
 });
-const avisos = new Avisos($('aviso'), id => { void ui.abreAlbum(id); }, aba => { void ui.abreAgenda(aba as 'hoje'); });
+const avisos = new Avisos($('aviso'), id => { void ui.abreAlbum(id); }, aba => { if (aba === 'perfil') void ui.abrePerfil(); else void ui.abreAgenda(aba as 'hoje'); });
 // Jogo salvo aberto: o que ele já prova vira figurinha, num recado só
-function reconhece() { const s = active(); veste(); if (!s || !oficial) return; const antes = s.conquistas, n = premia(s); if (s.conquistas !== antes) persist(); avisos.poe(n, true); }
+function reconhece() { const s = active(); veste(); if (!s || !oficial) return; const antes = s.conquistas, n = premia(s), tinha = !!s.economia; economia(s); if (s.conquistas !== antes || !tinha || (s.economia?.acerto && !s.economia.acerto.visto)) persist(); if (!s.economia?.acerto || s.economia.acerto.visto) avisos.poe(n, true); } // o acerto de contas já fala das figurinhas
 // Fim de corrida: chamado depois de atualizar as marcas e antes de gravar
 function ganha(c: Omit<Corrida, 'registrada' | 'skin'>) { const s = active(); if (s && oficial) avisos.poe(premia(s, { ...c, registrada: true, skin: traje ?? undefined })); }
+// Grafite e XP: por último, com as marcas, os desafios e as figurinhas já no lugar. Vai tudo na mesma gravação
+function rendeu(q: Omit<Paga, 'id' | 'dia' | 'limpo'>) { const s = active(); if (!s || !oficial) return null; const r = recebe(s, { ...q, id: corridaId, dia: hoje, limpo: provar(q.r.metros).limpo }); if (r && r.depois.titulo !== r.antes.titulo) avisos.titulo(r.depois.nivel, r.depois.titulo); return r; }
+let corridaId = '';
 // Desafios: contam ao fim de qualquer corrida de verdade. Quem larga no meio ainda soma o que fez (saltos, metros), mas não prova façanha nem conta como partida
 const conta = (q: Omit<Fim, 'dia' | 'sequencia' | 'limpo' | 'skin'>) => { const s = active(); if (!s || !oficial) return null; const r = desafia(s, { ...q, dia: hoje, sequencia: game.sequencia, limpo: provar(q.r.metros).limpo, skin: traje }); avisos.missoes(r); return r; };
 function largou() {
   if (mode !== 'pause' || !partida || partida.ensaio || partida.modo === LABORATORIO || game.over || game.tempo < 1) return; const inf = partida.modo === INFINITO, r = inf ? fimSemFim(game, '') : resultado(game);
-  if (conta({ modo: inf ? 'infinito' : partida.modo === CORRIDA_DO_DIA ? 'dia' : 'campanha', fase: partida.fase?.id, concluiu: false, largou: true, r })) { ganha({ modo: 'diario', resultado: { ...r, fim: 'parou' } }); persist(); }
+  const m = inf ? 'infinito' : partida.modo === CORRIDA_DO_DIA ? 'dia' : 'campanha';
+  if (conta({ modo: m, fase: partida.fase?.id, concluiu: false, largou: true, r })) { ganha({ modo: 'diario', resultado: { ...r, fim: 'parou' } }); rendeu({ modo: m, fase: partida.fase?.id, concluiu: false, largou: true, r }); persist(); }
 }
 // Evento no ar: o enfeite do fundo baixa só nesse período
 let vestido = ''; function veste() { const e = vigente(diaDe(hora()))?.evento.enfeite ?? ''; if (e === vestido) return; vestido = e; if (!e) { view.enfeite = null; return; } void import('./enfeites').then(m => { if (vestido === e) view.enfeite = m.enfeite(e); }, () => { vestido = ''; }); }
 const sonsDe = (e: number | undefined) => { if (e === 1 || e === 2) trazer(e); }; // os sons de cada caderno chegam junto com ele
 function corre(P: Partida) {
-  largou(); { const s = active(); hoje = (s && emDia(s)?.dia) || diaDe(hora()); if (P.dia) hoje = P.dia; } veste();
+  largou(); { const s = active(); hoje = (s && emDia(s)?.dia) || diaDe(hora()); if (P.dia) hoje = P.dia; if (s && oficial) economia(s); corridaId = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); } veste();
   if (P.modo === CAMPANHA) sonsDe(P.pista.estilo); else trazer(0); partida = P; traje = { ...ui.skin }; sfx.recomeca(); passaFolha(); usarTemas(P.pista.temas ?? [0]); start(new Game(false, P.aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end, P.modo === INFINITO ? active()?.semFim?.distancia ?? 0 : 0); tutorial.comeca(P.aula);
 }
 // Modo sem fim: a próxima pista é escolhida antes da hora, para os papéis dela já estarem desenhados quando a corrida começar.
@@ -93,11 +98,11 @@ let proxSemente = sementeNova(), voltas = 0, girou = -1e9;
 const pronta = (s: string) => temasDa(s).every(temaPronto);
 function sementeCom(t: Set<number>) { for (let i = 0; i < 400; i++) { const s = sementeNova(); if (temasDa(s).every(q => t.has(q))) return s; } return sementeNova(); }
 function finishSemFim() {
-  mode = 'end'; hud.hidden = true; if (game.over) sfx.derrota(); fimT = time; const s = partida!.ensaio ? null : active(), r = fimSemFim(game, partida!.semente!), reg = s ? registraSemFim(s.semFim ??= novoSemFim(), r) : null; if (s) { conta({ modo: 'infinito', concluiu: false, r }); ganha({ modo: 'infinito', resultado: { ...r, sequencia: game.sequencia, ...provar(r.metros) } }); persist(); } if (game.tutDone) fimDaAula();
-  proxSemente = voltas % 3 ? sementeCom(new Set(partida!.pista.temas)) : sementeNova(); usarTemas([...new Set([...partida!.pista.temas!, ...temasDa(proxSemente)])]); ui.fimSemFim({ r, reg });
+  mode = 'end'; hud.hidden = true; if (game.over) sfx.derrota(); fimT = time; const s = partida!.ensaio ? null : active(), r = fimSemFim(game, partida!.semente!), reg = s ? registraSemFim(s.semFim ??= novoSemFim(), r) : null; let ganhou = null; if (s) { conta({ modo: 'infinito', concluiu: false, r }); ganha({ modo: 'infinito', resultado: { ...r, sequencia: game.sequencia, ...provar(r.metros) } }); ganhou = rendeu({ modo: 'infinito', concluiu: false, antes: reg!.primeira ? 0 : reg!.antes.distancia, r }); persist(); } if (game.tutDone) fimDaAula();
+  proxSemente = voltas % 3 ? sementeCom(new Set(partida!.pista.temas)) : sementeNova(); usarTemas([...new Set([...partida!.pista.temas!, ...temasDa(proxSemente)])]); ui.fimSemFim({ r, reg, ganhou });
 }
 function finishDia() {
-  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const r = resultado(game), s = active(), saldo = conta({ modo: 'dia', concluiu: r.fim === 'win', r }); if (s && oficial) { ganha({ modo: 'diario', resultado: r }); persist(); } if (game.tutDone) fimDaAula(); ui.fimDia({ r, dia: partida!.dia!, saldo });
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const r = resultado(game), s = active(), saldo = conta({ modo: 'dia', concluiu: r.fim === 'win', r }), m = saldo?.marca; let ganhou = null; if (s && oficial) { ganha({ modo: 'diario', resultado: r }); ganhou = rendeu({ modo: 'dia', concluiu: r.fim === 'win', primeira: r.fim === 'win' && m?.agora.chegadas === 1, antes: m?.antes?.pontos ?? 0, r }); persist(); } if (game.tutDone) fimDaAula(); ui.fimDia({ r, dia: partida!.dia!, saldo, ganhou });
 }
 // Retomada: três riscos rápidos com o mundo parado, e só então a corrida e os gestos voltam
 let voltaT = 0, voltaN = 0;
@@ -118,7 +123,7 @@ function pintaMinis() {
   for (const c of l) { const k = c.dataset.mini!; if (!MINIS.has(k)) { if (nova) break; nova = true; } const m = miniatura(k), e = Math.min(c.width / m.width, c.height / m.height) * 1.16; c.getContext('2d')!.drawImage(m, (c.width - m.width * e) / 2, c.height - m.height * e * .98, m.width * e, m.height * e); c.dataset.ok = '1'; }
 }
 // Um som por toque: confirmar, voltar, virar página (abrir outra tela) ou clique simples
-const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { correr: 'ui_confirm', encerrar: 'ui_confirm', semfim: 'page_turn', album: 'page_turn', desafios: 'page_turn', 'agenda-aba': 'page_turn', 'agenda-mes': 'page_turn', 'agenda-levar': 'ui_confirm', 'correr-dia': 'ui_confirm', 'album-virar': 'page_turn', 'album-sec': 'page_turn', 'album-fecha': 'ui_back', 'album-levar': 'ui_confirm', virar: 'page_turn', jogar: 'ui_confirm', continuar: 'ui_confirm', resultado: 'ui_confirm', mundos: 'page_turn', mundo: 'page_turn', mapa: 'page_turn', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
+const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { correr: 'ui_confirm', encerrar: 'ui_confirm', semfim: 'page_turn', album: 'page_turn', perfil: 'page_turn', 'perfil-aba': 'page_turn', 'acerto-ok': 'ui_confirm', desafios: 'page_turn', 'agenda-aba': 'page_turn', 'agenda-mes': 'page_turn', 'agenda-levar': 'ui_confirm', 'correr-dia': 'ui_confirm', 'album-virar': 'page_turn', 'album-sec': 'page_turn', 'album-fecha': 'ui_back', 'album-levar': 'ui_confirm', virar: 'page_turn', jogar: 'ui_confirm', continuar: 'ui_confirm', resultado: 'ui_confirm', mundos: 'page_turn', mundo: 'page_turn', mapa: 'page_turn', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
 $('ui').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); sfx.calaConclusao(); if (b) sfx.ui(SOM[b.dataset.a?.split(':')[0] ?? ''] ?? 'ui_click'); }, true);
 
 // Página inicial: o stick corre numa pista vazia e faz manobras de vez em quando
@@ -139,10 +144,10 @@ function idleMoves() {
 function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; silencia(); game.esquece(); hud.hidden = true; ui.show('pause'); } }
 function finish() {
   if (partida?.modo === INFINITO) { finishSemFim(); return; } if (partida?.modo === CORRIDA_DO_DIA) { finishDia(); return; }
-  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => faseAberta(q, prog)).length, livros = MUNDOS.filter(m => mundoAberto(m, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => faseAberta(q, prog))[antes] ?? null, caderno = MUNDOS.filter(m => mundoAberto(m, prog))[livros] ?? null; if (caderno) { sonsDe(caderno.estilo); void abreMundo(caderno.id).catch(() => null); }
-  if (s && reg) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; if (partida?.modo === CAMPANHA) conta({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, estrelas: reg.concluiu ? reg.estrelas : 0, r }); if (partida?.modo === CAMPANHA) ganha({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, resultado: r }); persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => faseAberta(q, prog)).length, livros = MUNDOS.filter(m => mundoAberto(m, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => faseAberta(q, prog))[antes] ?? null, caderno = MUNDOS.filter(m => mundoAberto(m, prog))[livros] ?? null; if (caderno) { sonsDe(caderno.estilo); void abreMundo(caderno.id).catch(() => null); } let ganhou = null;
+  if (s && reg) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; if (partida?.modo === CAMPANHA) conta({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, estrelas: reg.concluiu ? reg.estrelas : 0, r }); if (partida?.modo === CAMPANHA) ganha({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, resultado: r }); if (partida?.modo === CAMPANHA) ganhou = rendeu({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, primeira: reg.primeira, antes: reg.antes, r }); persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
   if (g.tutDone) fimDaAula(); const prox = reg?.concluiu ? lista[lista.indexOf(f) + 1] : null; if (prox) usarTemas([...g.level.temas, ...pista(prox).temas!]); // já vai preparando a próxima
-  ui.end({ r, reg, fase: f, liberou, caderno }); if (ui.screen === 'caderno') sfx.conclusao(mundoDe(f.mundo)?.estilo ?? 0, view.calmo);
+  ui.end({ r, reg, fase: f, liberou, caderno, ganhou }); if (ui.screen === 'caderno') sfx.conclusao(mundoDe(f.mundo)?.estilo ?? 0, view.calmo);
 }
 function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; persist(); } }
 $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
@@ -201,7 +206,7 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
   if (mode !== 'boot' && ++quadro % (mode === 'play' ? 30 : 5) === 0) preparar(); // as outras páginas, ou um nível novo, são desenhadas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1); { const l = mode === 'play' && !document.hidden ? game.lapisPerto() : null; rolar(l?.qual ?? null, l?.perto); }
   if (mode === 'boot') { abre(dt); return; }
-  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(lab ? 'lab' : 'home'); if (ui.screen === 'mapa' || ui.screen === 'mundos' || ui.screen === 'lab' || ui.screen === 'semfim' || ui.screen === 'album' || ui.screen === 'desafios') return; view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
+  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(lab ? 'lab' : 'home'); if (ui.screen === 'mapa' || ui.screen === 'mundos' || ui.screen === 'lab' || ui.screen === 'semfim' || ui.screen === 'album' || ui.screen === 'desafios') return; if (ui.screen === 'perfil') { pintaMinis(); return; } view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
   if (mode === 'play') {
     if (tutorial.update(game, dt) || (game.tutDone && game.over === 'win')) fimDaAula();
     if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo

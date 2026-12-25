@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.19.0",
+  "version": "0.20.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -13,6 +13,7 @@
     "folga": "node tools/folga.mjs",
     "conquistas": "node tools/conquistas.mjs",
     "desafios": "node tools/desafios.mjs",
+    "economia": "node tools/economia.mjs",
     "infinito": "node --expose-gc tools/infinito.mjs",
     "test": "node tools/testes.mjs"
   },

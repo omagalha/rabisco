@@ -124,6 +124,8 @@ export const sfx = {
   recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
   vitoria: () => { tocar('victory'); },
   carimbo: () => { tocar('ui_confirm', 1.5, .78); tocar('land_soft', .7, .8); }, // desafio feito: batida de carimbo, com os sons que já existem
+  // Subiu de nível: o lápis risca, o carimbo bate e três notas sobem
+  nivel: () => { chiado(1500, 4200, .16, .13); tocar('ui_confirm', 1.5, .78, .15); tocar('land_soft', .8, .8, .15); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 4, 9].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .085; o.type = 'triangle'; o.frequency.value = 494 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.12, h + .012); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
   conquista: (forca: number) => { tocar('achievement', forca); },
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.

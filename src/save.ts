@@ -3,16 +3,20 @@ import { migra, ESQUEMA, type Dados } from './migra';
 import type { SemFim } from './infinito/registro';
 import type { EstadoConquistas } from './conquistas/tipos';
 import type { EstadoDesafios } from './desafios/tipos';
+import type { Economia } from './economia/carteira';
 import { SALVA } from './relogio';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; conquistas?: EstadoConquistas; desafios?: EstadoDesafios } // semFim só existe depois da primeira corrida do modo sem fim; conquistas e desafios, depois da primeira avaliação
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia } // semFim só existe depois da primeira corrida do modo sem fim; conquistas, desafios e economia, depois da primeira avaliação
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean }
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
-function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada: segue sem salvar */ } }
+export const gravacao = { falhou: false }; // o aparelho recusou a última gravação: sem espaço ou navegação privada. O jogo segue, e o menu avisa
+function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); gravacao.falhou = false; } catch { gravacao.falhou = true; } }
 
 export const PONTUACAO = 3; // sobe quando a conta dos pontos muda; recordes de versões anteriores são guardados à parte
-const data = read<Dados>(SALVA) ?? { v: PONTUACAO, esquema: ESQUEMA, active: -1, slots: [null, null, null] };
+// Cada gravação é um registro só: marcas, desafios, figurinhas e Grafite entram juntos ou não entram. A cópia é a do começo da sessão anterior que abriu inteira; só serve se o registro principal estiver ilegível
+const COPIA = SALVA + '.copia', inteiro = (d: Dados | null) => d && Array.isArray(d.slots) ? d : null, lido = inteiro(read<Dados>(SALVA)); if (lido?.slots.some(Boolean)) write(COPIA, lido);
+const data = lido ?? inteiro(read<Dados>(COPIA)) ?? { v: PONTUACAO, esquema: ESQUEMA, active: -1, slots: [null, null, null] };
 export const cfg: Config = { musica: 3, efeitos: 4, swipe: 1, tremor: true, vibrar: true, graficos: 0, ...read<Partial<Config>>('rabisco.cfg') };
 
 const old = read<number>('rabisco.rec'); // recorde da primeira versão vira o Jogo 1

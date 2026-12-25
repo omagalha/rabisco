@@ -1,13 +1,13 @@
 import { COLECOES, PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
-import { active, calmo, cfg, choose, create, erase, persist, persistCfg, slots, type Save } from './save';
+import { active, calmo, cfg, choose, create, erase, gravacao, persist, persistCfg, slots, type Save } from './save';
 import { pontos, relogio } from './medidas';
 import { BANCADA, agora } from './relogio';
 import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
-import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, paginaGibi, peca, pontas, pranchaDobra, selo, visto } from './desenhos';
+import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, paginaGibi, peca, pedra, pontas, pranchaDobra, selo, visto } from './desenhos';
 import { FAIXAS } from './infinito/faixas';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
 import type { Progresso, Registro } from './progresso';
@@ -15,13 +15,16 @@ import type { ResultadoCorrida } from './resultado';
 import type { Album } from './album';
 import { saldoAlbum } from './premia';
 import type { Aba, Agenda } from './agenda';
+import type { MeuCaderno } from './meu-caderno';
+import { saldoDe, type Recibo } from './paga';
 import { emDia, faltamHoje } from './desafia';
+import { sfx } from './audio';
 import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto';
 export type Pose = 'correr' | 'saltar' | 'parar';
-export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null } // liberou, caderno = o que acabou de abrir
+export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
 interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
@@ -40,17 +43,17 @@ export class UI {
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
   // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
   again() { if (this.que === 'semfim') { this.garanteLivre(); this.hk.semFim(); return; } if (this.que === 'dia') { this.hk.dia(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
-  private que: 'fase' | 'semfim' | 'dia' = 'fase'; private inf: { r: FimSemFim; reg: RegistroSemFim | null } | null = null; // que = de onde é a corrida em andamento
+  private que: 'fase' | 'semfim' | 'dia' = 'fase'; private inf: { r: FimSemFim; reg: RegistroSemFim | null; ganhou: Recibo | null } | null = null; // que = de onde é a corrida em andamento
   private garanteLivre() { if (!active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
-  private doDia: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null } | null = null;
-  fimDia(q: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null }) { this.doDia = q; this.show('fimdia'); }
-  fimSemFim(q: { r: FimSemFim; reg: RegistroSemFim | null }) { this.inf = q; this.show('fimsf'); }
+  private doDia: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null; ganhou: Recibo | null } | null = null;
+  fimDia(q: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null; ganhou: Recibo | null }) { this.doDia = q; this.show('fimdia'); }
+  fimSemFim(q: { r: FimSemFim; reg: RegistroSemFim | null; ganhou: Recibo | null }) { this.inf = q; this.show('fimsf'); }
   end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
   private get p(): Progresso { return active()?.fases ?? {}; }
   private feita(f: Fase) { return (this.p[f.id]?.vitorias ?? 0) > 0; }
@@ -75,16 +78,24 @@ export class UI {
     const onde = this.screen; if (!this.agenda) { try { const m = await import('./agenda'); this.agenda ??= new m.Agenda(active, () => { if (this.screen === 'desafios') this.render(); }); } catch { this.semAgenda = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semAgenda = false; this.agenda.entra(aba); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia' || onde === 'pause') this.hk.quit('desafios'); else this.show('desafios'); if (aba === 'corrida') this.hk.preparaDia(); persist(); // guarda os desafios sorteados hoje
   }
+  // Meu Caderno também só baixa quando alguém abre
+  private meu: MeuCaderno | null = null; private semMeu = false;
+  async abrePerfil() {
+    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
+  }
   // Passar o dedo de lado vira a página do álbum ou o mês do calendário
   arrasta(d: number) { if (this.screen === 'desafios') { this.agenda!.passa(d); return; } if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
   atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
-    const velha = this.tela, antes = this.screen; this.screen = s; this.armed = ''; this.tutMsg = false; this.tela = null; clearInterval(this.conta);
+    if (s === 'home' && saldoDe(active())?.acerto) s = 'acerto'; // recompensas por progresso antigo: um recado, uma vez
+    const velha = this.tela, antes = this.screen; this.verConta = false; clearTimeout(this.sobeN); this.screen = s; this.armed = ''; this.tutMsg = false; this.tela = null; clearInterval(this.conta);
     if (velha) { velha.classList.add('sai'); velha.inert = true; if (!s) velha.remove(); else setTimeout(() => velha.remove(), 260); }
     this.hk.mudou(s); this.el.hidden = !s; if (!s) return; const t = this.tela = document.createElement('div'); t.className = 'tela'; t.dataset.s = s; t.dataset.de = antes; this.el.prepend(t); this.render();
   }
+  private verConta = false; private sobeN = 0;
   private mapa() { this.sel = ''; const l = this.lista, a = proxima(l, this.p), i = a ? l.indexOf(a) : l.findIndex(f => f.id === this.hk.atual().id); this.folha = Math.max(0, Math.floor(i / POR_FOLHA)); this.show('mapa'); }
   private garante() { if (this.hk.atual().mundo !== 'laboratorio' && !active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
   private editSkin(slot: number) { this.target = slot; this.pecas = false; this.pose = 'correr'; this.draft = { ...(slot < 0 ? active()?.skin ?? this.draft : PADRAO) }; this.show('skin'); this.hk.pose('correr'); }
@@ -98,6 +109,9 @@ export class UI {
       case 'desafios': void this.abreAgenda(v as Aba || undefined); return;
       case 'correr-dia': this.garanteLivre(); this.que = 'dia'; this.hk.dia(); return;
       case 'nada': return;
+      case 'perfil': void this.abrePerfil(); return;
+      case 'acerto-ok': { const e = active()?.economia; if (e?.acerto) { e.acerto.visto = true; persist(); } this.show('home'); return; }
+      case 'conta': this.verConta = !this.verConta; this.hk.mudou(this.verConta ? 'caderno' : this.screen); this.render(); return; // com a conta aberta, os papeizinhos esperam
       case 'encerrar': this.hk.encerra(); return;
       case 'comecar': this.que = 'fase'; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
       case 'continuar': { this.que = 'fase'; const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
@@ -151,6 +165,7 @@ export class UI {
     const t = this.tela; if (!t) return; const focus = (document.activeElement as HTMLElement | null)?.dataset?.a, rol = t.querySelector('.rola')?.scrollTop ?? 0, pronta = !!t.firstChild;
     t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol;
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
+    if (!pronta) this.festeja();
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
     if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); if (this.screen === 'fimdia' && !pronta) this.sobe(this.doDia!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
@@ -158,7 +173,7 @@ export class UI {
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'acerto': return this.acertoPanel();
     }
     return '';
   }
@@ -174,8 +189,34 @@ export class UI {
         <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
         <div class="meia"><button class="linha" data-a="album">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}<small>${this.semAlbum ? 'sem conexão' : `${al.obtidas} de ${al.total}`}</small></button><button class="linha" data-a="skin" aria-label="Personalizar, ${nomeDe(this.skin)}">Personagem</button></div>
         <div class="meia"><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas<small>${n ? `${n} de 3` : 'nenhuma'}</small></button><button class="linha" data-a="cfg">Ajustes</button></div>
-      </nav><p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}</p>`;
+      </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : ''}</p>`;
   }
+
+  // Crachá no pé da página: nível, título e Grafite. Abre o Meu Caderno
+  private etiqueta(s: Save | null) {
+    const q = saldoDe(s); if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno</b><small>${this.semMeu ? 'sem conexão, tente de novo' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
+  }
+  // Acerto de contas: de onde veio cada recompensa por progresso anterior à economia
+  private acertoPanel() {
+    const a = active()?.economia?.acerto, q = saldoDe(active()); if (!a || !q) return ''; const g = a.linhas.reduce((x, l) => x + l.grafite, 0), xp = a.linhas.reduce((x, l) => x + l.xp, 0);
+    return `<section class="solta acerto"><h2>Acerto de contas</h2><p>Agora correr rende Grafite e nível. Isto é pelo que você já tinha feito.</p><ul>${a.linhas.map(l => `<li><span>${l.nome}</span><small>${pontos(l.n)}</small><b>+${pontos(l.grafite)}</b><i>${pontos(l.xp)} XP</i></li>`).join('')}</ul>
+      <footer><span class="nota-n">${q.nivel}</span><span class="tot"><b>${pedra()}${pontos(g)}</b><small>${pontos(xp)} XP · ${q.titulo}</small></span><button class="tinta verm" data-a="acerto-ok"><b>Guardar</b></button></footer></section>`;
+  }
+
+  // ——— O que a corrida rendeu ——— uma faixa só, em qualquer resultado. Tocar abre a conta, linha por linha
+  private get ganhou(): Recibo | null { return this.screen === 'end' ? this.res?.ganhou ?? null : this.screen === 'fimsf' ? this.inf?.ganhou ?? null : this.screen === 'fimdia' ? this.doDia?.ganhou ?? null : null; }
+  private faixa() {
+    const q = this.ganhou; if (!q) return ''; const d = q.depois, n = d.nivel - q.antes.nivel, bonus = q.linhas.filter(l => l.bonus).reduce((a, l) => a + l.grafite, 0), pr = q.premios.length;
+    if (!q.grafite && !q.xp) return `<button class="ganhos nada-g" data-a="nada"><span class="nota-n">${d.nivel}</span><small>Curta demais para render. Passe dos primeiros obstáculos.</small></button>`;
+    return `<button class="ganhos ${n ? 'subiu' : ''}" data-a="conta" aria-expanded="${this.verConta}" aria-label="Ganhou ${q.grafite} de Grafite e ${q.xp} XP. ${n ? `Subiu para o nível ${d.nivel}. ` : ''}Ver a conta"><span class="gr">${pedra()}<b>+${pontos(q.grafite)}</b><small>${pr ? `${pr} ${pr === 1 ? 'prêmio' : 'prêmios'}` : bonus ? `${bonus} de bônus` : `${pontos(q.saldo)} ao todo`}</small></span>
+      <span class="nivel-g">${n ? `<svg class="tintada" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 4Q36 14 46 8Q44 20 56 24Q46 30 55 42Q42 41 40 55Q31 46 21 55Q20 42 6 43Q14 32 4 23Q17 21 14 8Q25 14 30 4z"/><circle cx="6" cy="9" r="3"/><circle cx="55" cy="52" r="3.500"/><circle cx="3" cy="54" r="2"/></svg><span class="nota-n velho">${q.antes.nivel}</span>` : ''}<span class="nota-n">${d.nivel}</span></span><span class="xp-g"><small><b>+${pontos(q.xp)} XP</b><span>${n ? d.titulo === q.antes.titulo ? `Nível ${d.nivel}!` : d.titulo : d.precisa ? `faltam ${pontos(d.precisa - d.tem)}` : d.titulo}</span></small><span class="barra"><i style="--de:${q.antes.parte};--v:${d.parte}"></i></span></span></button>`;
+  }
+  private conta_() {
+    const q = this.ganhou!, l = (nome: string, g: number, xp: number, c = '') => `<li class="${c}"><span>${nome}</span><i>${xp ? `${pontos(xp)} XP` : ''}</i><b>${g ? `${g > 0 ? '+' : '−'}${Math.abs(g)}` : ''}</b></li>`;
+    return `<div class="dados recibo"><h3>De onde veio</h3><div class="rola"><ul>${[...q.premios].sort((a, b) => b.grafite - a.grafite).map(p => l(p.nome, p.grafite, p.xp, 'premio')).join('')}${q.linhas.map(p => l(p.nome, p.grafite, p.xp)).join('')}</ul></div><p>${pedra()}<b>${pontos(q.saldo)}</b> no caderno</p></div>`;
+  }
+  // Som do carimbo, junto com a animação. Não segura nada: dá para correr de novo antes dele
+  private festeja() { const q = this.ganhou; if (q && q.depois.nivel > q.antes.nivel) this.sobeN = window.setTimeout(() => sfx.nivel(), calmo() ? 0 : 780); }
 
   // ——— Personagens ———
   private skinPanel() {
@@ -282,9 +323,9 @@ export class UI {
     const { r, reg } = this.inf!, n = new Set(reg?.novos ?? []), a = reg?.antes, melhor = Math.max(a?.distancia ?? 0, r.metros), dado = (nome: string, v: string, m = false) => `<div><b>${v}</b><span>${nome}${m ? ' <em>melhor!</em>' : ''}</span></div>`, antes = a?.distancia ?? 0;
     return `<section class="solta fim semfim ${n.has('distancia') ? 'bateu' : ''}"><div class="placar"><small class="qual">Sem Última Página · ${FAIXAS[r.faixa].nome}</small><h2>${pontos(r.metros)}<i> m</i></h2>${n.has('distancia') ? '<em class="carimbo">Novo recorde</em>' : ''}<p>${r.motivo}</p>
         <div class="regua"><i style="--v:${melhor ? r.metros / melhor : 0}"></i>${antes ? `<u style="--v:${antes / melhor}"></u>` : ''}</div><small>${reg?.primeira ? 'Primeira marca. Agora é bater.' : n.has('distancia') ? `Antes: ${pontos(antes)} m` : `Recorde ${pontos(antes)} m${antes > r.metros ? ` · faltaram ${pontos(antes - r.metros)} m` : ''}`}</small></div>
-      <div class="dados"><div class="quatro">${dado('Pontuação', `<span id="soma">${pontos(r.pontos)}</span>`, n.has('pontos'))}${dado('Tempo vivo', relogio(r.tempo), n.has('tempo'))}${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo), n.has('combo'))}</div>
-        <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p><p class="pista">pista ${r.semente}</p></div>
-      <footer><button data-a="semfim">Recordes</button><button data-a="sair">Menu</button><button class="tinta verm" data-a="correr"><b>Correr de novo</b><small>ou deslize ↑</small></button></footer></section>`;
+      ${this.verConta ? this.conta_() : `<div class="dados"><div class="quatro">${dado('Pontuação', `<span id="soma">${pontos(r.pontos)}</span>`, n.has('pontos'))}${dado('Tempo vivo', relogio(r.tempo), n.has('tempo'))}${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo), n.has('combo'))}</div>
+        <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p><p class="pista">pista ${r.semente}</p></div>`}
+      ${this.faixa()}<footer><button data-a="semfim">Recordes</button><button data-a="sair">Menu</button><button class="tinta verm" data-a="correr"><b>Correr de novo</b><small>ou deslize ↑</small></button></footer></section>`;
   }
 
   // ——— Corrida do Dia: chegada ———
@@ -293,10 +334,10 @@ export class UI {
     return `<section class="solta fim ${v ? 'venceu' : ''}"><div class="placar"><small class="qual">Corrida do Dia · ${curta(dia)}</small><h2>${v ? 'Chegou!' : r.fim === 'fell' ? 'Caiu!' : 'Apagado!'}</h2>${v ? '' : `<p>${r.motivo || 'A borracha alcançou você'}</p>`}
         <strong id="soma">${pontos(r.pontos)}</strong>${novo ? `<em class="carimbo">${x?.melhor ? 'Novo recorde' : 'Primeira chegada'}</em>` : `<small>${a?.melhor ? `Recorde da pista ${pontos(a.melhor.pontos)}` : 'Falta chegar ao fim uma vez'}</small>`}
         ${v ? '' : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da pista${x && x.pct >= r.pct && x.pct < 100 ? ` · melhor ${x.pct}%` : ''}</span></div>`}<small class="tenta">${a ? `${a.tentativas}ª tentativa de hoje` : ''}</small></div>
-      <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%', v && !!x?.chegadas && mais_(r.precisao ?? 0, 'precisao'))}${dado('Maior combo', String(r.combo), mais_(r.combo, 'combo'))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo), v && !!x?.tempo && r.tempo < x.tempo)}</div>
+      ${this.verConta ? this.conta_() : `<div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%', v && !!x?.chegadas && mais_(r.precisao ?? 0, 'precisao'))}${dado('Maior combo', String(r.combo), mais_(r.combo, 'combo'))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo), v && !!x?.tempo && r.tempo < x.tempo)}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
-        <ul class="feitos">${h ? h.e.hoje.itens.map(i => `<li class="${i.feito ? 'on' : ''}">${visto(!!i.feito)}${desafio(i.id)?.texto ?? ''}</li>`).join('') : ''}</ul></div>
-      <footer><button data-a="sair">Menu</button><button data-a="desafios:corrida">Desafios</button><button class="tinta verm" data-a="correr-dia"><b>${v ? 'Melhorar a marca' : 'Tentar de novo'}</b><small>ou deslize ↑</small></button></footer></section>`;
+        <ul class="feitos">${h ? h.e.hoje.itens.map(i => `<li class="${i.feito ? 'on' : ''}">${visto(!!i.feito)}${desafio(i.id)?.texto ?? ''}</li>`).join('') : ''}</ul></div>`}
+      ${this.faixa()}<footer><button data-a="sair">Menu</button><button data-a="desafios:corrida">Desafios</button><button class="tinta verm" data-a="correr-dia"><b>${v ? 'Melhorar a marca' : 'Tentar de novo'}</b><small>ou deslize ↑</small></button></footer></section>`;
   }
 
   // ——— Resultado ———
@@ -307,10 +348,10 @@ export class UI {
       <div class="placar"><small class="qual">${this.numero(fase)} · ${fase.nome}</small><h2>${venceu ? 'Escapou!' : r.fim === 'fell' ? 'Caiu!' : r.fim === 'win' ? 'Quase!' : 'Apagado!'}</h2>${venceu ? `<div class="ganhas">${estrelas(n, 3, 5)}${melhor > n ? `<small>você já tem ${melhor}</small>` : ''}</div>` : `<p>${r.motivo || (r.fim === 'win' ? 'Faltou um objetivo' : 'A borracha alcançou você')}</p>`}
         <strong id="soma">${pontos(r.pontos)}</strong>${reg?.novo && r.pontos ? '<em class="carimbo">Novo recorde</em>' : `<small>${p?.pontos ? `Recorde ${pontos(p.pontos)}` : ''}</small>`}
         ${venceu ? (caderno ? `<div class="abriu">${cadeado(true)}<span>Caderno ${caderno.ordem} aberto<b>${caderno.nome}</b></span></div>` : liberou ? `<div class="abriu">${cadeado(true)}<span>Fase ${liberou.ordem} aberta<b>${liberou.nome}</b></span></div>` : '') : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div>`}</div>
-      <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
+      ${this.verConta ? this.conta_() : `<div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
-        <ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul></div>
-      <footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
+        <ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul></div>`}
+      ${this.faixa()}<footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
   }
   // Pontuação subindo até o total. Dá para jogar de novo a qualquer momento, sem esperar.
   private sobe(total: number) {
