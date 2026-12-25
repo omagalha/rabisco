@@ -5,10 +5,12 @@ import type { Pista } from './level';
 import { registra, type Registro } from './progresso';
 import { Gerador, sementeNova, type Opcoes } from './infinito/gerador';
 import type { ResultadoCorrida } from './resultado';
+import type { Dia } from './desafios/datas';
+import { pistaDoDia, receita } from './desafios/percurso';
 import type { Save } from './save';
 // Um modo decide de onde vem a pista, quando a corrida acaba e o que é guardado. O motor é o mesmo para todos.
-export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean; semente?: string; ensaio?: boolean } // ensaio: corrida das ferramentas, não guarda nada
-export interface Pedido { fase?: Fase; data?: string; semente?: string; ensaio?: Opcoes }   // o que quem chama já sabe; cada modo usa o que precisa
+export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean; semente?: string; ensaio?: boolean; dia?: Dia } // dia: só na Corrida do Dia. ensaio: corrida das ferramentas, não guarda nada
+export interface Pedido { fase?: Fase; data?: Dia; extra?: string; semente?: string; ensaio?: Opcoes }   // o que quem chama já sabe; cada modo usa o que precisa
 export interface Modo {
   id: string; nome: string;
   prepara(p: Pedido, s: Save | null): Partida;                            // carrega ou gera o percurso
@@ -25,6 +27,12 @@ export const LABORATORIO: Modo = {
 export const INFINITO: Modo = {
   id: 'infinito', nome: 'Sem Última Página',
   prepara(p, s) { const semente = p.semente ?? sementeNova(), fonte = new Gerador(semente, p.ensaio ?? { recorde: s?.semFim?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, pista: { percurso: '', temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio }; },
+  registra: () => null,
+};
+// Corrida do Dia: uma pista finita saída do gerador, igual para todos naquela data. As marcas ficam em desafios/motor.ts, longe da campanha e do modo sem fim
+export const CORRIDA_DO_DIA: Modo = {
+  id: 'dia', nome: 'Corrida do Dia',
+  prepara(p, s) { if (!p.data) throw new Error('a Corrida do Dia precisa de uma data'); const r = receita(p.data, p.extra); return { modo: this, fase: null, semente: r.semente, dia: p.data, pista: pistaDoDia(r), aula: !s?.tut }; },
   registra: () => null,
 };
 export const CAMPANHA: Modo = {

@@ -23,6 +23,7 @@ export interface SaveConquistas {
   total?: Totais;
   semFim?: InfinitoSalvo;
   conquistas?: EstadoConquistas;
+  desafios?: { contas?: { diarias: number; limpas: number; completos: number; semanas: number; corridas: number } };
 }
 export interface ResultadoComum { fim: 'win' | 'caught' | 'fell' | 'parou'; metros: number; tempo: number; pontos: number; precisao: number | null; notas: readonly number[]; erros: number; combo: number; flowMaximo: number; resgates: number; fugas: number; manobras: ContagemManobras; sequencia?: number; pct?: number; limpo?: number; umErro?: number } // limpo e umErro: quantos metros correu até o primeiro e até o segundo erro (só no modo sem fim; veja provas.ts)
 export interface SkinCorrida { acc: string; cor: string; traco: string; preset?: string }

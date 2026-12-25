@@ -296,6 +296,13 @@ export const CENA: Record<string, Cena> = {
   'v2-5h': ['vd', () => relogioP(42, 62, 26, 150) + em(90, 74, t('M-14 -14H14V6Q14 18 0 18T-14 6zM14 -8Q26 -8 24 2T12 8', TINTA, 2.8, PAPEL) + t('M-6 -22q4 -5 0 -10M4 -22q4 -5 0 -10', TINTA, 2)) + letra('5h', 64, 112, 28, VERM)],
   'v2-10h': ['sol', () => livroP(58, 66, 1.4, -4, VERM) + coroa(56, 20, 1.15) + relogioP(76, 86, 14, 300) + letra('10h', 26, 110, 24, TINTA)],
 
+  // Desafios diários
+  'diario-primeiro': ['am', () => em(60, 62, t('M-30 -34H30V34H-30z', TINTA, 2.8, PAPEL) + t('M-30 -34H30V-18H-30z', TINTA, 2.4, VERM) + t('M-16 -40V-29M16 -40V-29', TINTA, 3.4) + letra('1', 0, 22, 38, TINTA, 0)) + visto(88, 86, 1.2)],
+  'diario-sete': ['pauta', () => vezes(7, i => t(`M${10 + i * 14.6} 50h12v26h-12z`, TINTA, 2, i === 6 ? AM : PAPEL) + em(16 + i * 14.6, 64, t('M-3.6 0L-1 4L5 -5', VERM, 2.6))) + letra('7', 60, 40, 32, VERM) + t('M10 88Q60 96 112 86', TINTA, 2.4)],
+  'diario-trinta': ['cr', () => t('M16 18H104V104H16z', TINTA, 3, PAPEL) + t('M16 18H104V34H16z', TINTA, 2.6, NOITE) + t('M34 12V24M86 12V24', TINTA, 3.6) + vezes(20, i => t(`M${24 + (i % 5) * 16} ${42 + Math.floor(i / 5) * 15}l8 8m0 -8l-8 8`, i > 16 ? VERM : TINTA, 2)) + letra('30', 82, 98, 30, VERM)],
+  'diario-limpo': ['az', () => folhaP(54, 60, 1.35, -5, t('M-12 8H12M-12 15H4', '#9db8c9', 1.6)) + letra('A+', 50, 60, 32, '#2468b0', -8) + estrelaP(94, 90, 13)],
+  'diario-cem': ['noite', () => livroP(54, 66, 1.35, -7, '#5b3f8f') + em(58, 84, `<circle r="12" fill="${PAPEL}" stroke="${TINTA}" stroke-width="2.2"/>` + t('M0 -8V0L6 4', TINTA, 2.4)) + letra('100', 90, 36, 28, AM, -4, '#33304a') + t('M22 26l5 9l9 1l-7 6l2 9l-9 -5l-8 5l2 -9l-7 -6l9 -1z', TINTA, 1.8, AM)],
+
   // Segredos
   'segredo-noob': ['rs', () => chao(100) + caixa(62, 100, 26, 24) + eu('tropeca', 46, 70, 1.05) + osso(78, 30) + balao(34, 28, 'opa', 15, 34)],
   'segredo-gravidade': ['cz', () => eu('cai', 42, 48, .95) + em(84, 34, t('M-15 -12L15 -14L17 12L-13 13z', TINTA, 2.4, PAPEL) + t('M-15 -12L2 2L15 -14', TINTA, 2), 1, 14) + t('M42 82V104M32 94L42 106L52 94', VERM, 4.4) + letra('abraços', 88, 72, 16, TINTA)],

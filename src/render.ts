@@ -27,7 +27,8 @@ export class Renderer {
   nivel = 0; setNivel(n: number) { if (n === this.nivel) return; this.nivel = n; graficos(n); this.resize(); }
   cam = new Camera(); menu = false; quality = 1; private cw = 0; private ch = 0;
   private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new WeakMap<Obs, Path2D[]>(); private versao = 0; private prontos = new WeakMap<Floor, number>(); private dots: HTMLCanvasElement[] = [];
-  stick = new Stick(); tremor = true; calmo = false; private trail: (Pt & { t: number })[] = []; private time = 0;
+  stick = new Stick(); tremor = true; calmo = false; enfeite: ((g: CanvasRenderingContext2D, W: number, H: number, x: number, t: number, escuro: boolean, parado: boolean) => void) | null = null; // evento sazonal, atrás do chão
+  private trail: (Pt & { t: number })[] = []; private time = 0;
   constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
   resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min([2, 1.5, 1][this.nivel], devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
   get skin() { return this.stick.skin; } set skin(s: Skin) { this.stick.skin = s; }
@@ -173,7 +174,7 @@ export class Renderer {
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
     let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = f.papel ? top + vh : Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
-    fundo(g, i, this.w, this.h, this.cam.x + gm.base, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.nivel < 2) this.fx(gm, t, a, b); if (t.f === 2) this.onoma(gm, t, a, b); for (let k = 1; k < lv.pages.length; k++) if (lv.pages[k] > a - 90 && lv.pages[k] < b + 90) ESTILOS[gm.estiloDe(k)]?.virada(g, lv.pages[k], top, vh);
+    fundo(g, i, this.w, this.h, this.cam.x + gm.base, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.enfeite) this.enfeite(g, this.w, this.h, this.cam.x + gm.base, this.time, i === 1 || i === 3, this.calmo || this.nivel === 2); if (this.nivel < 2) this.fx(gm, t, a, b); if (t.f === 2) this.onoma(gm, t, a, b); for (let k = 1; k < lv.pages.length; k++) if (lv.pages[k] > a - 90 && lv.pages[k] < b + 90) ESTILOS[gm.estiloDe(k)]?.virada(g, lv.pages[k], top, vh);
     for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t, gm.estiloDe(folha)); for (const q of lv.marcas) if (q.x < b + 60 && q.x > a - 260) this.marca(q, t, top);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;

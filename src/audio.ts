@@ -123,6 +123,7 @@ export const sfx = {
   calaConclusao: () => { solta(final_, .08); final_ = null; },
   recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
   vitoria: () => { tocar('victory'); },
+  carimbo: () => { tocar('ui_confirm', 1.5, .78); tocar('land_soft', .7, .8); }, // desafio feito: batida de carimbo, com os sons que já existem
   conquista: (forca: number) => { tocar('achievement', forca); },
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.

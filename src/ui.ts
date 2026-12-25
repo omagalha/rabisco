@@ -2,6 +2,7 @@ import { COLECOES, PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
 import { active, calmo, cfg, choose, create, erase, persist, persistCfg, slots, type Save } from './save';
 import { pontos, relogio } from './medidas';
+import { BANCADA, agora } from './relogio';
 import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
@@ -13,11 +14,15 @@ import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
 import type { Album } from './album';
 import { saldoAlbum } from './premia';
+import type { Aba, Agenda } from './agenda';
+import { emDia, faltamHoje } from './desafia';
+import { curta, diaDe, type Dia } from './desafios/datas';
+import { desafio, type Saldo } from './desafios/motor';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia';
 export type Pose = 'correr' | 'saltar' | 'parar';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null } // liberou, caderno = o que acabou de abrir
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -35,14 +40,16 @@ export class UI {
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
   // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
-  again() { if (this.livre) { this.garanteLivre(); this.hk.semFim(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
-  private livre = false; private inf: { r: FimSemFim; reg: RegistroSemFim | null } | null = null; // livre = a corrida é do modo sem fim
+  again() { if (this.que === 'semfim') { this.garanteLivre(); this.hk.semFim(); return; } if (this.que === 'dia') { this.hk.dia(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
+  private que: 'fase' | 'semfim' | 'dia' = 'fase'; private inf: { r: FimSemFim; reg: RegistroSemFim | null } | null = null; // que = de onde é a corrida em andamento
   private garanteLivre() { if (!active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
+  private doDia: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null } | null = null;
+  fimDia(q: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null }) { this.doDia = q; this.show('fimdia'); }
   fimSemFim(q: { r: FimSemFim; reg: RegistroSemFim | null }) { this.inf = q; this.show('fimsf'); }
   end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
   private get p(): Progresso { return active()?.fases ?? {}; }
@@ -61,10 +68,15 @@ export class UI {
   private album: Album | null = null; private semAlbum = false;
   async abreAlbum(id = '') {
     const onde = this.screen; if (!this.album) { try { const m = await import('./album'); this.album ??= new m.Album(active, persist, () => { if (this.screen === 'album') this.render(); }); } catch { this.semAlbum = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
-    this.semAlbum = false; this.album.entra(id); if (onde === 'end' || onde === 'fimsf') this.hk.quit('album'); else this.show('album');
+    this.semAlbum = false; this.album.entra(id); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('album'); else this.show('album');
   }
-  // Passar o dedo de lado vira a página do álbum
-  arrasta(d: number) { if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
+  private agenda: Agenda | null = null; private semAgenda = false;
+  async abreAgenda(aba?: Aba) {
+    const onde = this.screen; if (!this.agenda) { try { const m = await import('./agenda'); this.agenda ??= new m.Agenda(active, () => { if (this.screen === 'desafios') this.render(); }); } catch { this.semAgenda = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    this.semAgenda = false; this.agenda.entra(aba); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia' || onde === 'pause') this.hk.quit('desafios'); else this.show('desafios'); if (aba === 'corrida') this.hk.preparaDia(); persist(); // guarda os desafios sorteados hoje
+  }
+  // Passar o dedo de lado vira a página do álbum ou o mês do calendário
+  arrasta(d: number) { if (this.screen === 'desafios') { this.agenda!.passa(d); return; } if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
   atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
@@ -82,11 +94,14 @@ export class UI {
     switch (a) {
       case 'semfim': if (this.screen === 'fimsf' || this.screen === 'pause') this.hk.quit('semfim'); else this.show('semfim'); this.hk.preparaSemFim(); return;
       case 'album': void this.abreAlbum(v); return;
-      case 'correr': this.garanteLivre(); this.livre = true; this.hk.semFim(); return;
+      case 'correr': this.garanteLivre(); this.que = 'semfim'; this.hk.semFim(); return;
+      case 'desafios': void this.abreAgenda(v as Aba || undefined); return;
+      case 'correr-dia': this.garanteLivre(); this.que = 'dia'; this.hk.dia(); return;
+      case 'nada': return;
       case 'encerrar': this.hk.encerra(); return;
-      case 'comecar': this.livre = false; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
-      case 'continuar': { this.livre = false; const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
-      case 'jogar': { if (!v && this.livre) { this.hk.semFim(); return; } this.livre = false; const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'comecar': this.que = 'fase'; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
+      case 'continuar': { this.que = 'fase'; const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
+      case 'jogar': { if (!v && this.que === 'semfim') { this.hk.semFim(); return; } if (!v && this.que === 'dia') { this.hk.dia(); return; } this.que = 'fase'; const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
       case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
       case 'mundo': { const m = mundoDe(v); if (!m || !mundoAberto(m, this.p)) { this.sel = this.sel === v ? '' : v; this.render(); return; } const fim = this.screen === 'end'; void this.vai(v, () => { this.sel = ''; if (fim) { this.folha = 0; this.hk.quit('mapa'); } else this.mapa(); }); return; }
       case 'virar': { const n = Math.ceil(this.lista.length / POR_FOLHA); this.folha = Math.max(0, Math.min(n - 1, this.folha + i)); this.sel = ''; this.render(); return; }
@@ -116,7 +131,7 @@ export class UI {
         if (this.draft[a] === v) return; delete this.draft.preset; this.draft[a] = v; this.hk.changed(); this.marca(); return;
       case 'skin-ok':
         this.hk.pose('correr');
-        if (this.target >= 0) { this.livre = false; create(this.target, { ...this.draft }); this.hk.play(ABERTAS[MUNDOS[0].id][0]); }
+        if (this.target >= 0) { this.que = 'fase'; create(this.target, { ...this.draft }); this.hk.play(ABERTAS[MUNDOS[0].id][0]); }
         else { const s = active(); if (s) { s.skin = { ...this.draft }; persist(); } this.show('home'); }
         return;
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
@@ -137,29 +152,29 @@ export class UI {
     t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol;
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
-    if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
+    if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); if (this.screen === 'fimdia' && !pronta) this.sobe(this.doDia!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
   }
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? '';
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel();
     }
     return '';
   }
 
   // ——— Menu ———
   private home() {
-    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s);
+    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s), h = s ? faltamHoje(s) : null;
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
+        <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
-        <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
-        <button class="linha" data-a="album">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}<small>${this.semAlbum ? 'sem conexão, tente de novo' : `${al.obtidas} de ${al.total} figurinhas`}</small></button>
+        <div class="meia"><button class="linha" data-a="album">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}<small>${this.semAlbum ? 'sem conexão' : `${al.obtidas} de ${al.total}`}</small></button><button class="linha" data-a="skin" aria-label="Personalizar, ${nomeDe(this.skin)}">Personagem</button></div>
         <div class="meia"><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas<small>${n ? `${n} de 3` : 'nenhuma'}</small></button><button class="linha" data-a="cfg">Ajustes</button></div>
-      </nav><p class="versao">versão ${__VERSAO__}</p>`;
+      </nav><p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}</p>`;
   }
 
   // ——— Personagens ———
@@ -218,7 +233,8 @@ export class UI {
   private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
-    if (this.livre) return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
+    if (this.que === 'semfim') return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
+    if (this.que === 'dia') return `<section class="solta pausa"><small>Corrida do Dia</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="desafios:corrida">Voltar aos desafios</button></section>`;
     if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
     return `<section class="solta pausa"><small>${this.numero(this.hk.atual())} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : 'Voltar ao mapa'}</button></section>`;
   }
@@ -269,6 +285,18 @@ export class UI {
       <div class="dados"><div class="quatro">${dado('Pontuação', `<span id="soma">${pontos(r.pontos)}</span>`, n.has('pontos'))}${dado('Tempo vivo', relogio(r.tempo), n.has('tempo'))}${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo), n.has('combo'))}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p><p class="pista">pista ${r.semente}</p></div>
       <footer><button data-a="semfim">Recordes</button><button data-a="sair">Menu</button><button class="tinta verm" data-a="correr"><b>Correr de novo</b><small>ou deslize ↑</small></button></footer></section>`;
+  }
+
+  // ——— Corrida do Dia: chegada ———
+  private fimDiaPanel() {
+    const { r, dia, saldo } = this.doDia!, m = saldo?.marca, a = m?.agora, v = r.fim === 'win', novo = !!m?.melhor, dado = (n: string, q: string, b = false) => `<div><b>${q}</b><span>${n}${b ? ' <em>melhor!</em>' : ''}</span></div>`, x = m?.antes, s = active(), h = s ? emDia(s) : null, mais_ = (q: number, k: 'pontos' | 'precisao' | 'combo') => !!x?.tentativas && q > x[k];
+    return `<section class="solta fim ${v ? 'venceu' : ''}"><div class="placar"><small class="qual">Corrida do Dia · ${curta(dia)}</small><h2>${v ? 'Chegou!' : r.fim === 'fell' ? 'Caiu!' : 'Apagado!'}</h2>${v ? '' : `<p>${r.motivo || 'A borracha alcançou você'}</p>`}
+        <strong id="soma">${pontos(r.pontos)}</strong>${novo ? `<em class="carimbo">${x?.melhor ? 'Novo recorde' : 'Primeira chegada'}</em>` : `<small>${a?.melhor ? `Recorde da pista ${pontos(a.melhor.pontos)}` : 'Falta chegar ao fim uma vez'}</small>`}
+        ${v ? '' : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da pista${x && x.pct >= r.pct && x.pct < 100 ? ` · melhor ${x.pct}%` : ''}</span></div>`}<small class="tenta">${a ? `${a.tentativas}ª tentativa de hoje` : ''}</small></div>
+      <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%', v && !!x?.chegadas && mais_(r.precisao ?? 0, 'precisao'))}${dado('Maior combo', String(r.combo), mais_(r.combo, 'combo'))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo), v && !!x?.tempo && r.tempo < x.tempo)}</div>
+        <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
+        <ul class="feitos">${h ? h.e.hoje.itens.map(i => `<li class="${i.feito ? 'on' : ''}">${visto(!!i.feito)}${desafio(i.id)?.texto ?? ''}</li>`).join('') : ''}</ul></div>
+      <footer><button data-a="sair">Menu</button><button data-a="desafios:corrida">Desafios</button><button class="tinta verm" data-a="correr-dia"><b>${v ? 'Melhorar a marca' : 'Tentar de novo'}</b><small>ou deslize ↑</small></button></footer></section>`;
   }
 
   // ——— Resultado ———

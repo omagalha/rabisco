@@ -32,6 +32,7 @@ export interface Avaliacao { estado: EstadoConquistas; novas: string[]; alterou:
 // O salvamento precisa estar atualizado antes da chamada. Não grava nada nem altera o que recebe: quem chama guarda o estado devolvido
 export function avaliarConquistas(save: SaveConquistas, tentativa?: Corrida, agora = Date.now()): Avaliacao {
   const estado = normalizarEstado(save.conquistas), antes = JSON.stringify(estado);
+  const doDia = tentativa?.modo === 'diario' && tentativa.registrada && !tentativa.ensaio && !tentativa.demo; if (doDia) tentativa = undefined; // a Corrida do Dia não prova façanha de campanha nem do sem fim, mas pode ter fechado um desafio
   if (tentativa && !corridaElegivel(tentativa)) return { estado, novas: [], alterou: false };
   const c = { save, estado, corrida: tentativa }, vistas = new Set(estado.manobrasVistas);
   for (const m of MANOBRAS) if (n(save.semFim?.manobras?.[m]) > 0 || n(tentativa?.resultado.manobras?.[m]) > 0) vistas.add(m);
@@ -42,7 +43,7 @@ export function avaliarConquistas(save: SaveConquistas, tentativa?: Corrida, ago
     const valor = Math.min(d.meta, Math.max(n(estado.melhores[d.id]), n(d.medir(c))));
     if (valor >= d.meta) { estado.desbloqueadas[d.id] = t; delete estado.melhores[d.id]; novas.push(d.id); } else if (valor > 0) estado.melhores[d.id] = valor;
   }
-  if (novas.length) { estado.novas = [...(estado.novas ?? []), ...novas]; if (!tentativa) estado.historicas = [...(estado.historicas ?? []), ...novas]; }
+  if (novas.length) { estado.novas = [...(estado.novas ?? []), ...novas]; if (!tentativa && !doDia) estado.historicas = [...(estado.historicas ?? []), ...novas]; }
   return { estado, novas, alterou: !save.conquistas || JSON.stringify(estado) !== antes };
 }
 

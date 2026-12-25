@@ -115,6 +115,9 @@ O motor chama `avisa(ato)` e quem quiser usa `ouvir(fn)`:
 | `colisao`, `escorregou`, `agarrou`, `resgate` | batida, saiu da borda, segurou, subiu de volta |
 | `critico`, `fuga` | borracha encostou, escapou do bote |
 
+## Desafios, calendário e eventos
+Feitos na etapa 19: veja `etapa-19-desafios.md`. Tudo que depende de data pergunta a `relogio.ts` e segue `desafios/datas.ts`.
+
 ## Salvamento
 `localStorage`, chaves `rabisco.saves` (três jogos) e `rabisco.cfg` (ajustes). Cada jogo tem:
 - `record`, `pct`, `combo`, `runs`, `tut`, `skin`: o formato antigo, ainda usado nos cartões. Manter estes campos permite voltar à v0.12 sem perder nada.

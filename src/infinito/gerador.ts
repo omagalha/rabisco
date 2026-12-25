@@ -10,7 +10,7 @@ import { Sorteio } from './sorteio';
 export const VERSAO = 1;
 export type Momento = 'preparo' | 'desafio' | 'climax' | 'respiro' | 'estreia';
 export interface Gerado { id: string; cat: Categoria | 'estreia'; momento: Momento; dif: number; alvo: number; faixa: number; metro: number; percurso: string; y: number }
-export interface Opcoes { recorde?: number; faixa?: number; so?: readonly string[]; inicio?: number; diario?: boolean } // recorde só desenha a bandeira; os outros são das ferramentas
+export interface Opcoes { recorde?: number; faixa?: number; so?: readonly string[]; inicio?: number; ritmo?: number } // recorde só desenha a bandeira; ritmo acelera a subida da dificuldade (Corrida do Dia); os outros são das ferramentas
 const POUSO = 100; // além do mínimo medido: tempo de levantar do rolamento e ainda ver o que vem
 const TETO = 900, PISO = -500;                               // altitude: longe disso o cenário perde o chão
 const PADROES: [Categoria, number, number, number][] = [['caixas', 1.25, 1, 1.3], ['plataformas', 1.1, 1.1, .9], ['escalada', .8, 1.4, .8], ['quedas', .9, 1.1, .9], ['moveis', .8, .7, 1.7], ['molas', .8, 1.5, .8], ['misto', 1, 1, 1]]; // quanto cada mundo puxa para cada categoria
@@ -34,7 +34,7 @@ export class Gerador implements Fonte {
   // Acrescenta um trecho: a corrida até ele e os obstáculos
   alimenta(m: Montador, base: number) {
     const lv = m.lv; if (!lv.temas.length) { lv.temas.push(this.temas[0]); lv.estilos = [ESTILO[this.temas[0]]]; m.poe('320'); this.trechos = 0; }
-    const metro = Math.round((m.x + base) / METRO) + (this.o.inicio ?? 0), fx = this.o.faixa ?? faixaEm(metro), F = FAIXAS[fx], alvo = this.o.faixa !== undefined ? F.alvo[1] : alvoEm(metro), R = this.obst;
+    const metro = Math.round((m.x + base) / METRO) + (this.o.inicio ?? 0), duro = metro * (this.o.ritmo ?? 1), fx = this.o.faixa ?? faixaEm(duro), F = FAIXAS[fx], alvo = this.o.faixa !== undefined ? F.alvo[1] : alvoEm(duro), R = this.obst;
     if (!this.fila.length) { const n = R.entre(F.desafios[0], F.desafios[1], 1); this.fila = ['preparo', ...Array<Momento>(n).fill('desafio'), 'climax', 'respiro']; }
     const momento = this.fila.shift()!, x0 = m.x; let id = 'respiro', cat: Gerado['cat'] = 'corrida', dif = 0, texto = '';
     if (momento === 'respiro') { texto = String(R.entre(F.respiro[0], F.respiro[1])); m.poe(texto); this.vira(m, metro, x0); this.antes = null; }
@@ -91,6 +91,4 @@ export class Gerador implements Fonte {
 export const ESTILO = [0, 1, 2, 1, 2]; // tema → jeito do mundo
 // Os três papéis de uma corrida. Sair disso no meio dela custaria um engasgo para desenhar o cenário novo
 export function temasDa(semente: string | number): readonly number[] { const c = new Sorteio(semente, 'papel'); return c.mistura([0, c.u() < .5 ? 1 : 3, c.u() < .5 ? 2 : 4]); }
-// Semente do dia, igual para todo mundo. Pronta para o desafio diário, que ainda não existe
-export const sementeDoDia = (d: Date) => `dia-${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 export const sementeNova = () => Math.floor(Math.random() * 1e9).toString(36);
