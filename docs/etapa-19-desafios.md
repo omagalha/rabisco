@@ -1,6 +1,6 @@
 # Etapa 19 — Desafios, Corrida do Dia, calendário e eventos
 
-86 desafios diários, 53 semanais, uma Corrida do Dia por data, calendário mensal e a infraestrutura de eventos, com a virada do ano como demonstração. O motor da corrida (`game.ts`, `physics.ts`, `flow.ts`, `eraser.ts`, `regras.ts`) e as 15 fases não mudaram nenhuma linha.
+86 desafios diários, 53 semanais, uma Corrida do Dia por data, calendário mensal e a infraestrutura de eventos, com a virada do ano (30/12 a 6/1) ligada para todos. O motor da corrida (`game.ts`, `physics.ts`, `flow.ts`, `eraser.ts`, `regras.ts`) e as 15 fases não mudaram nenhuma linha.
 
 ## Onde fica cada coisa
 
