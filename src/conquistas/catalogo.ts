@@ -121,7 +121,7 @@ export const CATALOGO_V1: readonly Conquista[] = [
   sec('segredo-economia','O Importante é Passar','Vença uma fase com no máximo 3 PERFEITOS.',x=>concluiu(x)&&n(corrida(x)?.notas[3])<=3,'rara'),
   sec('segredo-dramatico','Isso Daria um Quadrinho','Complete um resgate de beirada e escape de um bote na mesma corrida.',x=>n(corrida(x)?.resgates)>0&&n(corrida(x)?.fugas)>0,'rara','quadro'),
   sec('segredo-perseguicao','Ela Ainda Está Atrás','Percorra 1 km no infinito e escape de um bote durante a mesma corrida.',x=>x.corrida?.modo==='infinito'&&n(corrida(x)?.metros)>=1000&&n(corrida(x)?.fugas)>0,'rara'),
-  sec('segredo-lenco','O Original Nunca Sai de Moda','Vença uma fase usando a skin original com lenço vermelho e traço de caneta.',x=>{const s=x.corrida?.skin;return concluiu(x)&&!!s&&(!s.preset||s.preset==='rabisco')&&s.acc==='cachecol'&&s.cor==='vermelho'&&s.traco==='caneta';},'incomum','lenco'),
+  sec('segredo-lenco','O Original Nunca Sai de Moda','Vença uma fase usando a skin original com lenço vermelho e traço de caneta.',x=>{const s=x.corrida?.skin;return concluiu(x)&&!!s&&(!s.preset||s.preset==='rabisco')&&(!s.lenco||s.lenco==='lenco-classico')&&s.acc==='cachecol'&&s.cor==='vermelho'&&s.traco==='caneta';},'incomum','lenco'),
 ];
 
 // Ordem do álbum e do cadastro. Um pacote novo entra no fim: basta outra lista aqui

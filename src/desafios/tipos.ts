@@ -10,7 +10,7 @@ export interface Feito {
   diarias: number; // quantos desafios diários esta mesma corrida completou (só os semanais usam)
 }
 // O que o jogador já tem, para nunca receber um pedido impossível
-export interface Perfil { fases: number; cadernos: number; alcance: number; tres: number } // fases vencidas, cadernos abertos (1 a 3), melhor distância no modo sem fim, fases com 3 estrelas
+export interface Perfil { fases: number; cadernos: number; alcance: number; tres: number; pessoas?: number; grupos?: readonly string[] } // fases vencidas, cadernos abertos (1 a 3), melhor distância no modo sem fim, fases com 3 estrelas, quantos personagens pode usar e de que grupos (ausente: todos)
 export interface Desafio {
   id: string; texto: string; dif: Dif; grupo: string; meta: number; unidade?: 'm' | 's' | '%';
   // soma: junta de corrida em corrida. corrida: vale a melhor corrida, não soma. conjunto: conta coisas diferentes

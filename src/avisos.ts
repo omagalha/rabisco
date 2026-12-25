@@ -1,6 +1,7 @@
 import { maisRaras } from './premia';
 import { calmo } from './save';
 import { sfx } from './audio';
+import type { Item } from './cosmeticos/tipos';
 import type { Raridade } from './conquistas/tipos';
 import type { Saldo } from './desafios/motor';
 // Aviso de figurinha nova: um papelzinho que chega depois da corrida, nunca durante. As mais raras aparecem uma a uma; o resto, num resumo.
@@ -29,13 +30,15 @@ export class Avisos {
   }
   // Título novo vem antes de tudo. Subir de nível sem trocar de título não gera papelzinho: o carimbo no resultado já conta
   titulo(nivel: number, nome: string) { this.fila = [{ id: '', nome, raridade: null, sub: `Título novo, nível ${nivel}`, arte: NIVEL(nivel), vai: 'perfil' }, ...this.fila].slice(0, 5); }
+  // Item ganho por nível, conquista ou evento. Comprado não avisa: a pessoa acabou de comprar
+  itens(l: readonly Item[]) { const q = l.filter(i => i.forma.por !== 'grafite'); if (q.length) this.fila = [...this.fila, { id: '', nome: q.length > 1 ? `${q.length} itens novos` : q[0].nome, raridade: null, sub: q.length > 1 ? 'Na sua Coleção' : 'Novo na Coleção', arte: CARIMBO('#a56c00', 'SEU!'), vai: `item:${q.length > 1 ? '' : q[0].id}` }].slice(0, 6); }
   // Só anda nas telas de descanso. Em qualquer outra, some e espera
   tela(s: string) { const pode = s === 'end' || s === 'fimsf' || s === 'fimdia' || s === 'home'; if (!pode) { if (s === 'caderno' || s === 'acerto') this.esconde(); else this.limpa(); this.onde = null; return; } if (this.onde === s) return; this.onde = s; this.el.dataset.s = s; if (this.fila.length) { clearTimeout(this.t); this.t = window.setTimeout(() => this.proximo(true), s === 'home' ? 500 : 1000); } }
   limpa() { this.fila.length = 0; this.esconde(); }
   private esconde() { clearTimeout(this.t); this.el.hidden = true; this.el.innerHTML = ''; }
   private proximo(primeiro = false) {
     const c = this.fila.shift(); if (!c) { this.esconde(); return; }
-    this.el.hidden = false; this.el.innerHTML = `<button class="papelzinho" data-fig="${c.id}" ${c.vai ? `data-vai="${c.vai}"` : ''} aria-label="${c.sub}: ${c.nome}. Abrir ${c.vai === 'perfil' ? 'Meu Caderno' : c.vai ? 'os desafios' : 'o álbum'}"><span class="cola">${c.arte ? c.arte : c.raridade && arte ? arte.figurinha(c.id, c.raridade) : PILHA}</span><span class="diz ${c.nome.length > 24 ? 'longo' : ''}"><small>${c.sub}</small><b>${c.nome}</b>${c.raridade ? `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>` : ''}</span></button>`;
+    this.el.hidden = false; this.el.innerHTML = `<button class="papelzinho" data-fig="${c.id}" ${c.vai ? `data-vai="${c.vai}"` : ''} aria-label="${c.sub}: ${c.nome}. Abrir ${c.vai === 'perfil' ? 'Meu Caderno' : c.vai?.startsWith('item') ? 'a Coleção' : c.vai ? 'os desafios' : 'o álbum'}"><span class="cola">${c.arte ? c.arte : c.raridade && arte ? arte.figurinha(c.id, c.raridade) : PILHA}</span><span class="diz ${c.nome.length > 24 ? 'longo' : ''}"><small>${c.sub}</small><b>${c.nome}</b>${c.raridade ? `<em class="raro ${c.raridade}">${RARO[c.raridade]}</em>` : ''}</span></button>`;
     if (c.raridade || c.arte) setTimeout(() => { if (this.el.hidden) return; if (c.raridade) sfx.conquista(primeiro ? 1 : .6); else sfx.carimbo(); }, calmo() ? 0 : 170); // junto com o carimbo
     this.t = window.setTimeout(() => this.proximo(), UMA + (this.fila.length ? 0 : 900));
   }

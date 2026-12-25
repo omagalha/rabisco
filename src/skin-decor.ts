@@ -2,8 +2,8 @@
 // Todos os desenhos têm coordenadas locais. A rotação do rig preserva os adereços em manobras.
 import type { Rig } from './skeleton';
 import type { Theme } from './render';
-import { presetOf } from './skin-presets';
-import { hexOf, widthOf, type Skin } from './skins';
+import { escondeCabeca, presetOf } from './skin-presets';
+import { corDaPeca, widthOf, type Skin } from './skins';
 type Ctx = CanvasRenderingContext2D;
 const GOLD='#f5be45', WHITE='#fff4dc', DARK='#252531', NAVY='#253b57', MINT='#51d7b6', CYAN='#52dffc', PINK='#f05caa', RED='#dd3531', PURPLE='#9562d9';
 
@@ -22,11 +22,11 @@ function ellipse(g:Ctx,x:number,y:number,rx:number,ry:number,fill:string,stroke:
 function arc(g:Ctx,x:number,y:number,r:number,a:number,b:number,c:string,w:number) {
   g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(x,y,r,a,b);g.stroke();
 }
-function torso(g:Ctx,r:Rig) {
+export function torso(g:Ctx,r:Rig) {
   g.translate(r.mid.x,-r.mid.y);
   g.rotate(Math.atan2(r.neck.x-r.hip.x,r.neck.y-r.hip.y));
 }
-function head(g:Ctx,r:Rig,s:Skin,room:number) {
+export function head(g:Ctx,r:Rig,s:Skin,room:number) {
   g.translate(r.head.x,-r.head.y);
   g.rotate(Math.atan2(r.head.x-r.neck.x,r.head.y-r.neck.y));
   // Base head radius varies with original stroke setting; keep ornaments consistent.
@@ -50,9 +50,15 @@ function visor(g:Ctx,fill:string,stroke:string) {
 // Parte de trás é desenhada antes do corpo, parte de frente depois das mãos.
 export function drawPresetBack(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   const kind=presetOf(s)?.visual;if(!kind)return;
-  if(kind!=='courier'&&kind!=='scout'&&kind!=='star'&&kind!=='eclipse')return;
+  if(kind!=='courier'&&kind!=='scout'&&kind!=='star'&&kind!=='eclipse'&&kind!=='inapagavel')return;
+  if(kind==='eclipse'||kind==='inapagavel'?!!s.cabeca:!!s.costas)return;
   g.save();g.lineCap=g.lineJoin='round';g.globalAlpha*=.25+.75*room;
-  if(kind==='eclipse'){
+  if(kind==='inapagavel'){
+    // Farrapos de tinta que a borracha não levou, com a borda dourada
+    head(g,r,s,room);
+    poly(g,GOLD,t.paper,2,-3,-13,-8,-21,-10,-13,-18,-17,-14,-8,-23,-7,-14,-1,-21,6,-11,6,-2,0);
+    poly(g,DARK,'',0,-3,-11,-8,-16,-9,-10,-14,-12,-12,-5,-17,-5,-12,0,-16,4,-9,4,-2,0);
+  }else if(kind==='eclipse'){
     head(g,r,s,room);
     arc(g,-1,0,15,Math.PI*.35,Math.PI*1.9,t.paper,3.7);
     arc(g,-1,0,15,Math.PI*.35,Math.PI*1.9,GOLD,2.2);
@@ -67,11 +73,22 @@ export function drawPresetBack(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
 export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
   const kind=presetOf(s)?.visual;if(!kind)return;
   // Na planta azul o corpo é claro: peças claras (papel do Origami, óculos do Explorador) pedem contorno escuro
-  const claro=parseInt(t.ink.slice(1,3),16)>128,accent=hexOf(s),ink=claro&&(kind==='origami'||kind==='scout')?'#14305a':t.ink;
+  const claro=parseInt(t.ink.slice(1,3),16)>128,accent=corDaPeca(s),ink=claro&&(kind==='origami'||kind==='scout')?'#14305a':t.ink;
   g.save();g.lineCap=g.lineJoin='round';
   // Head ornament. Local x = forward; local negative y = up.
+  if(!escondeCabeca(kind,s)){
   head(g,r,s,room);
   switch(kind) {
+    case 'inapagavel':
+      // A cinta da borracha, amarrada como faixa de vencedor
+      poly(g,'#2f6fb7',ink,1.3,-11,-7,10,-8.5,11.3,-3,-11.3,-1.5);
+      line(g,WHITE,1.5,-10.5,-3.6,10.8,-5);poly(g,'#2f6fb7',ink,1.1,-10.5,-6,-18,-9,-16,-4,-19,-1,-11,-2);
+      ellipse(g,4,-6.4,1.7,1.7,GOLD,ink,.7);break;
+    case 'mestre':
+      // Boina, estrela e a pena que assinou os três cadernos
+      poly(g,WHITE,ink,1,-4,-13,-13,-27,-16,-20,-9,-11);line(g,'#9aa0b5',1,-13,-25,-6,-12);
+      g.beginPath();g.moveTo(-13,-5);g.bezierCurveTo(-17,-14,-4,-19,6,-15);g.bezierCurveTo(14,-13,14,-7,10,-5.5);g.quadraticCurveTo(0,-9,-13,-5);g.closePath();g.fillStyle='#2c3350';g.fill();g.strokeStyle=t.paper;g.lineWidth=1.5;g.stroke();
+      star(g,5,-10.4,4,GOLD,ink);break;
     case 'urban':
       arc(g,0,0,10.6,Math.PI*1.04,Math.PI*1.98,ink,3.4);arc(g,0,0,10.6,Math.PI*1.04,Math.PI*1.98,CYAN,1.6);
       ellipse(g,-5,2,4.1,5.2,DARK,ink,1.6);ellipse(g,-5,2,2,3,CYAN,WHITE,.8);line(g,CYAN,1.2,-5,6,2,8);break;
@@ -135,10 +152,14 @@ export function drawPresetFront(g:Ctx,r:Rig,t:Theme,s:Skin,room=1) {
       poly(g,'#4f8552',ink,.9,-2,-10,0,-14,4,-15,4,-11,2,-9);
       poly(g,DARK,DARK,0,1,-4,5,0,-1,0);poly(g,DARK,DARK,0,6,-3,10,1,5,0);line(g,DARK,1.5,1,4,4,6,9,4);break;
   }
+  }
   g.restore();
+  if(s.tronco)return;
   // Torso badges follow the spine; no limb lengths, joints, collision radii or timing change.
   g.save();torso(g,r);g.lineCap=g.lineJoin='round';
   switch(kind){
+    case 'inapagavel':line(g,'#2f6fb7',4.2,-5,-9,4,7);line(g,WHITE,1.2,-5,-9,4,7);ellipse(g,1,1,3,3,GOLD,ink,.9);break;
+    case 'mestre':star(g,1,-5,5,GOLD,ink);break;
     case 'courier':line(g,'#c47a37',2.1,-2,-9,3,8);ellipse(g,1,4,2.2,2.2,GOLD,ink,.7);break;
     case 'scout':line(g,'#91b79a',2.1,-3,-8,2,8);break;
     case 'engineer':line(g,GOLD,2.5,-3,-6,-2,5);line(g,GOLD,2.5,3,-6,2,5);line(g,WHITE,1.3,-3,3,3,3);break;

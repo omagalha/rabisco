@@ -1,6 +1,7 @@
-// RABISCO — catálogo experimental. Nenhum preço, compra ou economia implementados.
+// Personagens: aparência e texto. Raridade, coleção, preço e condição estão em cosmeticos/catalogo.ts.
+import type { Lugar } from './cosmeticos/tipos';
 import { PADRAO, type Skin } from './skins';
-export type VisualKind = 'urban' | 'courier' | 'ninja' | 'scout' | 'engineer' | 'graffiti' | 'origami' | 'star' | 'circuit' | 'samurai' | 'eclipse' | 'royal' | 'snow' | 'newyear' | 'carnival' | 'pumpkin';
+export type VisualKind = 'urban' | 'courier' | 'ninja' | 'scout' | 'engineer' | 'graffiti' | 'origami' | 'star' | 'circuit' | 'samurai' | 'eclipse' | 'royal' | 'snow' | 'newyear' | 'carnival' | 'pumpkin' | 'inapagavel' | 'mestre';
 export interface SkinPreset {
   readonly id: string;
   readonly nome: string;
@@ -30,9 +31,14 @@ export const PRESETS: readonly SkinPreset[] = [
   preset('natal','Noel Rabiscado','Gorro, pompom e lenço natalino.','sazonal','snow','cachecol','vermelho'),
   preset('virada','Meia-noite','Cartola compacta, estrela dourada e gravata.','sazonal','newyear','cachecol','roxo'),
   preset('carnaval','Folia de Tinta','Adereço de pena, máscara e três cores vivas.','sazonal','carnival','cachecol','rosa'),
+  preset('inapagavel','O Inapagável','Passou por cem níveis e nenhuma borracha.','especial','inapagavel','cachecol','vermelho'),
+  preset('mestre','Mestre do Caderno','Quarenta e cinco estrelas. A boina é de lei.','especial','mestre','capa','vermelho'),
   preset('abobora','Abóbora de Papel','Capuz de abóbora, traços de caneta e cachecol.','sazonal','pumpkin','cachecol','laranja'),
 ];
 const BY_ID = new Map(PRESETS.map(p => [p.id,p]));
+// Que lugares o próprio personagem já ocupa. Um acessório equipado no mesmo lugar toma a vez da peça dele, para nada se cruzar na cabeça nem nas costas
+const DELE: Record<VisualKind, readonly Lugar[]> = { urban: ['cabeca'], courier: ['cabeca'], ninja: ['rosto'], scout: ['rosto'], engineer: ['cabeca'], graffiti: ['rosto'], origami: ['cabeca'], star: ['cabeca', 'rosto'], circuit: ['rosto'], samurai: ['cabeca'], eclipse: ['rosto'], royal: ['cabeca'], snow: ['cabeca'], newyear: ['cabeca'], carnival: ['cabeca', 'rosto'], pumpkin: ['cabeca', 'rosto'], inapagavel: ['cabeca'], mestre: ['cabeca'] };
+export const escondeCabeca = (k: VisualKind, s: Skin) => DELE[k].some(l => !!s[l]);
 export const presetOf = (s: Skin): SkinPreset | undefined => s.preset ? BY_ID.get(s.preset) : undefined;
 export const COLECOES: [SkinPreset['grupo'], string][] = [['original', 'Original'], ['colecao', 'Comuns'], ['especial', 'Especiais'], ['sazonal', 'Sazonais']];
 export const choosePreset = (id: string): Skin => ({ ...(BY_ID.get(id)?.skin ?? PADRAO) });

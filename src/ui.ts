@@ -15,6 +15,9 @@ import type { ResultadoCorrida } from './resultado';
 import type { Album } from './album';
 import { saldoAlbum } from './premia';
 import type { Aba, Agenda } from './agenda';
+import type { Pose, Vitrine } from './vitrine';
+import { personagens, vestido } from './estojo';
+import { trazPintor } from './cosmeticos/pintor';
 import type { MeuCaderno } from './meu-caderno';
 import { saldoDe, type Recibo } from './paga';
 import { emDia, faltamHoje } from './desafia';
@@ -22,8 +25,8 @@ import { sfx } from './audio';
 import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto';
-export type Pose = 'correr' | 'saltar' | 'parar';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine';
+export type { Pose } from './vitrine';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
 interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
@@ -43,10 +46,11 @@ export class UI {
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
-  get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
+  // O que ele veste agora: a roupa do provador, a do jogo novo ou a que ele pode mesmo usar
+  get skin(): Skin { return this.screen === 'skin' ? this.draft : this.screen === 'vitrine' && this.vitrine ? this.vitrine.skin : vestido(active()?.skin ?? this.draft, active()); }
   // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
   again() { if (this.que === 'semfim') { this.garanteLivre(); this.hk.semFim(); return; } if (this.que === 'dia') { this.hk.dia(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
   private que: 'fase' | 'semfim' | 'dia' = 'fase'; private inf: { r: FimSemFim; reg: RegistroSemFim | null; ganhou: Recibo | null } | null = null; // que = de onde é a corrida em andamento
@@ -84,12 +88,20 @@ export class UI {
     const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
   }
+  // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa
+  vitrine: Vitrine | null = null; private semLoja = '';
+  async abreVitrine(modo: 'loja' | 'colecao', id = '') {
+    const onde = this.screen; const [ok] = await Promise.all([trazPintor(), this.vitrine ? null : import('./vitrine').then(m => { this.vitrine ??= new m.Vitrine({ save: active, garante: () => { this.garanteLivre(); return active()!; }, grava: persist, pinta: () => { if (this.screen === 'vitrine') this.render(); }, muda: () => this.hk.changed(), pose: p => this.hk.pose(p), som: q => q === 'compra' ? sfx.nivel() : sfx.ui('ui_back') }); }, () => null)]);
+    if (this.screen !== onde) return; if (!ok || !this.vitrine) { this.semLoja = modo; if (onde === 'home') this.render(); return; } this.semLoja = '';
+    if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('home'); this.vitrine.skin = { ...(active()?.skin ?? PADRAO) }; this.show('vitrine'); this.vitrine.entra(modo, undefined, id); this.render();
+  }
   // Passar o dedo de lado vira a página do álbum ou o mês do calendário
   arrasta(d: number) { if (this.screen === 'desafios') { this.agenda!.passa(d); return; } if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
   atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
+    if (this.screen === 'vitrine' && s !== 'vitrine') { this.vitrine?.sai(); this.hk.pose('correr'); }
     if (s === 'home' && saldoDe(active())?.acerto) s = 'acerto'; // recompensas por progresso antigo: um recado, uma vez
     const velha = this.tela, antes = this.screen; this.verConta = false; clearTimeout(this.sobeN); this.screen = s; this.armed = ''; this.tutMsg = false; this.tela = null; clearInterval(this.conta);
     if (velha) { velha.classList.add('sai'); velha.inert = true; if (!s) velha.remove(); else setTimeout(() => velha.remove(), 260); }
@@ -127,7 +139,8 @@ export class UI {
       case 'perguntar': case 'nao': this.armed = a === 'nao' ? '' : v; this.render(); return;
       case 'home': this.hk.pose('correr'); this.show('home'); return;
       case 'carregar': this.show('slots'); return;
-      case 'skin': if (active()) this.editSkin(-1); else this.editSkin(0); return;
+      case 'loja': void this.abreVitrine('loja', v); return;
+      case 'skin': case 'itens': void this.abreVitrine('colecao', v); return;
       case 'cfg': this.back = this.screen; this.show('cfg'); return;
       case 'cfg-ok': this.show(this.back); return;
       case 'aba': this.aba = i; this.render(); return;
@@ -163,9 +176,10 @@ export class UI {
   // Redesenha a tela atual no lugar, sem perder a rolagem nem o foco
   private render() {
     const t = this.tela; if (!t) return; const focus = (document.activeElement as HTMLElement | null)?.dataset?.a, rol = t.querySelector('.rola')?.scrollTop ?? 0, pronta = !!t.firstChild;
-    t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol;
+    t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol; { const n = t.querySelector<HTMLElement>('.cats'), x = n?.querySelector<HTMLElement>('[aria-pressed=true]'); if (n && x) n.scrollLeft = x.offsetLeft - n.offsetLeft - (n.clientWidth - x.offsetWidth) / 2; } // a aba escolhida sempre à vista
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
     if (!pronta) this.festeja();
+    if (this.screen === 'vitrine') this.vitrine!.marca(t);
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
     if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); if (this.screen === 'fimdia' && !pronta) this.sobe(this.doDia!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
@@ -173,7 +187,7 @@ export class UI {
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'acerto': return this.acertoPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'acerto': return this.acertoPanel();
     }
     return '';
   }
@@ -187,8 +201,8 @@ export class UI {
         <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
-        <div class="meia"><button class="linha" data-a="album">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}<small>${this.semAlbum ? 'sem conexão' : `${al.obtidas} de ${al.total}`}</small></button><button class="linha" data-a="skin" aria-label="Personalizar, ${nomeDe(this.skin)}">Personagem</button></div>
-        <div class="meia"><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas<small>${n ? `${n} de 3` : 'nenhuma'}</small></button><button class="linha" data-a="cfg">Ajustes</button></div>
+        <div class="meia igual"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button></div>
+        <div class="meia tres"><button class="linha" data-a="album" aria-label="Álbum, ${al.obtidas} de ${al.total}">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}${this.semAlbum ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
       </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : ''}</p>`;
   }
 
@@ -220,15 +234,15 @@ export class UI {
 
   // ——— Personagens ———
   private skinPanel() {
-    const uso = this.target < 0 ? active()?.skin : null, eq = uso ? presetId(uso) : '-';
+    const uso = this.target < 0 ? active()?.skin : null, eq = uso ? presetId(uso) : '-', livres = new Set(personagens(null).map(i => i.id)); // jogo novo: só quem está liberado para todos
     const mini = (s: Skin, w = 76, h = 84) => `<canvas data-mini="${chave(s)}" width="${w * 2}" height="${h * 2}"></canvas>`;
     const lista = this.pecas ? `
       <h3>Acessório</h3><div class="grade g4">${ACESSORIOS.map(o => `<button class="ficha" data-a="acc:${o.id}">${mini({ acc: o.id, cor: 'vermelho', traco: 'caneta' })}<span>${o.nome}</span></button>`).join('')}</div>
       <h3>Cor</h3><div class="cores">${CORES.map(c => `<button data-a="cor:${c.id}" aria-label="${c.nome}" style="--c:${c.hex}"><i></i></button>`).join('')}</div>
       <h3>Traço</h3><div class="opts">${TRACOS.map(o => `<button data-a="traco:${o.id}"><i class="t-${o.id}"></i>${o.nome}</button>`).join('')}</div>`
-      : COLECOES.map(([g, nome]) => `<h3>${nome}</h3><div class="grade g4">${PRESETS.filter(p => p.grupo === g).map(p => `<button class="ficha" data-a="preset:${p.id}">${mini(p.skin)}<span>${p.nome}</span>${eq === p.id ? '<em>em uso</em>' : ''}</button>`).join('')}</div>`).join('');
+      : COLECOES.filter(([g]) => PRESETS.some(p => p.grupo === g && livres.has(p.id))).map(([g, nome]) => `<h3>${nome}</h3><div class="grade g4">${PRESETS.filter(p => p.grupo === g && livres.has(p.id)).map(p => `<button class="ficha" data-a="preset:${p.id}">${mini(p.skin)}<span>${p.nome}</span>${eq === p.id ? '<em>em uso</em>' : ''}</button>`).join('')}</div>`).join('');
     return `<div class="quem"><small></small><h2></h2><p></p></div>
-      <div class="poses opts">${([['correr', 'Correr'], ['saltar', 'Saltar'], ['parar', 'Parar']] as const).map(([k, n]) => `<button data-a="pose:${k}">${n}</button>`).join('')}</div>
+      <div class="poses opts">${([['correr', 'Correr'], ['mortal', 'Saltar'], ['parar', 'Parar']] as const).map(([k, n]) => `<button data-a="pose:${k}">${n}</button>`).join('')}</div>
       <div class="sombra"></div><section class="pagina colecao">
         <div class="abas"><button data-a="lado:todos" aria-pressed="${!this.pecas}">Personagens</button><button data-a="lado:pecas" aria-pressed="${this.pecas}">Peças</button></div>
         <div class="rola">${lista}</div>
@@ -240,7 +254,7 @@ export class UI {
     const t = this.tela; if (!t || this.screen !== 'skin') return; const d = this.draft, id = presetId(d), p = PRESETS.find(q => q.id === id), uso = this.target < 0 ? active()?.skin : null, igual = !!uso && mesma(uso, d);
     const liga = (k: string, sim: boolean) => t.querySelector(`[data-a="${k}"]`)?.setAttribute('aria-pressed', String(sim));
     for (const q of PRESETS) liga('preset:' + q.id, q.id === id); for (const o of ACESSORIOS) liga('acc:' + o.id, d.acc === o.id); for (const o of CORES) liga('cor:' + o.id, d.cor === o.id); for (const o of TRACOS) liga('traco:' + o.id, d.traco === o.id);
-    for (const k of ['correr', 'saltar', 'parar']) liga('pose:' + k, this.pose === k);
+    for (const k of ['correr', 'mortal', 'parar']) liga('pose:' + k, this.pose === k);
     const q = t.querySelector<HTMLElement>('.quem')!, nome = p?.nome ?? 'Seu rabisco'; if (q.children[1].textContent !== nome) { q.children[1].textContent = nome; q.classList.remove('muda'); void q.offsetWidth; q.classList.add('muda'); }
     q.children[0].textContent = p ? COLECOES.find(c => c[0] === p.grupo)![1] : 'Montado por você'; q.children[2].textContent = p?.desc ?? 'Uma combinação só sua de acessório, cor e traço.';
     t.querySelector('footer .tinta b')!.textContent = this.target >= 0 ? 'Correr!' : igual ? 'Em uso' : 'Usar este';

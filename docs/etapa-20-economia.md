@@ -8,7 +8,7 @@
 | `src/economia/ganhos.ts` | Quanto uma corrida rende |
 | `src/economia/devidos.ts` | O que o jogo salvo prova e ainda não foi pago; acerto de contas retroativo |
 | `src/economia/niveis.ts` | Curva até o 100 e os doze títulos |
-| `src/economia/itens.ts` | Contrato dos itens da etapa 21. Nenhum item cadastrado |
+| `src/cosmeticos/` | Os itens, desde a etapa 21 (o antigo `itens.ts` saiu) |
 | `src/paga.ts` | Liga a economia ao jogo salvo e ao fim da corrida |
 | `src/meu-caderno.ts` | Perfil: ficha, extrato e títulos. Só baixa quando alguém abre |
 

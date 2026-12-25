@@ -4,6 +4,8 @@ import type { Game } from './game';
 import { alturaRegua, subida, type Floor, type Level, type Obs } from './level';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
+import { pintor } from './cosmeticos/pintor';
+import type { Aura } from './cosmeticos/desenho/flow';
 import { hexOf, type Skin } from './skins';
 import { ALTURA as H, CHAO as GROUND, Camera } from './camera';
 import { ESTILOS, decalque, fundo, graficos } from './cenario';
@@ -32,7 +34,7 @@ export class Renderer {
   constructor(private cv: HTMLCanvasElement, solid = true) { this.g = cv.getContext('2d', { alpha: !solid })!; }
   resize(w = this.cw, h = this.ch) { this.cw = w; this.ch = h; const d = Math.min([2, 1.5, 1][this.nivel], devicePixelRatio || 1) * this.quality; this.w = this.cv.width = Math.round(w * d); this.h = this.cv.height = Math.round(h * d); }
   get skin() { return this.stick.skin; } set skin(s: Skin) { this.stick.skin = s; }
-  snap(x: number, y: number) { this.cam.snap(x, y); this.stick.reset(); this.trail = []; }
+  snap(x: number, y: number) { this.cam.snap(x, y); this.stick.reset(); this.trail = []; this.memoria.length = 0; this.vitoria = null; }
 
   private line(x0: number, y0: number, x1: number, y1: number, seed: number, amp = 1.6, g: Pen = this.g) {
     const j = (k: number) => (hash(seed * 7.3 + k + this.boil * 31) - .5) * 2 * amp;
@@ -44,7 +46,7 @@ export class Renderer {
 
   draw(gm: Game, rig: Rig, dt: number, time: number, focus = 0, close = 1) {
     const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; this.menu = close > 1.5; if (this.built !== lv) this.build(lv); else if (this.versao !== lv.versao) this.cresce(lv);
-    if (this.calmo) gm.kick = gm.impX = gm.impY = 0;
+    this.stick.calmo = this.calmo; if (this.calmo) gm.kick = gm.impX = gm.impY = 0;
     const K = this.cam; K.update(gm, p, this.w / this.h, !focus, dt);
     const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor && !this.calmo ? 1 : 0, sh = gm.shake * .2 * tr;
     const left = K.x - vw * (focus || K.focus) + K.ix * tr + Math.sin(time * 61) * sh, top = -K.y - GROUND * vh / H - K.iy * tr + Math.sin(time * 47 + 1) * sh, right = left + vw; this.vista = [left - 90, right + 90];
@@ -55,7 +57,7 @@ export class Renderer {
       const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
       g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.page(gm, lv.temas[i], a, b, top, vh, i); g.restore();
     });
-    g.save(); if (E.on) { g.beginPath(); g.rect(Math.max(left, gm.er.wiped - 40), top, right + 20, vh); g.clip(); } this.inkTrail(gm, rig, dt); g.restore();
+    g.save(); if (E.on) { g.beginPath(); g.rect(Math.max(left, gm.er.wiped - 40), top, right + 20, vh); g.clip(); } this.inkTrail(gm, rig, dt); g.restore(); this.aura(gm, rig, dt); if (this.vitoria) { this.vitoria.u += dt; this.festa(gm, false); }
     lv.pages.forEach((x0, i) => {
       const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
       if (E.on && a < gm.er.wiped + 24) { g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.wipe(gm, lv.temas[i], a, b, top, vh); g.restore(); }
@@ -67,6 +69,7 @@ export class Renderer {
     g.save();
     this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else if (!caiu) this.stick.draw(g, rig, th); g.restore();
 
+    if (this.vitoria) this.festa(gm, true);
     const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
     g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9 && !this.calmo) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
     if (!gm.over && (p.st === 'hang' || (p.st === 'fall' && p.chance) || p.st === 'salva')) { // a única tentativa: a seta esvazia junto com o tempo que resta
@@ -123,7 +126,7 @@ export class Renderer {
   }
   private risco(c: Chunk, p: Path2D) { const g = this.g; if (!c.dx) { g.stroke(p); return; } g.translate(c.dx, 0); g.stroke(p); g.translate(-c.dx, 0); }
   // As coordenadas voltaram para perto de zero: tudo o que guarda posição anda junto, e nada muda na tela
-  desloca(d: number) { this.cam.desloca(d); this.stick.desloca(d); for (const q of this.trail) q.x -= d; for (const c of this.chunks) { c.x0 -= d; c.x1 -= d; c.dx -= d; } }
+  desloca(d: number) { this.cam.desloca(d); this.stick.desloca(d); for (const q of this.trail) q.x -= d; for (const m of this.memoria) for (const l of m.rig) for (const q of l) q.x -= d; if (this.vitoria) this.vitoria.x -= d; for (const c of this.chunks) { c.x0 -= d; c.x1 -= d; c.dx -= d; } }
   // Distância escrita na página, atrás de tudo. O recorde do jogador é uma linha tracejada com o lenço amarrado
   private marca(q: { x: number; y: number; s: string; recorde: boolean }, t: Theme, top: number) {
     const g = this.g, y = -q.y; g.save(); g.textAlign = 'center'; g.lineJoin = 'round';
@@ -190,6 +193,13 @@ export class Renderer {
     if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(lv, t, top, bot);
   }
 
+  // Aura do Flow Máximo, se houver uma equipada. Aparece e some em um quarto de segundo
+  private auraK = 0; private memoria: Aura['memoria'] = []; vitoria: { id: string; u: number; x: number; y: number } | null = null;
+  private aura(gm: Game, rig: Rig, dt: number) {
+    const id = this.skin.flow, D = pintor.d; if (!id || !D) return; const sim = gm.flow.stage === MAX && !gm.over && gm.v.st !== 'fall'; this.auraK += ((sim ? 1 : 0) - this.auraK) * Math.min(1, dt * 9); if (this.auraK < .03) { this.memoria.length = 0; return; }
+    const t = THEMES[gm.pageAt(gm.p.x)]; D.aura(this.g, id, { x: rig.mid.x, y: -rig.mid.y, k: this.auraK, t: this.calmo ? 0 : this.time, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, pouco: this.nivel > 1 || this.calmo, rig, memoria: this.memoria });
+  }
+  private festa(gm: Game, frente: boolean) { const v = this.vitoria!, D = pintor.d, F = D?.FESTAS[v.id]; if (!D || !F || !!F.frente !== frente || v.u > 2.6) return; const t = THEMES[gm.pageAt(gm.p.x)]; D.festa(this.g, v.id, { u: this.calmo ? Math.max(.5, v.u) : v.u, x: v.x, y: -v.y, cx: gm.v.x, cy: -gm.v.y, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, pouco: this.nivel > 1 || this.calmo }); }
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
   private inkTrail(gm: Game, rig: Rig, dt: number) {
     const g = this.g, B = gm.base, fl = gm.flow.level, life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
@@ -199,6 +209,7 @@ export class Renderer {
       g.strokeStyle = c; g.globalAlpha = al;
       for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i], k = 1 - b.t / life, y = (q: typeof a) => -q.y + off * (.4 + q.t / life) + Math.sin((q.x + B) * .045 + off) * 3 * (q.t / life); g.lineWidth = Math.max(.5, w * k); g.beginPath(); g.moveTo(a.x, y(a)); g.lineTo(b.x, y(b)); g.stroke(); }
     };
+    const D = pintor.d, id = this.skin.rastro; if (D && id && id !== 'rastro-tinta' && D.rastro(g, id, T, { life, B, fl, ink, cor, t: this.time, pouco: this.nivel > 1, calmo: this.calmo })) return;
     if (T.length > 1) {
       strand(cor, 4 + 11 * fl, 0, .35 + .25 * fl); if (fl > .6) strand(ink, 1.5 + 3 * fl, 13, .5); if (fl > .93) { strand(cor, 6, -14, .55); strand(ink, 2.5, -22, .45); }
       if (fl > .93) { g.fillStyle = cor; g.globalAlpha = .6; g.beginPath(); for (let i = 0; i < T.length; i += 4) { const q = T[i], r = 1.5 + 2.5 * hash(Math.floor(q.x + B)), y = -q.y + (hash(Math.floor(q.x + B) + 3) - .5) * 60; g.moveTo(q.x + r, y); g.arc(q.x, y, r, 0, 7); } g.fill(); }
@@ -329,9 +340,11 @@ export class Renderer {
   // A borracha sozinha, para a abertura
   borracha(e = 0) { return this.corpo[e] ??= this.body(e); }
   // Miniatura parada, usada nos cartões de jogo salvo
-  portrait(rig: Rig, px: number) {
-    const s = this.h / 136, g = this.g; g.lineCap = g.lineJoin = 'round';
-    g.setTransform(s, 0, 0, s, this.w * .56 - px * s, 124 * s); this.stick.draw(g, rig, THEMES[0]);
+  // foco: o que o cartão quer mostrar. Sem foco, o corpo inteiro
+  portrait(rig: Rig, px: number, foco = '') {
+    const g = this.g, z = foco === 'cabeca' || foco === 'rosto' ? 2.05 : foco === 'costas' || foco === 'tronco' ? 1.55 : 1, s = this.h / 136 * z, a = z > 2 ? rig.head : z > 1 ? rig.mid : null; g.lineCap = g.lineJoin = 'round';
+    if (a) g.setTransform(s, 0, 0, s, this.w * (foco === 'costas' ? .62 : .5) - a.x * s, this.h * (z > 2 ? .6 : .52) + a.y * s); else g.setTransform(s, 0, 0, s, this.w * .56 - px * s, 124 * s);
+    this.stick.draw(g, rig, THEMES[0]);
   }
 
   // ——— Apagamento ———
