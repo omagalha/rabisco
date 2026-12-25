@@ -73,3 +73,18 @@ Grafite por hora repetindo uma coisa só, sem prêmios únicos:
 - **O localStorage não protege nada.** Quem sabe mexer no navegador edita o próprio saldo. Isso serve para uma economia só de aparência. Não serve para ranking com prêmio nem para dinheiro de verdade: antes disso, saldo, compras e data precisam morar num servidor.
 - Adiantar o relógio antecipa prêmios diários; quando os dias chegam, já estão pagos. Quem nunca voltar o relógio segue adiantado, mas precisa jogar cada dia.
 - Risco de inflação: depois do primeiro mês, um casual de 30 minutos junta cerca de 600 por dia, para sempre. Sem itens novos na loja, o saldo só cresce.
+
+## Para a etapa 21 (só planejamento; nada disto está no jogo)
+Valores atuais mantidos até haver partidas reais. Preços sugeridos por Thales em 25/12/2026, com o dia em que cada jogador simulado junta o valor sem gastar nada antes:
+
+| Raridade | Preço | Iniciante 10 min | Casual 10 min | Casual 30 min | Casual 60 min |
+|---|---|---|---|---|---|
+| Comum | 300–600 | 1º | 1º | 1º | 1º |
+| Incomum | 800–1.500 | 1º–3º | 1º | 1º | 1º |
+| Rara | 2.000–3.500 | 5º–8º | 2º–4º | 1º–2º | 1º |
+| Épica | 5.000–8.000 | 13º–24º | 6º–13º | 3º–7º | 2º–4º |
+| Lendária | 12.000–20.000 | 45º–81º | 22º–46º | 13º–25º | 8º–15º |
+| Exclusiva | conquistas e eventos | – | – | – | – |
+
+Ideias a planejar: coleções de personagens, efeitos e acessórios sazonais, para dar uso ao Grafite acumulado.
+Antes do lançamento comercial: levar carteira, compras e data para um servidor seguro.
