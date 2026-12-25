@@ -14,19 +14,33 @@ import { Stick } from './stick';
 import * as corrida from './supercorrida-desenho';
 import { por } from './cosmeticos/carga';
 
-export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string; f: 0 | 1 | 2 } // f = família: 0 caderno, 1 papel técnico, 2 quadrinhos
+export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string; f: 0 | 1 | 2 | 3 | 4 } // f = família: 0 caderno, 1 papel técnico, 2 quadrinhos, 3 papel dobrado, 4 papel velho
 export const THEMES: Theme[] = [
   { paper: '#f7f3e6', grid: '#c3d8e8', ink: '#1c1c22', accent: '#d6322c', fill: '#fffdf6', soft: '#b9b4a6', f: 0 },
   { paper: '#1b4b86', grid: '#2f639f', ink: '#f1f6ff', accent: '#ffb703', fill: '#255a99', soft: '#6e9acb', f: 1 },
   { paper: '#ffd440', grid: '#f9b52e', ink: '#17131c', accent: '#e0223a', fill: '#fff8e0', soft: '#e79a1c', f: 2 },
   { paper: '#0f3f63', grid: '#17507a', ink: '#f4f9ff', accent: '#ff8f4a', fill: '#195278', soft: '#6ba3c4', f: 1 },
   { paper: '#f6e9c6', grid: '#f0d3a4', ink: '#17131c', accent: '#d81f3a', fill: '#fffdf4', soft: '#c3a974', f: 2 },
+  { paper: '#e2eef0', grid: '#d3e3e6', ink: '#1f2440', accent: '#d8472b', fill: '#fffdf6', soft: '#9fb9c4', f: 3 },
+  { paper: '#fbe5d2', grid: '#f4d6be', ink: '#2a1f40', accent: '#0a7a80', fill: '#fffdf6', soft: '#d0a48c', f: 3 },
+  { paper: '#3c201e', grid: '#4a2a26', ink: '#fbeedb', accent: '#ffb238', fill: '#5b3029', soft: '#a06c58', f: 4 },
+  { paper: '#cfb892', grid: '#bfa67d', ink: '#1c1310', accent: '#ad1f16', fill: '#ecdcb9', soft: '#93754f', f: 4 },
 ];
 // Cenário desenhado uma vez só: cada trecho de chão, obstáculo e rabisco vira um Path2D reaproveitado
 interface Chunk { x0: number; x1: number; y: number; dx: number; line: Path2D; hatch: Path2D } // dx = quanto as coordenadas andaram desde que foi desenhado
 type Pen = Path2D | CanvasRenderingContext2D;
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
+// Papel com memória: 480 × 480 que se repetem sem emenda. No origami, vincos em diagonal; no papel velho, facetas de amassado e fibras
+function trama(g: CanvasRenderingContext2D, t: Theme) {
+  const L = 480; g.fillStyle = t.paper; g.fillRect(0, 0, L, L); if (t.f === 3) {
+    g.fillStyle = t.grid; for (const p of [[0, 0, 240, 0, 0, 240], [480, 480, 240, 480, 480, 240], [240, 240, 480, 0, 480, 240], [240, 240, 0, 480, 0, 240]]) { g.globalAlpha = .5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.fill(); }
+    g.globalAlpha = .8; g.strokeStyle = t.fill; g.lineWidth = 2; g.beginPath(); for (const p of [[0, 0, L, L], [L, 0, 0, L], [240, 0, 240, L], [0, 240, L, 240]]) { g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); } g.stroke(); g.globalAlpha = 1; return;
+  }
+  const N = 5, q = L / N, at = (i: number, j: number) => { const a = (i + N) % N, b = (j + N) % N; return [i * q + (hash(a * 7 + b * 13) - .5) * q * .7, j * q + (hash(a * 11 + b * 17 + 5) - .5) * q * .7]; };
+  for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1), s = (i + N) % N * 3 + (j + N) % N * 5; for (const [k, p] of [[0, [A, B, C]], [1, [B, D, C]]] as const) { const v = hash(s + k * 9); g.globalAlpha = .55 * v; g.fillStyle = v > .5 ? t.grid : t.paper; g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.fill(); } g.globalAlpha = .55; g.strokeStyle = t.grid; g.lineWidth = 1.6; g.beginPath(); g.moveTo(B[0], B[1]); g.lineTo(A[0], A[1]); g.lineTo(C[0], C[1]); g.stroke(); }
+  g.globalAlpha = .5; g.strokeStyle = t.soft; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 40; i++) { const x = 10 + 455 * hash(i * 3 + 1), y = 6 + 465 * hash(i * 5 + 2); g.moveTo(x, y); g.lineTo(x + 7 * hash(i), y + 5 * (hash(i * 7) - .5)); } g.stroke(); g.globalAlpha = 1;
+}
 export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
   alivio = 0; get carga() { return cargaDe(this.nivel, this.alivio, this.calmo); } // alivio: no Auto, os efeitos dos cosméticos cedem antes do cenário
@@ -101,17 +115,18 @@ export class Renderer {
   // Anotação solta na página: alguém escreveu, e não foi o Rabisco
   private bilhete(q: { x: number; y: number; s: string }, t: Theme, estilo = 0) { // ~palavra~ sai riscada; na prancha é uma tira de fita, no gibi uma legenda
     const g = this.g, risco = q.s.includes('~'), s = risco ? q.s.replace(/~/g, '') : q.s; g.save(); g.translate(q.x, -q.y - 224); g.rotate(-.035); g.font = "27px 'Caveat Brush'"; g.textAlign = 'left';
-    if (estilo) { const l = g.measureText(s).width, r = estilo === 1; if (r) g.translate(0, -8); g.fillStyle = r ? '#dfe8ec' : '#ffe594'; g.strokeStyle = r ? t.paper : t.ink; g.lineWidth = r ? 0 : 3.4; g.beginPath(); g.moveTo(-16, -27); g.lineTo(l + 16, -29); if (r) for (let i = 1; i < 5; i++) g.lineTo(l + 16 + (i & 1 ? -5 : 0), -29 + i * 10); else g.lineTo(l + 15, 13); g.lineTo(l + 16, 13); g.lineTo(-15, 14); if (r) for (let i = 1; i < 4; i++) g.lineTo(-15 + (i & 1 ? 5 : 0), 14 - i * 10); g.closePath(); g.fill(); if (!r) g.stroke(); t = { ...t, ink: '#17131c', accent: '#d6322c' }; }
+    if (estilo) { const l = g.measureText(s).width, r = estilo !== 2; if (r) g.translate(0, -8); g.fillStyle = ['', '#dfe8ec', '#ffe594', '#fffdf6', '#ecd9b6'][estilo]; g.strokeStyle = r ? t.paper : t.ink; g.lineWidth = r ? 0 : 3.4; g.beginPath(); g.moveTo(-16, -27); g.lineTo(l + 16, -29); if (r) for (let i = 1; i < 5; i++) g.lineTo(l + 16 + (i & 1 ? -5 : 0), -29 + i * 10); else g.lineTo(l + 15, 13); g.lineTo(l + 16, 13); g.lineTo(-15, 14); if (r) for (let i = 1; i < 4; i++) g.lineTo(-15 + (i & 1 ? 5 : 0), 14 - i * 10); g.closePath(); g.fill(); if (!r) g.stroke(); t = { ...t, ink: '#17131c', accent: '#d6322c' }; }
     else { g.lineWidth = 7; g.strokeStyle = t.paper; g.strokeText(s, 0, 0); } g.globalAlpha = estilo ? .92 : .72; g.fillStyle = t.ink; g.fillText(s, 0, 0); g.globalAlpha = .8; g.strokeStyle = t.accent; g.lineWidth = 2.4; const w = s.length * 10.4; g.beginPath(); if (!estilo) { g.moveTo(-2, 9); g.quadraticCurveTo(w * .5, 4, w, 8); }
     if (risco) { const [a, m] = q.s.split('~'), x = g.measureText(a).width, l = g.measureText(m).width; for (const d of [0, 6]) { g.moveTo(x - 4, -5 - d); g.lineTo(x + l + 5, -13 + d); } } g.stroke(); g.restore();
   }
   // Chegada: um lápis fincado no chão com um lenço vermelho amarrado. Na última fase, a folha acaba logo depois e aparece a mesa
-  private chegada(lv: Level, t: Theme, top: number, bot: number) {
-    const g = this.g, x = lv.end + 46, y = -lv.floors[lv.floors.length - 1].y; g.save(); g.lineJoin = g.lineCap = 'round';
-    const J = ESTILOS[lv.estilo]; if (lv.final && J) J.alem(g, lv.end + 330, top, bot, y); else if (lv.final) {
+  private chegada(gm: Game, lv: Level, t: Theme, top: number, bot: number) {
+    const g = this.g, x = lv.end + 46; let y = -lv.floors[lv.floors.length - 1].y; g.save(); g.lineJoin = g.lineCap = 'round';
+    const J = ESTILOS[lv.estilo]; if (lv.final && J) J.alem(g, lv.end + 330, top, bot, y, gm.over === 'win' ? { x: gm.v.x, y: -gm.v.y, u: gm.overT } : undefined); else if (lv.final) {
       const b = lv.end + 330; g.fillStyle = '#c99f6b'; g.beginPath(); g.moveTo(b, top - 10); for (let i = 0, q = top - 10; q < bot + 20; q += 22, i++) g.lineTo(b + 7 * (hash(i * 3.1) - .5) * 2, q); g.lineTo(b + 1600, bot + 20); g.lineTo(b + 1600, top - 10); g.fill(); g.strokeStyle = t.ink; g.lineWidth = 4; g.stroke();
       g.strokeStyle = '#a87c49'; g.lineWidth = 2.4; g.beginPath(); for (let i = 0; i < 16; i++) { const q = top + i * 38 + 12; g.moveTo(b + 16, q); g.bezierCurveTo(b + 260, q + 14 * (hash(i) - .5), b + 520, q - 18 * hash(i + 4), b + 1500, q + 6); } g.stroke(); g.fillStyle = 'rgba(28,18,10,.22)'; g.fillRect(b + 3, top - 10, 15, bot - top + 30);
     }
+    if (lv.final && lv.estilo === 4 && gm.over === 'win') y += 900 * Math.max(0, gm.overT - .4) ** 2; // o poste cai com a página
     const q = (f: string, ...p: number[]) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](x + p[i], y + p[i + 1]); g.closePath(); g.fill(); g.stroke(); }; g.strokeStyle = t.ink; g.lineWidth = 3.6;
     if (J) { J.chegada(g, x, y, q); g.strokeStyle = t.ink; } else { q('#f3dcb8', 0, 6, -10, -26, 10, -26); q('#ffd440', -10, -26, 10, -26, 10, -170, -10, -170); q('#cfc9b9', -10, -170, 10, -170, 10, -180, -10, -180); q('#f58ca0', -10, -180, 10, -180, 8, -198, -8, -198); }
     const v = this.calmo ? 0 : this.time * 5, o = (u: number) => 7 * u * Math.sin(v - u * 4); g.fillStyle = '#d6322c'; g.beginPath(); g.moveTo(x, y - 158); for (let i = 1; i <= 6; i++) { const u = i / 6; g.lineTo(x + 92 * u, y - 160 + 10 * u + o(u) * 1.4); } for (let i = 6; i >= 0; i--) { const u = i / 6; g.lineTo(x + (i === 6 ? 78 : 92 * u), y - 134 + 10 * u + o(u) * 1.4 - (i === 6 ? 10 : 0)); } g.closePath(); g.fill(); g.lineWidth = 3; g.stroke(); g.restore();
@@ -146,6 +161,10 @@ export class Renderer {
   // Textura do chão: grafite no caderno, corte técnico na planta, tijolo e sombra nos quadrinhos
   private solo(lv: Level, x: number, y: number, x0: number, x1: number, h: Path2D) {
     let n = lv.pages.length - 1; while (n > 0 && x < lv.pages[n]) n--; const pg = lv.temas[n], r = hash(x);
+    if (pg === 5 || pg === 6) { // folhas coladas: a linha de corte e as abas dobradas
+      if (x + 12 < x1) this.line(x, y + 13, x + 12, y + 13, x, .4, h); if (Math.round(x / 22) % 5 === 0 && x + 66 < x1) { this.line(x, y + 30, x + 33, y + 52, x, .5, h); this.line(x + 33, y + 52, x + 66, y + 30, x + 1, .5, h); if (r > .5) this.line(x + 33, y + 52, x + 33, y + 30, x + 2, .4, h); } return; }
+    if (pg === 7 || pg === 8) { // fibra do papel velho: riscos soltos e lascas
+      const l = 8 + r * 22; this.line(x, y + 6 + 5 * r, Math.max(x0, x - l * .4), y + 8 + l, x, 1.6, h); if (r > .72 && x + 40 < x1) { this.line(x, y + 40, x + 14, y + 30 + 9 * r, x + 1, 1.2, h); this.line(x + 14, y + 30 + 9 * r, x + 38, y + 44, x + 2, 1.2, h); } return; }
     if (pg === 3) { // concreto em corte: feixes de três riscos a 45° e a armadura embaixo
       if (Math.round(x / 22) % 3) this.line(x + 12, y + 5, Math.max(x0, x - 9), y + 26, x, .4, h); if (x + 22 <= x1) this.line(x, y + 27, x + 22, y + 27, x + 1, .4, h); if (Math.round(x / 22) % 2 && x + 6 < x1) { h.moveTo(x + 4, y + 38); h.arc(x, y + 38, 4, 0, 7); } return; }
     if (pg === 4) { // sombra de nanquim que vira retícula
@@ -171,8 +190,8 @@ export class Renderer {
   }
   private page(gm: Game, i: number, a: number, b: number, top: number, vh: number, folha: number) {
     const g = this.g, t = THEMES[i], lv = gm.level;
-    g.fillStyle = t.paper; g.fillRect(a, top - 5, b - a, vh + 10);
-    if (t.f === 2) { const d = this.dots[i] ??= this.halftone(t, i === 4), w = 480; for (let x = Math.floor(a / w) * w; x < b; x += w) g.drawImage(d, x, top, w, 560 * vh / 480); }
+    g.fillStyle = t.f > 2 ? this.papel(i, t) : t.paper; g.fillRect(a, top - 5, b - a, vh + 10);
+    if (t.f > 2) { /* a trama já veio pronta no papel */ } else if (t.f === 2) { const d = this.dots[i] ??= this.halftone(t, i === 4), w = 480; for (let x = Math.floor(a / w) * w; x < b; x += w) g.drawImage(d, x, top, w, 560 * vh / 480); }
     else {
       g.strokeStyle = t.grid; g.lineWidth = 1.2; g.beginPath(); const n = i === 3 ? 20 : 26;
       for (let x = Math.ceil(a / n) * n; x < b; x += n) { g.moveTo(x, top); g.lineTo(x, top + vh); }
@@ -183,7 +202,7 @@ export class Renderer {
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
     let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = f.papel ? top + vh : Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
-    fundo(g, i, this.w, this.h, this.cam.x + gm.base, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.enfeite) this.enfeite(g, this.w, this.h, this.cam.x + gm.base, this.time, i === 1 || i === 3, this.calmo || this.nivel === 2); if (this.nivel < 2) this.fx(gm, t, a, b); if (t.f === 2) this.onoma(gm, t, a, b); for (let k = 1; k < lv.pages.length; k++) if (lv.pages[k] > a - 90 && lv.pages[k] < b + 90) ESTILOS[gm.estiloDe(k)]?.virada(g, lv.pages[k], top, vh);
+    fundo(g, i, this.w, this.h, this.cam.x + gm.base, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.enfeite) this.enfeite(g, this.w, this.h, this.cam.x + gm.base, this.time, i === 1 || i === 3 || i === 7, this.calmo || this.nivel === 2); if (this.nivel < 2) this.fx(gm, t, a, b); if (t.f === 2) this.onoma(gm, t, a, b); for (let k = 1; k < lv.pages.length; k++) if (lv.pages[k] > a - 90 && lv.pages[k] < b + 90) ESTILOS[gm.estiloDe(k)]?.virada(g, lv.pages[k], top, vh);
     for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t, gm.estiloDe(folha)); for (const q of lv.marcas) if (q.x < b + 60 && q.x > a - 260) this.marca(q, t, top);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
@@ -197,7 +216,7 @@ export class Renderer {
       const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, q = cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
       if (z || q) g.translate(z, q); this.obstacle(o, t, top, gm); if (z || q) g.translate(-z, -q);
     }
-    if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(lv, t, top, bot);
+    if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(gm, lv, t, top, bot);
   }
 
   // Aura do Flow Máximo, se houver uma equipada. Aparece e some em um quarto de segundo
@@ -382,9 +401,10 @@ export class Renderer {
   private papel(i: number, t: Theme) {
     if (this.papeis[i]) return this.papeis[i]; const c = document.createElement('canvas'), g = c.getContext('2d')!, k = 4;
     if (t.f === 2) { const d = this.dots[i] ??= this.halftone(t, i === 4); c.width = d.width; c.height = d.height; g.fillStyle = t.paper; g.fillRect(0, 0, c.width, c.height); g.drawImage(d, 0, 0); }
+    else if (t.f > 2) { c.width = c.height = 720; g.scale(1.5, 1.5); trama(g, t); }
     else if (i === 3) { c.width = c.height = 400; g.fillStyle = t.paper; g.fillRect(0, 0, 400, 400); g.fillStyle = t.grid; for (let q = 0; q <= 400; q += 80) { const l = q % 400 ? 2.4 : 4.4; g.fillRect(q - l, 0, l * 2, 400); g.fillRect(0, q - l, 400, l * 2); } }
     else { c.width = c.height = 26 * k; g.fillStyle = t.paper; g.fillRect(0, 0, 104, 104); g.fillStyle = t.grid; g.fillRect(0, 0, 104, 2.4); g.fillRect(0, 101.6, 104, 2.4); g.fillRect(0, 0, 2.4, 104); g.fillRect(101.6, 0, 2.4, 104); }
-    const p = this.papeis[i] = this.g.createPattern(c, 'repeat')!; if (t.f !== 2) p.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0])); return p;
+    const p = this.papeis[i] = this.g.createPattern(c, 'repeat')!; if (t.f !== 2) { const q = t.f > 2 ? 1.5 : k; p.setTransform(new DOMMatrix([1 / q, 0, 0, 1 / q, 0, 0])); } return p;
   }
   private smudges: HTMLCanvasElement[] = [];
   private smudge(t: Theme, n: number) { // mancha de grafite (ou giz, na planta) com riscos de atrito

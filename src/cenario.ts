@@ -1,22 +1,24 @@
 import { ALTURA } from './camera';
 import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp'; import urlEfeitos from './kit/efeitos.webp';
 // Kit visual do Thales: desenhos escolhidos entram nas mesmas faixas, tingidos com a cor da camada. Depois de pronta, a faixa custa o mesmo por quadro.
-const KIT: Record<string, HTMLImageElement> = {}, URLS: Record<string, string> = { c: urlCaderno, p: urlPlanta, q: urlQuadrinhos, e: urlEfeitos }, ARTE = ['c', 'p', 'q', '', '']; let kitPend = 0; const pedidos = new Set<string>();
+const KIT: Record<string, HTMLImageElement> = {}, URLS: Record<string, string> = { c: urlCaderno, p: urlPlanta, q: urlQuadrinhos, e: urlEfeitos }, ARTE = ['c', 'p', 'q']; let kitPend = 0; const pedidos = new Set<string>();
 function busca(n: string) { if (pedidos.has(n)) return; pedidos.add(n); kitPend++; const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = URLS[n]; } // se a imagem falhar, a página fica só com o desenho por código
 // Mundos que chegam por import(): a cena (três camadas) e o estilo (efeitos, virada de página, chegada, borracha) só baixam se uma corrida usar o tema
 export interface Estilo {
   farelo: readonly string[]; residuo: string;                                                    // cores do que a borracha solta e do que sobra no papel
   virada(g: CanvasRenderingContext2D, x: number, top: number, vh: number): void;                 // junção entre duas páginas
   chegada(g: CanvasRenderingContext2D, x: number, y: number, q: (cor: string, ...p: number[]) => void): void; // o mastro da linha de chegada
-  alem(g: CanvasRenderingContext2D, b: number, top: number, bot: number, y: number): void;       // o que existe depois da borda da última página
+  alem(g: CanvasRenderingContext2D, b: number, top: number, bot: number, y: number, c?: { x: number; y: number; u: number }): void; // o que existe depois da borda da última página. c: o corredor depois da chegada, e há quanto tempo
   impacto(g: CanvasRenderingContext2D, u: number, tam: number, forte: boolean, cor: string, t: { ink: string; accent: string }): void; // acerto, centrado na origem; u vai de 0 a 1
   borracha(g: CanvasRenderingContext2D): void;                                                   // sujeira pintada uma vez sobre o corpo dela
   rastro(g: CanvasRenderingContext2D, perigo: number, tempo: number): void;                      // o que a acompanha quando chega perto, centrado nela
 }
-export interface Cena { camadas: Camada[]; estilo: Estilo }
-const CENAS: Record<number, () => Promise<{ CENA: Cena }>> = { 3: () => import('./cenas/tecnico'), 4: () => import('./cenas/gibi') };
-export const ESTILOS: (Estilo | undefined)[] = []; // pelo estilo do mundo: 1 prancha técnica, 2 quadrinhos. 0 é o desenho de sempre
-function traz(t: number) { const c = CENAS[t]; if (!c || CAMADAS[t] || pedidos.has('t' + t)) return; pedidos.add('t' + t); kitPend++; c().then(m => { CAMADAS[t] = m.CENA.camadas; ESTILOS[t - 2] = m.CENA.estilo; }).catch(() => { pedidos.delete('t' + t); }).finally(() => { kitPend--; }); } // sem rede, a página fica só com o papel e tenta de novo na próxima corrida
+export interface Cena { camadas: Camada[]; estilo: Estilo; viva?: (g: CanvasRenderingContext2D, vw: number, x: number, tempo: number) => void } // viva: o que se mexe no fundo, desenhado a cada quadro. Some no Baixo
+const CENAS: Record<number, () => Promise<{ CENA: Cena }>> = { 3: () => import('./cenas/tecnico'), 4: () => import('./cenas/gibi'),
+  5: () => import('./cenas/dobras'), 6: () => import('./cenas/dobras').then(m => ({ CENA: m.CENA_B })), 7: () => import('./cenas/rasgada'), 8: () => import('./cenas/rasgada').then(m => ({ CENA: m.CENA_B })) };
+export const ESTILO_DO_TEMA = [0, 1, 2, 1, 2, 3, 3, 4, 4], VIVAS: Cena['viva'][] = []; // a que jeito de mundo cada tema pertence
+export const ESTILOS: (Estilo | undefined)[] = []; // pelo estilo do mundo: 1 prancha técnica, 2 quadrinhos. 3 dobras, 4 página rasgada. 0 é o desenho de sempre
+function traz(t: number) { const c = CENAS[t]; if (!c || CAMADAS[t] || pedidos.has('t' + t)) return; pedidos.add('t' + t); kitPend++; c().then(m => { CAMADAS[t] = m.CENA.camadas; ESTILOS[ESTILO_DO_TEMA[t]] = m.CENA.estilo; VIVAS[t] = m.CENA.viva; }).catch(() => { pedidos.delete('t' + t); }).finally(() => { kitPend--; }); } // sem rede, a página fica só com o papel e tenta de novo na próxima corrida
 let temas: number[] = [];
 // Diz quais temas a próxima corrida usa: só a arte deles é baixada e desenhada, e as faixas dos outros são soltas da memória
 export function usarTemas(l: readonly number[]) { const n = [...new Set(l)]; for (const t of n) traz(t); if (n.join() === temas.join()) return; temas = n; busca('e'); for (const t of n) if (ARTE[t]) busca(ARTE[t]); feitas = 0; for (let i = 0; i < FAIXAS.length; i++) if (!n.includes(Math.floor(i / 3))) delete FAIXAS[i]; }
@@ -219,6 +221,7 @@ export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: numb
       const X = gx + br * .62 + (k + r) * K.w - o; if (X < -40 || X > vw + 40) continue; const Y = gy + dy, a = Math.sin(tempo * .9 + gx) * .12, q = 74, hx = X + Math.sin(a) * q, hy = Y + Math.cos(a) * q; g.strokeStyle = K.cor; g.lineWidth = 1.8; g.beginPath(); g.moveTo(X, Y); g.lineTo(hx, hy); g.lineTo(hx - 22, hy + 14); g.moveTo(hx, hy); g.lineTo(hx + 22, hy + 14); g.rect(hx - 26, hy + 14, 52, 9); g.stroke();
     }
   });
+  if (nivel < 2) VIVAS[i]?.(g, vw, x, tempo);
   if (i === 0 && nivel < 2) for (let n = 0; n < 2; n++) { // aviões de papel planando
     const V = vw + 420, u = (tempo * (34 + n * 15) - x * (.34 + n * .1) + n * 560) % V, X = (u + V) % V - 150, Y = 84 + n * 62 + Math.sin(tempo * .8 + n * 2) * 16, r = Math.cos(tempo * .8 + n * 2) * .16; g.strokeStyle = '#a9a495'; g.lineWidth = 2; g.fillStyle = '#fffdf6';
     g.save(); g.translate(X, Y); g.rotate(r); g.beginPath(); aviao(g, 0, 0, .95 + n * .25); g.fill(); g.stroke(); g.setLineDash([7, 9]); g.globalAlpha = .6; g.beginPath(); g.moveTo(-40, 2); g.quadraticCurveTo(-80, 16, -124, 2); g.stroke(); g.restore();

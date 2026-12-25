@@ -22,7 +22,7 @@ import { desafia, emDia, type Fim } from './desafia';
 import { vigente } from './desafios/eventos';
 import { diaDe, type Dia } from './desafios/datas';
 import { agora as hora } from './relogio';
-import { sementeNova, temasDa, type Opcoes } from './infinito/gerador';
+import { sementeNova, temasDa, temasNovos, type Opcoes } from './infinito/gerador';
 import { fimSemFim, novoSemFim, registraSemFim } from './infinito/registro';
 import { resultado } from './resultado';
 import { Avisos } from './avisos';
@@ -91,7 +91,7 @@ function largou() {
 }
 // Evento no ar: o enfeite do fundo baixa só nesse período
 let vestido = ''; function veste() { const e = vigente(diaDe(hora()))?.evento.enfeite ?? ''; if (e === vestido) return; vestido = e; if (!e) { view.enfeite = null; return; } void import('./enfeites').then(m => { if (vestido === e) view.enfeite = m.enfeite(e); }, () => { vestido = ''; }); }
-const sonsDe = (e: number | undefined) => { if (e === 1 || e === 2) trazer(e); }; // os sons de cada caderno chegam junto com ele
+const sonsDe = (e: number | undefined) => { if (e) trazer(e as 1 | 2 | 3 | 4); }; // os sons de cada caderno chegam junto com ele
 function corre(P: Partida) {
   largou(); { const s = active(); hoje = (s && emDia(s)?.dia) || diaDe(hora()); if (P.dia) hoje = P.dia; if (s && oficial) economia(s); corridaId = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); } veste();
   if (P.modo === CAMPANHA) sonsDe(P.pista.estilo); else trazer(0); partida = P; traje = { ...ui.skin }; sfx.recomeca(); passaFolha(); usarTemas(P.pista.temas ?? [0]); start(new Game(false, P.aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; venceu = false; bracos = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end, P.modo === INFINITO ? active()?.semFim?.distancia ?? 0 : 0); tutorial.comeca(P.aula);
@@ -184,7 +184,7 @@ $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.co
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
 const gestos: { d: Dir; hora: number }[] = []; // esperam o próximo quadro, que os encaixa no passo certo da física
 bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], () => mode === 'play' && !game.over && game.p.pedeCorrida, (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.calaConclusao(); sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
-stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell') && game.overT > .4) finish(); }); // toque pula a cena
+stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell' || (game.over === 'win' && game.level.final)) && game.overT > .4) finish(); }); // toque pula a cena
 addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', pause); addEventListener('blur', pause);
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause' && ui.screen === 'pause') { sfx.ui('ui_confirm'); mode = 'pause'; $('ui').querySelector<HTMLElement>('[data-a="voltar-jogo"]')?.click(); } } });
 // Nenhum gesto do navegador durante o jogo: zoom de pinça, menu de toque longo, arrastar a página
@@ -230,7 +230,7 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
   if (mode !== 'pause' && mode !== 'volta') {
     time += dt; if (mode === 'menu') idleMoves();
     if (mode !== 'end' || game.over) game.advance(dt); rig = anim.update(game.v, dt * game.scale, game.era.on ? game.era.danger : 0);
-    if (game.over === 'win' && !venceu && mode === 'play' && partida) { venceu = true; comemora(view.skin.vitoria); } levanta(dt * game.scale);
+    if (game.over === 'win' && !venceu && mode === 'play' && partida) { venceu = true; if (game.level.final && game.level.estilo > 2) hud.hidden = true; comemora(view.skin.vitoria); } levanta(dt * game.scale);
     for (let i = 0; i < 2; i++) { const on = rig.planted[i]; if (on && !planted[i]) game.footfall((i ? rig.legB : rig.legF)[3].x); planted[i] = on; }
     if (rig.pins[0].w > .45 || rig.pins[1].w > .45) game.contato(); // mão encostou na caixa
   }
@@ -273,7 +273,7 @@ function adapt() {
   let x = 0, y = 0, id = -1; $('ui').addEventListener('pointerdown', e => { id = ui.screen === 'album' || ui.screen === 'desafios' ? e.pointerId : -1; x = e.clientX; y = e.clientY; });
   $('ui').addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = -1; const a = e.clientX - x, b = e.clientY - y, h = rotated ? b : a, v = rotated ? a : b; if (Math.abs(h) > 46 && Math.abs(h) > Math.abs(v) * 1.5) { girou = performance.now(); ui.arrasta(h < 0 ? 1 : -1); } });
   $('ui').addEventListener('click', e => { if (performance.now() - girou < 80) { e.stopPropagation(); e.preventDefault(); } }, true); }
-const q = Q, api = { tick, pose, ui, trazPintor, pintor, set oficial(v: boolean) { oficial = v; }, get oficial() { return oficial; }, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, ensaio(semente: string, o: Opcoes) { usarTemas(temasDa(semente)); corre(INFINITO.prepara({ semente, ensaio: o }, active())); }, get fonte() { return partida?.pista.fonte ?? null; }, semente(s: string) { proxSemente = s; usarTemas(temasDa(s)); }, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
+const q = Q, api = { tick, pose, ui, trazPintor, pintor, set oficial(v: boolean) { oficial = v; }, get oficial() { return oficial; }, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, ensaio(semente: string, o: Opcoes) { usarTemas(o.novos ? temasNovos(semente) : temasDa(semente)); corre(INFINITO.prepara({ semente, ensaio: o }, active())); }, get fonte() { return partida?.pista.fonte ?? null; }, semente(s: string) { proxSemente = s; usarTemas(temasDa(s)); }, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });
 else {

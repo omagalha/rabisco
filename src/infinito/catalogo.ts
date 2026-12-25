@@ -1,11 +1,12 @@
 import { le, pecas } from '../level';
 import type { TipoId } from '../obstaculos';
+import type { CategoriaNova } from './expansao';
 // Catálogo de trechos do modo sem fim. Cada linha é um desenho de obstáculos, na mesma escrita das fases:
 //   420~520 = corrida livre sorteada entre 420 e 520, que a faixa de dificuldade ainda aperta ou afrouxa
 //   =200~220 = distância fixa, que nunca é apertada (o chão entre dois saltos de precisão, por exemplo)
 //   g150~180 = medida sorteada
 // O trecho começa e termina em obstáculo: a corrida até ele é calculada pelo gerador, que conhece os dois lados.
-export type Categoria = 'corrida' | 'caixas' | 'plataformas' | 'escalada' | 'quedas' | 'moveis' | 'molas' | 'misto';
+export type Categoria = 'corrida' | 'caixas' | 'plataformas' | 'escalada' | 'quedas' | 'moveis' | 'molas' | 'misto' | CategoriaNova;
 export interface Trecho { id: string; cat: Categoria; dif: number; percurso: string }
 const T = (cat: Categoria, l: readonly (readonly [string, number, string])[]): Trecho[] => l.map(([id, dif, percurso]) => ({ id, cat, dif, percurso }));
 export const CATALOGO: readonly Trecho[] = [
@@ -51,7 +52,7 @@ const FICHAS = new Map<string, Ficha>();
 const faixaDe = (tk: string): [string, number, number, boolean] => { const m = /^(=?)([a-zP[\]]?)(\d+)?(?:~(\d+))?$/.exec(tk); if (!m) throw new Error(`peça desconhecida no catálogo: "${tk}"`); const a = +(m[3] ?? 0); return [m[2], a, +(m[4] ?? a), m[1] === '=']; };
 export function ficha(percurso: string): Ficha {
   let f = FICHAS.get(percurso); if (f) return f; const tipos: TipoId[] = [], gestos: ('↑' | '↓')[] = []; let s0 = 0, s1 = 0, c0 = 0, c1 = 0;
-  for (const tk of pecas(percurso)) { const [l, a, b] = faixaDe(tk); if (!l) { c0 += a; c1 += b; continue; } const q = le(l + (a || '')); if (!q || typeof q === 'string' || !('tipo' in q)) throw new Error(`peça desconhecida no catálogo: "${tk}"`); tipos.push(q.tipo.id); gestos.push(q.tipo.gesto); const k = q.tipo.familia; if (k === 'w' || k === 'm') { s0 += a; s1 += b; } else if (k === 'd') { s0 -= b; s1 -= a; } c0 += k === 'g' ? a : q.tipo.largura; c1 += k === 'g' ? b : q.tipo.largura; }
+  for (const tk of pecas(percurso)) { if (tk === '[' || tk === ']') continue; const [l, a, b] = faixaDe(tk); if (!l) { c0 += a; c1 += b; continue; } const q = le(l + (a || '')); if (!q || typeof q === 'string' || !('tipo' in q)) throw new Error(`peça desconhecida no catálogo: "${tk}"`); tipos.push(q.tipo.id); gestos.push(q.tipo.gesto); const k = q.tipo.familia; const D = (q.tipo as { degrau?: number }).degrau ?? 0, Q = (q.tipo as { pista?: number }).pista ?? 0; if (Q) { s0 += D; s1 += D; c0 += Q; c1 += Q; } else if (k === 'w' || k === 'm') { s0 += a; s1 += b; } else if (k === 'd') { s0 -= b; s1 -= a; } c0 += k === 'g' ? a : q.tipo.largura; c1 += k === 'g' ? b : q.tipo.largura; }
   FICHAS.set(percurso, f = { tipos, gestos, sobe: [s0, s1], comprimento: [c0, c1] }); return f;
 }
 export { faixaDe };

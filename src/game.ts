@@ -1,4 +1,4 @@
-import { Montador, buildLevel, type Fonte, type Level, type Obs, type Pista } from './level';
+import { Montador, buildLevel, type Floor, type Fonte, type Level, type Obs, type Pista } from './level';
 import { METRO } from './medidas';
 import type { Ato } from './atos';
 import { FUNDO, Player, type Causa, type State } from './physics';
@@ -14,7 +14,7 @@ import { THEMES } from './render';
 
 export interface Part { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; c: string }
 const MAXP = 120, FX = { poeira: 0, respingo: 1, pincel: 2, arco: 3, giz: 4, linhas: 5, pingos: 6, estrela: 7, anel: 8, vel: 9, risco: 10, ret: 11, mundo: 12, mundinho: 13 }; // os dois últimos são desenhados pelo estilo do mundo (cenas/)
-const FARELO = [['#e0758b', '#e0758b'], ['#c3d2dc', '#e0758b'], ['#17131c', '#e0758b']]; // o que a borracha solta em cada mundo
+const FARELO = [['#e0758b', '#e0758b'], ['#c3d2dc', '#e0758b'], ['#17131c', '#e0758b'], ['#8cc7c0', '#f0967b'], ['#e8c9a4', '#a8433a']]; // o que a borracha solta em cada mundo
 export interface Ono { x: number; y: number; s: string; t: number; r: number; n: number; forte: boolean; ruim: boolean }
 // Som escrito de cada manobra na página de quadrinhos
 const ONO: Record<Move, string> = { speed: 'VUP!', kong: 'TUM!', lazy: 'FLOP!', dash: 'ZUUM!', wallrun: 'TAP TAP!', climb: 'HUP!', flip: 'VUUSH!', roll: 'TUMP!', slide: 'SHHHH!', precision: 'TOC!', jump: 'HOP!', mola: 'BÓIN!', dobra: 'FLAP!', barreira: 'HOP!', longleap: 'VOOOSH!' };
@@ -162,13 +162,14 @@ export class Game {
   // ——— Supercorrida ———
   riscos: { x: number; y: number; f: number; t: number }[] = Array.from({ length: 26 }, () => ({ x: 0, y: 0, f: 0, t: 9 })); private riscoN = 0; // marcas de grafite que os pés deixam no chão
   pulso = 9; espetaculo = 9; private sufoco = false; private travessia: Obs | null = null; // tempo desde o último impulso e desde a última travessia espetacular
-  private naBeirada = false;
+  private naBeirada = false; private noTopo = false; private voou = false; private piso: Floor | null = null; private errosPiso = 0;
+  readonly feitos = { travessias: 0, perfeitas: 0, maximo: 0, rolou: 0, rasgos: 0 }; // para estrelas e desafios das fases: travessias sem se pendurar, perfeitas, no impulso máximo, com rolamento na chegada; trechos de papel rasgado sem errar
   private supercorrida(m: Momento) {
     const p = this.p, I = p.imp, S = p.salto;
-    if (m === 'entrou') { this.sufoco = false; this.naBeirada = false; this.faltou = ''; this.travessia = p.nextObs(); this.ato({ t: 'supercorrida' }); if (!this.demo) sfx.corrida.pronto(); this.tatil = [14]; }
+    if (m === 'entrou') { this.sufoco = this.noTopo = false; this.naBeirada = false; this.faltou = ''; this.travessia = p.nextObs(); this.ato({ t: 'supercorrida' }); if (!this.demo) sfx.corrida.pronto(); this.tatil = [14]; }
     else if (m === 'impulso') { this.pulso = 0; if (!this.demo) sfx.corrida.impulso(I.e); this.kick -= .02 + .03 * I.e; this.burst(3 + Math.round(5 * I.e), 90 + 90 * I.e); if (I.toques % 2) this.fx(FX.vel, -78, 46, 110 + 70 * I.e, .3, '', 0, .5); this.tatil = [6]; }
     else if (m === 'estagio') this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques });
-    else if (m === 'maximo') { this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques }); if (!this.demo) sfx.corrida.maximo(); this.pop('No limite!', true); this.shake = Math.max(this.shake, 4); this.fx(FX.anel, 0, 60, 200, .45, this.cor); this.tatil = [14, 30, 20]; }
+    else if (m === 'maximo') { this.noTopo = true; this.ato({ t: 'impulso', estagio: I.estagio, toques: I.toques }); if (!this.demo) sfx.corrida.maximo(); this.pop('No limite!', true); this.shake = Math.max(this.shake, 4); this.fx(FX.anel, 0, 60, 200, .45, this.cor); this.tatil = [14, 30, 20]; }
     else if (m === 'lancou') { const o = this.travessia, nota: Nota = !o?.perfect ? 1 : o.fino ? 3 : 2; this.ato({ t: 'salto-longo', nota, impulso: I.v, vao: S.vao }); this.sufoco = this.era.on && this.era.fase === 3; if (!this.demo) { sfx.corrida.salto(I.e); sfx.corrida.ar(Math.max(.4, S.voo)); } this.kick -= .1; this.impY += 160 + 160 * I.e; this.burst(8 + Math.round(12 * I.e), 260); this.fx(FX.arco, -34, 52, 150 + 70 * I.e, .5, this.cor, -.5); this.fx(FX.pincel, -50, 34, 120 + 60 * I.e, .45, '', -.35, .5); }
     else if (m === 'beirada') this.naBeirada = !!this.travessia;
     else if (m === 'cruzou') this.cruzou(false);
@@ -180,6 +181,7 @@ export class Game {
   private cruzou(beirada: boolean) {
     const o = this.travessia, p = this.p, S = p.salto; if (!o) return; this.travessia = null; const nota: Nota = beirada || !o.perfect ? 1 : o.fino ? 3 : 2, q = Math.min(1, Math.max(0, (S.v - 1.4) / (TOPO - 1.4))), perfeita = nota === 3 && S.v >= 2.2;
     this.ato({ t: 'travessia', tipo: o.tipo, nota, impulso: S.v, perfeita, beirada, critico: this.sufoco }); if (beirada) { if (this.era.on && !this.era.doomed) this.era.gap = Math.max(this.era.gap, 170); return; } // subiu de volta: um respiro antes do próximo obstáculo
+    this.feitos.travessias++; if (perfeita) this.feitos.perfeitas++; if (this.noTopo) this.feitos.maximo++; this.voou = true;
     if (!this.demo) sfx.corrida.pouso(q); this.shake = Math.max(this.shake, 5 + 5 * q); this.impY -= 260 + 300 * q; this.kick += .05; this.tatil = perfeita ? [30, 40, 60] : [26];
     const n = Math.round(8 + 26 * q * (nota / 3)); for (let i = 0; i < n; i++) { const a = Math.PI * (.08 + .84 * Math.random()), v = (170 + 330 * Math.random()) * (.6 + .5 * q); this.emit(p.x + 20 * Math.cos(a), p.y + 5, p.speed * .45 + Math.cos(a) * v, Math.sin(a) * v, 1.5 + 3.4 * Math.random(), .4 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(p.x)].ink); }
     this.fx(FX.poeira, -20, 26, 150 + 60 * q, .6, '', 0, .5); this.fx(FX.linhas, 0, 44, 130 + 50 * q, .4); if (q > .4) this.fx(FX.anel, 0, 40, 190 + 90 * q, .55, this.cor);
@@ -203,6 +205,7 @@ export class Game {
   private ono(s: string, forte: boolean, ruim = false) { if (!s || THEMES[this.pageAt(this.p.x)].f !== 2) return; if (this.estilo === 2 && !forte && ++this.quieto % 2) return; const u = this.onos[(this.onoN + 6) % 7]; if (u.s === s && u.t < .45) return; const q = this.onos[this.onoN % 7]; q.n = ++this.onoN; q.s = s; q.t = 0; q.forte = forte; q.ruim = ruim; q.x = this.p.x - 46; q.y = this.p.y + (this.p.st === 'climb' ? 150 : 96); q.r = (q.n & 1 ? -1 : 1) * .1; }
   private lands = 0;
   private act(s: State) {
+    if (this.voou) { this.voou = false; if (s === 'roll') this.feitos.rolou++; }
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
     if (s === 'air' && this.p.move === 'mola') { if (!this.demo) sfx.mola(); this.kick = -.16; this.burst(10, 260); this.fx(FX.arco, -20, 40, 130, .4, this.cor, -1.2); } else if (s === 'air' && this.p.move === 'dobra') { if (!this.demo) sfx.dobra(); this.kick = -.2; }
     if (s === 'salva') { if (!this.demo) sfx.mover('wall_run'); this.burst(8, 160); return; }
@@ -255,8 +258,8 @@ export class Game {
   private fallSom = true;
   lose() { this.over = 'caught'; this.era.doomed = true; this.p.set('caught'); this.era.catch(); if (!this.demo) sfx.apagado(); }
   // Linha de chegada: tinta para todo lado. Na última fase do caderno, ele salta para fora do papel
-  private chegada() { if (this.demo) return; for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI, v = 160 + 260 * Math.random(); this.emit(this.p.x + 20, this.p.y + 50, this.p.speed * .6 + Math.cos(a) * v, Math.sin(a) * v, 1.4 + 3 * Math.random(), .5 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(this.p.x)].ink); } this.fx(FX.anel, 0, 66, 230, .6, this.cor); if (this.level.final) this.p.salta(); }
-  get done() { return this.overT > (this.over === 'fell' && this.p.fundo > FUNDO ? 1.8 : this.over === 'win' && this.level.final ? 1.5 : this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
+  private chegada() { if (this.demo) return; for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI, v = 160 + 260 * Math.random(); this.emit(this.p.x + 20, this.p.y + 50, this.p.speed * .6 + Math.cos(a) * v, Math.sin(a) * v, 1.4 + 3 * Math.random(), .5 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(this.p.x)].ink); } this.fx(FX.anel, 0, 66, 230, .6, this.cor); if (this.level.final) { if (this.level.estilo > 2) this.p.despede(this.level.estilo === 3); else this.p.salta(); } }
+  get done() { return this.overT > (this.over === 'fell' && this.p.fundo > FUNDO ? 1.8 : this.over === 'win' && this.level.final ? this.level.estilo > 2 ? 2.3 : 1.5 : this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
   update(real: number) {
     if (!this.over) this.tempo += real; const wait = this.waiting(); this.espera = wait ? this.p.nextObs()!.kind === 'd' || this.p.nextObs()!.kind === 'b' ? 'down' : 'up' : '';
     const want = wait ? .1 : this.p.st === 'fall' && this.p.chance ? REGRAS.beirada.camera : this.lento > 0 ? .5 : 1; this.lento -= real; this.lentoT += real; this.scale += (want - this.scale) * Math.min(1, real * 22);
@@ -276,7 +279,7 @@ export class Game {
     if (this.fonte && !this.over) this.segue(); if (!this.fonte) this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
     const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
-    if (!this.over) this.ambiente(dt);
+    if (!this.over) { this.ambiente(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
     this.pulso += dt; this.espetaculo += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;

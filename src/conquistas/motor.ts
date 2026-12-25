@@ -1,5 +1,5 @@
 import { CATALOGO, RESERVADAS } from './catalogo';
-import { FASES, MANOBRAS, type Cartao, type Conquista, type Corrida, type EstadoConquistas, type SaveConquistas } from './tipos';
+import { DA_CAMPANHA, MANOBRAS, type Cartao, type Conquista, type Corrida, type EstadoConquistas, type SaveConquistas } from './tipos';
 import { n } from './metricas';
 // Motor das conquistas: função pura, chamada quando uma corrida termina ou um jogo salvo é aberto. Nunca durante a corrida.
 const POR_ID = new Map(CATALOGO.map((c, i) => [c.id, i] as const));
@@ -24,7 +24,7 @@ export function normalizarEstado(v: unknown): EstadoConquistas {
 export function corridaElegivel(c: Corrida): boolean {
   if (!c.registrada || c.ensaio || c.demo || (c.modo !== 'campanha' && c.modo !== 'infinito')) return false;
   const r = c.resultado; if (!r || !Number.isFinite(r.metros) || r.metros < 0 || !Number.isFinite(r.tempo) || r.tempo <= 0) return false;
-  if (c.modo === 'campanha') return !!c.fase && FASES.includes(c.fase) && r.fim !== 'parou';
+  if (c.modo === 'campanha') return !!c.fase && DA_CAMPANHA.test(c.fase) && r.fim !== 'parou';
   return r.fim !== 'win'; // "Encerrar e guardar" é um fim legítimo do modo sem fim: a corrida entra nos recordes, então entra aqui também
 }
 

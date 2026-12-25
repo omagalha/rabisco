@@ -25,7 +25,7 @@ export interface Fase {
 export interface Desafio { id: string; nome: string; condicoes: readonly Condicao[] }
 export interface Mundo {
   id: string; nome: string; ordem: number; tema: TemaId; desbloqueio: readonly Requisito[];
-  estilo: 0 | 1 | 2;                   // como o mundo reage: 0 caderno, 1 prancha técnica, 2 quadrinhos (efeitos, virada de página, chegada, borracha)
+  estilo: 0 | 1 | 2 | 3 | 4;           // como o mundo reage: 0 caderno, 1 prancha técnica, 2 quadrinhos, 3 dobras e colagem, 4 página rasgada (efeitos, virada de página, chegada, borracha)
   lista: readonly string[];            // ids das fases, na ordem: a estante mostra o progresso sem baixar o caderno
   fim: readonly [titulo: string, fio: string]; // o que a tela de conclusão diz
   fases: () => Promise<readonly Fase[]>; // as fases chegam só quando o mundo é aberto

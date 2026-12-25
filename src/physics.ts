@@ -115,6 +115,8 @@ export class Player {
   // O salto começa com uma flexão curtinha dos joelhos (50 ms) e só então sai do chão
   private jump(trick: boolean) { this.trick = trick; this.set('prep', .05); }
   salta() { if (this.st === 'fall' || this.st === 'caught') return; this.move = 'flip'; this.trick = true; this.launch(); }
+  // Despedida dos cadernos 4 e 5: a corrida já acabou e está contada. Montado no avião, ele sobe; saltando da página, o voo dura a cena inteira
+  voo: '' | 'aviao' | 'vazio' = ''; despede(aviao: boolean) { if (this.st === 'fall' || this.st === 'caught') return; this.voo = aviao ? 'aviao' : 'vazio'; this.move = aviao ? 'jump' : 'longleap'; this.trick = false; this.launch(); this.vy = aviao ? 430 : 580; this.airV = Math.max(this.speed, aviao ? 400 : 480); }
   private launch() {
     this.vy = this.move === 'wallrun' ? 430 : TUNE.jump; // na corrida de parede o pulo é baixo: quem sobe são as pernas
     const n = this.lv.floors[this.fi + 1];
@@ -185,6 +187,7 @@ export class Player {
       }
       case 'air': {
         const py = this.y;
+        if (this.voo) { if (this.voo === 'aviao') this.vy = Math.max(this.vy, 62 + TUNE.gravity * dt); else this.vy += (TUNE.gravity - 480) * dt; }
         this.x += this.airV * dt; this.vy -= TUNE.gravity * dt; this.y += this.vy * dt;
         this.apex = Math.max(this.apex, this.y);
         if (this.rollAge >= 0) this.rollAge += dt;

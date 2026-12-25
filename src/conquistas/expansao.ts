@@ -1,6 +1,6 @@
 // RABISCO v2: mais 100 conquistas. Prefixo v2- mantém os IDs originais intactos.
 import { CADERNOS, type Categoria, type Contexto, type Raridade, type Conquista, type Manobra } from './tipos';
-import { n, concluiu, corrida, morreu, fases, soma, total, moveNaCorrida, variedade, melhorCombo } from './metricas';
+import { n, concluiu, corrida, morreu, fases, todas, soma, total, moveNaCorrida, variedade, melhorCombo } from './metricas';
 
 const item = (categoria:Categoria, raridade:Raridade, id:string, nome:string, descricao:string, icone:string, meta:number, medir:Conquista['medir'], oculta=false):Conquista =>
   ({id:'v2-'+id,nome,descricao,categoria,raridade,icone,meta,medir,oculta});
@@ -24,8 +24,8 @@ const noErrors=(c:Contexto)=>r(c)?.erros===0;
 const perfect=(c:Contexto)=>n(r(c)?.notas?.[3]);
 const acertos=(c:Contexto)=>(r(c)?.notas??[]).slice(1,4).reduce((a,v)=>a+n(v),0);
 const accuracy=(c:Contexto)=>n(r(c)?.precisao);
-const threeStars=(c:Contexto)=>fases(c).filter(f=>n(f?.vitorias)>0&&n(f?.estrelas)>=3).length;
-const fullChallenges=(c:Contexto)=>fases(c).filter(f=>n(f?.vitorias)>0&&new Set(f?.desafios??[]).size>=3).length;
+const threeStars=(c:Contexto)=>todas(c).filter(f=>n(f?.vitorias)>0&&n(f?.estrelas)>=3).length;
+const fullChallenges=(c:Contexto)=>todas(c).filter(f=>n(f?.vitorias)>0&&new Set(f?.desafios??[]).size>=3).length;
 const secondWin=(c:Contexto)=>fases(c).filter(f=>n(f?.vitorias)>=2).length;
 const inBook=(c:Contexto,index:number)=>concluiu(c)&&!!c.corrida?.fase?.startsWith(CADERNOS[index]+'-');
 const infBest=(c:Contexto,k:'pontos'|'distancia'|'tempo')=>Math.max(n(c.save.semFim?.[k]),isInf(c)?n(k==='distancia'?r(c)?.metros:r(c)?.[k]):0);

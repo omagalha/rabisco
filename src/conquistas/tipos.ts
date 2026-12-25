@@ -6,7 +6,8 @@ export type Categoria = 'campanha' | 'parkour' | 'flow' | 'infinito' | 'borracha
 export type Raridade = 'comum' | 'incomum' | 'rara' | 'epica' | 'lendaria';
 export const CADERNOS = ['caderno-1','caderno-2','caderno-3'] as const;
 export type Caderno = typeof CADERNOS[number];
-export const FASES = CADERNOS.flatMap(c => [1,2,3,4,5].map(n => c+'-fase-0'+n));
+export const FASES = CADERNOS.flatMap(c => [1,2,3,4,5].map(n => c+'-fase-0'+n)); // as 15 originais. Toda conquista que fala em "15 fases", "três primeiros cadernos" ou "45" conta só estas, para sempre: caderno novo não encarece figurinha antiga
+export const DA_CAMPANHA = /^caderno-\d+-fase-\d+$/; // qualquer fase da campanha, também as dos cadernos que vieram depois
 export interface FaseSalva { vitorias: number; estrelas: number; desafios: readonly string[]; combo: number; precisao: number | null }
 export interface Totais { partidas: number; vitorias: number; tempo: number; metros: number; perfeitos: number; erros: number; fugas: number; resgates: number; apagado: number; quedas: number }
 export interface InfinitoSalvo { distancia: number; pontos: number; combo: number; tempo: number; precisao: number; faixa: number; flowMaximo: number; perfeitos: number; partidas: number; metros: number; segundos: number; erros: number; apagado: number; quedas: number; resgates: number; fugas: number; manobras: ContagemManobras }
@@ -25,7 +26,7 @@ export interface SaveConquistas {
   conquistas?: EstadoConquistas;
   desafios?: { contas?: { diarias: number; limpas: number; completos: number; semanas: number; corridas: number } };
 }
-export interface ResultadoComum { fim: 'win' | 'caught' | 'fell' | 'parou'; metros: number; tempo: number; pontos: number; precisao: number | null; notas: readonly number[]; erros: number; combo: number; flowMaximo: number; resgates: number; fugas: number; manobras: ContagemManobras; sequencia?: number; pct?: number; limpo?: number; umErro?: number } // limpo e umErro: quantos metros correu até o primeiro e até o segundo erro (só no modo sem fim; veja provas.ts)
+export interface ResultadoComum { fim: 'win' | 'caught' | 'fell' | 'parou'; metros: number; tempo: number; pontos: number; precisao: number | null; notas: readonly number[]; erros: number; combo: number; flowMaximo: number; resgates: number; fugas: number; manobras: ContagemManobras; sequencia?: number; pct?: number; limpo?: number; umErro?: number; travessias?: number; travessiasPerfeitas?: number; impulsoMaximo?: number; rolamentos?: number; rasgos?: number } // limpo e umErro: quantos metros correu até o primeiro e até o segundo erro (só no modo sem fim; veja provas.ts)
 export interface SkinCorrida { acc: string; cor: string; traco: string; preset?: string; lenco?: string }
 // Somente o adaptador pode estabelecer que a partida veio da interface legítima e foi registrada.
 export type Corrida = {

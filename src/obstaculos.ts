@@ -28,7 +28,7 @@ export const OBSTACULOS = {
   'regua-desce': { nome: 'Régua móvel, para embaixo', familia: 'h', sinal: 'j', largura: 96, altura: 44, gesto: '↑', dica: '↑ se ela descer', manobras: ['kong'], colisao: ['barriga', 'pes'] },
   'regua-sobe': { nome: 'Régua móvel, para em cima', familia: 'b', sinal: 'l', largura: 96, altura: 62, gesto: '↓', dica: '↓ se ela subir', manobras: ['slide'], colisao: ['testa'] },
   'lapis-rolante': { nome: 'Lápis rolante', familia: 'h', grupo: 'p', sinal: 'p', largura: 30, altura: 26, gesto: '↑', dica: '↑ pula o lápis', manobras: ['barreira'], colisao: ['canela'] },
-  // Supercorrida (etapa 22). A pista de impulso faz parte da peça: s600 já traz os 26 m de preparação antes do vão de 600. Só no laboratório, por enquanto
+  // Supercorrida (etapa 22). A pista de impulso faz parte da peça: s600 já traz os 26 m de preparação antes do vão de 600. Na campanha, só nos Cadernos 4 e 5; no modo sem fim, só com a chave experimental
   precipicio: { nome: 'Grande precipício', familia: 'g', grupo: 's', sinal: 's', largura: 0, altura: 0, medida: [400, 720], pista: 1560, fundo: 560, gesto: '↑', dica: '→ → → corre! ↑ pula', manobras: ['longleap'], colisao: ['buraco', 'beirada'] },
   'precipicio-alto': { nome: 'Salto elevado', familia: 'g', grupo: 's', sinal: 'a', largura: 0, altura: 0, medida: [360, 600], pista: 1560, degrau: 110, fundo: 560, gesto: '↑', dica: '→ → → corre! ↑ pula', manobras: ['longleap'], colisao: ['buraco', 'beirada'] },
   'precipicio-baixo': { nome: 'Salto descendente', familia: 'g', grupo: 's', sinal: 'c', largura: 0, altura: 0, medida: [480, 860], pista: 1560, degrau: -260, fundo: 760, gesto: '↑', dica: '→ → → corre! ↑ pula ↓ rola', manobras: ['longleap', 'roll'], colisao: ['buraco', 'beirada', 'duro'] },

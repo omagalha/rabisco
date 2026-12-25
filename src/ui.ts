@@ -7,7 +7,7 @@ import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
-import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, paginaGibi, peca, pedra, pontas, pranchaDobra, selo, visto } from './desenhos';
+import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
 import { FAIXAS } from './infinito/faixas';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
 import type { Progresso, Registro } from './progresso';
@@ -299,7 +299,7 @@ export class UI {
   // ——— Campanha ———
   private mundosPanel() {
     const t = this.tudo();
-    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos">
+    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos" style="--n:${MUNDOS.length}">
       ${MUNDOS.map((m, i) => { const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div></div>`;
   }
   // Mesa de testes das mecânicas novas (?lab)
@@ -324,7 +324,7 @@ export class UI {
   // Fim do caderno: a capa fecha, a borracha fica para trás, o carimbo bate. Um toque pula para o resultado
   private cadernoPanel() {
     this.mundo = this.hk.atual().mundo; const m = this.m, q = this.soma(), t = this.lista.reduce((a, f) => { const p = this.p[f.id]; return p ? { n: a.n + p.partidas, s: a.s + (p.tempo ?? 0), pr: a.pr + (p.precisao ?? 0) } : a; }, { n: 0, s: 0, pr: 0 }), dado = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`;
-    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro e${m.estilo}">${m.estilo === 1 ? pranchaDobra(m) : m.estilo === 2 ? paginaGibi() : `<span class="miolo"></span><span class="frente">${capa(m)}</span>`}<svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${selo('CADERNO', 'CONCLUÍDO')}</svg></span></button>
+    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro e${m.estilo}">${m.estilo === 1 ? pranchaDobra(m) : m.estilo === 2 ? paginaGibi() : m.estilo === 3 ? folhaVoa() : m.estilo === 4 ? paginaCede() : `<span class="miolo"></span><span class="frente">${capa(m)}</span>`}<svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${seloDe(m.ordem)}</svg></span></button>
       <section class="saldo"><h2>${m.fim[0]}</h2><p>${m.nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">${m.fim[1]}</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
   }
 

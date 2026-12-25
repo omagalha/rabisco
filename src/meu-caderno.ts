@@ -1,5 +1,4 @@
 import { CONQUISTAS, conquista, resumo } from './conquistas';
-import { FASES } from './conquistas/tipos';
 import { MUNDOS } from './conteudo';
 import { curta, diaDe } from './desafios/datas';
 import { desafio } from './desafios/motor';
@@ -15,13 +14,14 @@ type Aba = 'ficha' | 'extrato' | 'titulos';
 const ABAS: readonly [Aba, string][] = [['ficha', 'Ficha'], ['extrato', 'Grafite'], ['titulos', 'Títulos']];
 const km = (m: number) => m >= 10000 ? `${pontos(m / 1000)} km` : m >= 1000 ? `${(Math.floor(m / 100) / 10).toString().replace('.', ',')} km` : `${Math.floor(m)} m`, horas = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${Math.floor(s)} s`;
 // Tudo que a ficha mostra, tirado do jogo salvo
+const FASES = MUNDOS.flatMap(m => m.lista);
 export function numeros(s: Save) {
   const f = FASES.map(id => s.fases[id]), T = s.total, q = s.semFim, e = economia(s), d = s.desafios, C = d?.contas, dias = Object.values(d?.corridas ?? {}), max = (...n: (number | null | undefined)[]) => Math.max(0, ...n.map(v => v ?? 0)), feitas = f.filter(x => (x?.vitorias ?? 0) > 0);
   return { metros: T.metros + (q?.metros ?? 0) + (e?.doDia.metros ?? 0), partidas: T.partidas + (q?.partidas ?? 0) + (e?.doDia.partidas ?? 0), tempo: T.tempo + (q?.segundos ?? 0) + (e?.doDia.tempo ?? 0), fases: feitas.length, estrelas: feitas.reduce((a, x) => a + x!.estrelas, 0), figurinhas: resumo(s.conquistas).obtidas,
     combo: max(q?.combo, ...f.map(x => x?.combo), ...dias.map(x => x.combo)), precisao: max(q?.precisao, ...feitas.map(x => x!.precisao), ...dias.map(x => x.precisao)), recorde: q?.distancia ?? 0, desafios: (C?.diarias ?? 0) + (C?.semanais ?? 0) + (C?.eventos ?? 0), corridas: C?.corridas ?? 0, dias: C?.dias ?? 0, erros: T.erros + (q?.erros ?? 0), perfeitos: T.perfeitos };
 }
 // O bilhete da professora
-const bilhete = (n: ReturnType<typeof numeros>) => n.partidas < 3 ? 'Aluno novo. Já perguntou onde fica a saída.' : n.fases === FASES.length ? 'Terminou os três cadernos e pediu mais folha.' : n.recorde >= 3000 ? 'Foi até a margem e continuou.' : n.combo >= 60 ? 'Não para quieto. Nem deveria.' : n.erros > n.partidas * 4 ? 'Tropeça bastante. Levanta mais ainda.' : n.fases >= 5 ? 'Corre pelos corredores. E pelas paredes.' : 'Desenha na margem e foge da borracha.';
+const bilhete = (n: ReturnType<typeof numeros>) => n.partidas < 3 ? 'Aluno novo. Já perguntou onde fica a saída.' : n.fases === FASES.length ? 'Terminou os cinco cadernos. Acabou o papel da escola.' : n.fases >= 15 ? 'Terminou três cadernos e pediu mais folha.' : n.recorde >= 3000 ? 'Foi até a margem e continuou.' : n.combo >= 60 ? 'Não para quieto. Nem deveria.' : n.erros > n.partidas * 4 ? 'Tropeça bastante. Levanta mais ainda.' : n.fases >= 5 ? 'Corre pelos corredores. E pelas paredes.' : 'Desenha na margem e foge da borracha.';
 const GRUPO: Partial<Record<Origem, string>> = { corrida: 'corridas', fase: 'fases', estrela: 'estrelas', caderno: 'cadernos', proeza: 'desafios de fase', figurinha: 'figurinhas', diario: 'desafios do dia', semanal: 'desafios da semana', dia: 'Corridas do Dia', evento: 'desafios de evento', antes: 'corridas antigas' };
 function oque(t: Transacao): string {
   if (t.tipo === 'compensacao') return `Acerto de contas: ${GRUPO[t.origem] ?? t.origem}`; const id = t.ref.split('/').pop()!;
@@ -44,7 +44,7 @@ export class MeuCaderno {
   }
   private ficha(s: Save) {
     const n = numeros(s), d = (nome: string, v: string) => `<div><span>${nome}</span><b>${v}</b></div>`;
-    return `<div class="campos">${d('Distância total', km(n.metros))}${d('Corridas', pontos(n.partidas))}${d('Tempo jogado', horas(n.tempo))}${d('Fases vencidas', `${n.fases} de ${FASES.length}`)}${d('Estrelas', `${n.estrelas} de ${FASES.length * 3}`)}${d('Figurinhas', `${n.figurinhas} de ${CONQUISTAS.length}`)}${d('Maior combo', String(n.combo))}${d('Melhor precisão', n.precisao ? n.precisao + '%' : '–')}${d('Recorde sem fim', n.recorde ? `${pontos(n.recorde)} m` : '–')}${d('Desafios feitos', pontos(n.desafios))}${d('Corridas do Dia', pontos(n.corridas))}${d('Dias jogados', pontos(n.dias))}</div><p class="obs-p"><small>Observações da professora</small>${bilhete(n)}</p>${n.fases >= 5 ? `<svg class="aprovado" viewBox="-70 -28 140 56" aria-hidden="true"><path d="M-64 -22Q0 -26 64 -21Q67 0 63 22Q0 25 -63 21Q-67 0 -64 -22z" fill="none" stroke="#d6322c" stroke-width="4"/><text text-anchor="middle" y="11" font-family="Caveat Brush" font-size="30" fill="#d6322c">${n.fases === 15 ? 'APROVADO' : 'VISTO'}</text></svg>` : ''}`;
+    return `<div class="campos">${d('Distância total', km(n.metros))}${d('Corridas', pontos(n.partidas))}${d('Tempo jogado', horas(n.tempo))}${d('Fases vencidas', `${n.fases} de ${FASES.length}`)}${d('Estrelas', `${n.estrelas} de ${FASES.length * 3}`)}${d('Figurinhas', `${n.figurinhas} de ${CONQUISTAS.length}`)}${d('Maior combo', String(n.combo))}${d('Melhor precisão', n.precisao ? n.precisao + '%' : '–')}${d('Recorde sem fim', n.recorde ? `${pontos(n.recorde)} m` : '–')}${d('Desafios feitos', pontos(n.desafios))}${d('Corridas do Dia', pontos(n.corridas))}${d('Dias jogados', pontos(n.dias))}</div><p class="obs-p"><small>Observações da professora</small>${bilhete(n)}</p>${n.fases >= 5 ? `<svg class="aprovado" viewBox="-70 -28 140 56" aria-hidden="true"><path d="M-64 -22Q0 -26 64 -21Q67 0 63 22Q0 25 -63 21Q-67 0 -64 -22z" fill="none" stroke="#d6322c" stroke-width="4"/><text text-anchor="middle" y="11" font-family="Caveat Brush" font-size="30" fill="#d6322c">${n.fases >= 15 ? 'APROVADO' : 'VISTO'}</text></svg>` : ''}`;
   }
   private extrato(e: Economia) {
     const h = [...e.historico].reverse(), A = Object.values(e.antigas), n = A.reduce((a, q) => a + q![0], 0), g = A.reduce((a, q) => a + q![1], 0);

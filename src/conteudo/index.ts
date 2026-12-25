@@ -11,6 +11,8 @@ export const MUNDOS: readonly Mundo[] = [
   { id: 'caderno-1', nome: 'O Primeiro Rabisco', ordem: 1, tema: 'escolar', estilo: 0, desbloqueio: [], lista: cinco('caderno-1'), fim: ['Ele saiu do papel.', 'Mas a borracha ainda está na mesa.'], fases: () => Promise.resolve(CADERNO_1) },
   { id: 'caderno-2', nome: 'Fora das Linhas', ordem: 2, tema: 'projeto', estilo: 1, desbloqueio: [{ mundo: 'caderno-1', concluir: true }], lista: cinco('caderno-2'), fim: ['O projeto não previa isso.', 'Do outro lado da dobra, há outra história.'], fases: () => import('./caderno-2').then(m => m.FASES) },
   { id: 'caderno-3', nome: 'Entre Quadros', ordem: 3, tema: 'gibi', estilo: 2, desbloqueio: [{ mundo: 'caderno-2', concluir: true }], lista: cinco('caderno-3'), fim: ['Ele saiu da história.', 'Alguém larga o lápis. Alguém pega outro.'], fases: () => import('./caderno-3').then(m => m.FASES) },
+  { id: 'caderno-4', nome: 'Dobras e Cortes', ordem: 4, tema: 'origami', estilo: 3, desbloqueio: [{ mundo: 'caderno-3', concluir: true }], lista: cinco('caderno-4'), fim: ['Ele passou da margem.', 'O vento vira outra página. Esta não está inteira.'], fases: () => import('./caderno-4').then(m => m.FASES) },
+  { id: 'caderno-5', nome: 'Página Rasgada', ordem: 5, tema: 'rasgada', estilo: 4, desbloqueio: [{ mundo: 'caderno-4', concluir: true }], lista: cinco('caderno-5'), fim: ['Não sobrou página. Sobrou ele.', 'Lá embaixo, outras mesas. Outros cadernos abertos.'], fases: () => import('./caderno-5').then(m => m.FASES) },
 ];
 export const mundoDe = (id: string) => MUNDOS.find(m => m.id === id);
 export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1, laboratorio: EXPERIMENTOS }; // mundos já baixados, para a interface não esperar

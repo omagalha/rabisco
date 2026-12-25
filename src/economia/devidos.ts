@@ -1,17 +1,18 @@
 import { CONQUISTAS } from '../conquistas';
-import { FASES } from '../conquistas/tipos';
 import { ABERTAS, MUNDOS } from '../conteudo';
 import { desafio } from '../desafios/motor';
 import type { Save } from '../save';
 import { credita, marcaPremiada, pago, somaDoDia, type Economia, type LinhaDoAcerto, type Origem } from './carteira';
 import { GRAFITE, LARGADA, PASSO, XP } from './tabela';
+const FASES = MUNDOS.flatMap(m => m.lista);
 // O que o jogo salvo prova e ainda não foi pago. A mesma conta serve ao fim de cada corrida, ao abrir um jogo antigo e a uma atualização futura: quem decide é a chave, não o momento.
 export interface Devido { chave: string; origem: Origem; ref: string; nome: string; grafite: number; xp: number }
 export const nomeDaFase = (id: string) => { const m = /^caderno-(\d+)-fase-0?(\d+)$/.exec(id); return m ? `Fase ${m[1]}-${m[2]}` : id; };
 type Prova = Pick<Save, 'fases' | 'conquistas' | 'desafios'>;
 export function devidos(s: Prova, e: Economia): Devido[] {
   const l: Devido[] = [], poe = (chave: string, origem: Origem, ref: string, nome: string, grafite: number, xp: number) => { if (!pago(e, chave)) l.push({ chave, origem, ref, nome, grafite, xp }); };
-  for (const id of FASES) { const f = s.fases[id]; if (!f) continue; const n = nomeDaFase(id);
+  for (const id of FASES) { // todas as fases cadastradas: um caderno novo passa a pagar sozinho, e cada prêmio tem a sua chave
+    const f = s.fases[id]; if (!f) continue; const n = nomeDaFase(id);
     if (f.vitorias > 0) { poe(`fase/${id}`, 'fase', id, `${n} vencida`, GRAFITE.fase, XP.fase); if (f.estrelas >= 2) poe(`estrela/${id}/2`, 'estrela', id, `${n}: 2ª estrela`, GRAFITE.estrela2, XP.estrela2); if (f.estrelas >= 3) poe(`estrela/${id}/3`, 'estrela', id, `${n}: 3ª estrela`, GRAFITE.estrela3, XP.estrela3); }
     for (const d of new Set(f.desafios)) poe(`proeza/${id}/${d}`, 'proeza', id, ABERTAS[id.slice(0, 9)]?.find(q => q.id === id)?.desafios.find(q => q.id === d)?.nome ?? `${n}: desafio da fase`, GRAFITE.proeza, XP.proeza); }
   for (const m of MUNDOS) if (m.lista.every(id => (s.fases[id]?.vitorias ?? 0) > 0)) poe(`caderno/${m.id}`, 'caderno', m.id, `Caderno ${m.ordem} concluído`, GRAFITE.caderno, XP.caderno);

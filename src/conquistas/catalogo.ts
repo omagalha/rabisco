@@ -1,7 +1,7 @@
 import { EXPANSAO } from './expansao';
-import { DIARIAS } from './reservadas';
+import { DIARIAS, DOS_NOVOS } from './reservadas';
 import { type Conquista, type Categoria, type Raridade, type Contexto, type Manobra, MANOBRAS } from './tipos';
-import { n, concluiu, morreu, corrida, feitas, estrelas, desafios, total, soma, melhorCombo, melhorPrecisao, viu, moveNaCorrida, variedade } from './metricas';
+import { n, concluiu, morreu, corrida, feitas, estrelas, estrelasOriginais, desafios, desafiosOriginais, total, soma, melhorCombo, melhorPrecisao, viu, moveNaCorrida, variedade } from './metricas';
 const c = (id:string,nome:string,descricao:string,categoria:Categoria,raridade:Raridade,icone:string,meta:number,medir:Conquista['medir'],oculta=false):Conquista => ({id,nome,descricao,categoria,raridade,icone,meta,medir,oculta});
 const bool = (f:(x:Contexto)=>boolean) => (x:Contexto)=>Number(f(x));
 const camp = (id:string,nome:string,desc:string,meta:number,f:Conquista['medir'],r:Raridade='comum',i='caderno') => c(id,nome,desc,'campanha',r,i,meta,f);
@@ -25,14 +25,14 @@ export const CATALOGO_V1: readonly Conquista[] = [
   camp('cinco-estrelas','Brilhou no Papel','Acumule 5 estrelas na campanha.',5,estrelas,'comum','estrela'),
   camp('quinze-estrelas','Constelação de Grafite','Acumule 15 estrelas na campanha.',15,estrelas,'incomum','estrela'),
   camp('trinta-estrelas','Céu de Rabiscos','Acumule 30 estrelas na campanha.',30,estrelas,'rara','estrela'),
-  camp('quarenta-cinco-estrelas','Cadernos Impecáveis','Conquiste as 45 estrelas dos três primeiros cadernos.',45,estrelas,'lendaria','estrela'),
+  camp('quarenta-cinco-estrelas','Cadernos Impecáveis','Conquiste as 45 estrelas dos três primeiros cadernos.',45,estrelasOriginais,'lendaria','estrela'),
   camp('escola-impecavel','Aluno Nota Dez','Conquiste as 15 estrelas do primeiro caderno.',15,x=>estrelas(x,'caderno-1'),'epica','estrela'),
   camp('projeto-impecavel','Projeto Perfeito','Conquiste as 15 estrelas do segundo caderno.',15,x=>estrelas(x,'caderno-2'),'epica','compasso'),
   camp('gibi-impecavel','Página de Colecionador','Conquiste as 15 estrelas do terceiro caderno.',15,x=>estrelas(x,'caderno-3'),'epica','quadro'),
   camp('primeiro-desafio','Tarefa Entregue','Conclua um desafio opcional da campanha.',1,desafios,'comum','check'),
   camp('dez-desafios','Dever de Casa','Conclua 10 desafios opcionais da campanha.',10,desafios,'incomum','check'),
   camp('vinte-cinco-desafios','Trabalho Extra','Conclua 25 desafios opcionais da campanha.',25,desafios,'rara','check'),
-  camp('quarenta-cinco-desafios','Até a Última Questão','Conclua 45 desafios opcionais nos três primeiros cadernos.',45,desafios,'lendaria','check'),
+  camp('quarenta-cinco-desafios','Até a Última Questão','Conclua 45 desafios opcionais nos três primeiros cadernos.',45,desafiosOriginais,'lendaria','check'),
 
   // 19–38 | Parkour: as 14 Move reais, inclusive salto básico
   ...([
@@ -129,6 +129,6 @@ const UNIDADE: readonly [NonNullable<Conquista['unidade']>, string][] = [
   ['m', 'infinito-distancia-100 infinito-distancia-250 infinito-distancia-500 infinito-distancia-1000 infinito-distancia-2000 infinito-distancia-3000 infinito-distancia-5000 infinito-distancia-10000 infinito-total-10km infinito-total-50km carreira-5km carreira-25km v2-distancia-750 v2-distancia-1500 v2-distancia-7500 v2-total-100km v2-50km v2-150km'],
   ['s', 'flow-tempo-10 flow-tempo-30 flow-tempo-60 v2-flow-120 infinito-tempo-60 infinito-tempo-300 infinito-tempo-600 carreira-hora v2-tempo-total-2h v2-5h v2-10h'], ['%', 'precisao-95'],
 ], UN = new Map(UNIDADE.flatMap(([u, l]) => l.split(' ').map(id => [id, u] as const)));
-const TUDO: readonly Conquista[] = [...CATALOGO_V1, ...EXPANSAO, ...DIARIAS].map(d => UN.has(d.id) ? { ...d, unidade: UN.get(d.id) } : d);
+const TUDO: readonly Conquista[] = [...CATALOGO_V1, ...EXPANSAO, ...DIARIAS, ...DOS_NOVOS].map(d => UN.has(d.id) ? { ...d, unidade: UN.get(d.id) } : d);
 export const CATALOGO: readonly Conquista[] = TUDO.filter(d => !d.reserva);
 export const RESERVADAS: readonly Conquista[] = TUDO.filter(d => d.reserva);
