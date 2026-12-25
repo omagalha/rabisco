@@ -85,6 +85,20 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
+  // Anotação solta na página: alguém escreveu, e não foi o Rabisco
+  private bilhete(q: { x: number; y: number; s: string }, t: Theme) { const g = this.g; g.save(); g.translate(q.x, -q.y - 224); g.rotate(-.035); g.font = "27px 'Caveat Brush'"; g.textAlign = 'left'; g.lineWidth = 7; g.strokeStyle = t.paper; g.strokeText(q.s, 0, 0); g.globalAlpha = .72; g.fillStyle = t.ink; g.fillText(q.s, 0, 0); g.globalAlpha = .8; g.strokeStyle = t.accent; g.lineWidth = 2.4; const w = q.s.length * 10.4; g.beginPath(); g.moveTo(-2, 9); g.quadraticCurveTo(w * .5, 4, w, 8); g.stroke(); g.restore(); }
+  // Chegada: um lápis fincado no chão com um lenço vermelho amarrado. Na última fase, a folha acaba logo depois e aparece a mesa
+  private chegada(lv: Level, t: Theme, top: number, bot: number) {
+    const g = this.g, x = lv.end + 46, y = -lv.floors[lv.floors.length - 1].y; g.save(); g.lineJoin = g.lineCap = 'round';
+    if (lv.final) {
+      const b = lv.end + 330; g.fillStyle = '#c99f6b'; g.beginPath(); g.moveTo(b, top - 10); for (let i = 0, q = top - 10; q < bot + 20; q += 22, i++) g.lineTo(b + 7 * (hash(i * 3.1) - .5) * 2, q); g.lineTo(b + 1600, bot + 20); g.lineTo(b + 1600, top - 10); g.fill(); g.strokeStyle = t.ink; g.lineWidth = 4; g.stroke();
+      g.strokeStyle = '#a87c49'; g.lineWidth = 2.4; g.beginPath(); for (let i = 0; i < 16; i++) { const q = top + i * 38 + 12; g.moveTo(b + 16, q); g.bezierCurveTo(b + 260, q + 14 * (hash(i) - .5), b + 520, q - 18 * hash(i + 4), b + 1500, q + 6); } g.stroke(); g.fillStyle = 'rgba(28,18,10,.22)'; g.fillRect(b + 3, top - 10, 15, bot - top + 30);
+    }
+    const q = (f: string, ...p: number[]) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](x + p[i], y + p[i + 1]); g.closePath(); g.fill(); g.stroke(); }; g.strokeStyle = t.ink; g.lineWidth = 3.6;
+    q('#f3dcb8', 0, 6, -10, -26, 10, -26); q('#ffd440', -10, -26, 10, -26, 10, -170, -10, -170); q('#cfc9b9', -10, -170, 10, -170, 10, -180, -10, -180); q('#f58ca0', -10, -180, 10, -180, 8, -198, -8, -198);
+    const v = this.calmo ? 0 : this.time * 5, o = (u: number) => 7 * u * Math.sin(v - u * 4); g.fillStyle = '#d6322c'; g.beginPath(); g.moveTo(x, y - 158); for (let i = 1; i <= 6; i++) { const u = i / 6; g.lineTo(x + 92 * u, y - 160 + 10 * u + o(u) * 1.4); } for (let i = 6; i >= 0; i--) { const u = i / 6; g.lineTo(x + (i === 6 ? 78 : 92 * u), y - 134 + 10 * u + o(u) * 1.4 - (i === 6 ? 10 : 0)); } g.closePath(); g.fill(); g.lineWidth = 3; g.stroke(); g.restore();
+  }
+
   private build(lv: Level) {
     this.built = lv; this.chunks = []; this.obsPath.clear(); const W = 420;
     for (const f of lv.floors) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
@@ -130,6 +144,7 @@ export class Renderer {
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
     let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
     fundo(g, i, this.w, this.h, this.cam.x, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.nivel < 2) this.fx(gm, t, a, b); if (i === 2) this.onoma(gm, a, b);
+    for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
@@ -137,6 +152,7 @@ export class Renderer {
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) g.stroke(c.hatch);
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) g.stroke(c.line);
     for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + 200) { const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0; if (z) g.translate(z, 0); this.obstacle(o, t, top, gm); if (z) g.translate(-z, 0); }
+    if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(lv, t, top, bot);
   }
 
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo

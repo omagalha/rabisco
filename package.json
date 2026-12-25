@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "balanco": "node tools/balanco.mjs",
     "validar": "node tools/validar.mjs",
+    "campanha": "node tools/campanha.mjs",
     "folga": "node tools/folga.mjs",
     "test": "node tools/testes.mjs"
   },

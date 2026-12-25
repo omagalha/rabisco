@@ -9,12 +9,13 @@ import { carregar, music, perseguir, setVolume, sfx } from './audio';
 import { Hud } from './hud';
 import { hexOf } from './skins';
 import { active, calmo, cfg, persist } from './save';
-import { UI, type Pose } from './ui';
+import { UI, type Pose, type Screen } from './ui';
 import { kitPronto, paginaPronta, preparar, usarTemas } from './cenario';
 import { logotipo, vestir } from './traco';
 import { Tutorial } from './tutorial';
 import { avisa } from './atos';
-import { PRIMEIRA, buscaFase, pista } from './conteudo';
+import { ABERTAS, PRIMEIRA, aberta, buscaFase, pista, proxima } from './conteudo';
+import type { Fase } from './conteudo/tipos';
 import { CAMPANHA, type Partida } from './modos';
 import { resultado } from './resultado';
 import type { Skin } from './skins';
@@ -41,11 +42,13 @@ const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.t
 // Uma folha passa por cima e revela a cena nova já em andamento
 function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
 const ui = new UI($('ui'), {
-  play() { sfx.recomeca(); passaFolha(); const P = partida = CAMPANHA.prepara({ fase }, active()), aula = P.aula; usarTemas(P.pista.temas ?? [0]); start(new Game(false, aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
+  play(f) { if (f) fase = f; sfx.recomeca(); passaFolha(); const P = partida = CAMPANHA.prepara({ fase }, active()), aula = P.aula; usarTemas(P.pista.temas ?? [0]); start(new Game(false, aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
   resume() { ui.show(''); hud.hidden = false; mode = 'volta'; voltaT = 0; voltaN = 0; },
-  quit() { passaFolha(); lobby(); },
+  quit(s = 'home') { passaFolha(); lobby(s); },
+  fases: () => ABERTAS[fase.mundo], atual: () => fase, borracha: () => view.borracha(),
+  prepara(f) { usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') game.troca(hexOf(ui.skin)); },
-  pose, nivel: () => view.nivel, fase: () => `Fase ${fase.ordem}`,
+  pose, nivel: () => view.nivel,
 });
 // Retomada: três riscos rápidos com o mundo parado, e só então a corrida e os gestos voltam
 let voltaT = 0, voltaN = 0;
@@ -66,13 +69,13 @@ function pintaMinis() {
   for (const c of l) { const k = c.dataset.mini!; if (!MINIS.has(k)) { if (nova) break; nova = true; } const m = miniatura(k), e = Math.min(c.width / m.width, c.height / m.height) * 1.16; c.getContext('2d')!.drawImage(m, (c.width - m.width * e) / 2, c.height - m.height * e * .98, m.width * e, m.height * e); c.dataset.ok = '1'; }
 }
 // Um som por toque: confirmar, voltar, virar página (abrir outra tela) ou clique simples
-const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { jogar: 'ui_confirm', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
+const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { jogar: 'ui_confirm', continuar: 'ui_confirm', resultado: 'ui_confirm', mundos: 'page_turn', mundo: 'page_turn', mapa: 'page_turn', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
 $('ui').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) sfx.ui(SOM[b.dataset.a?.split(':')[0] ?? ''] ?? 'ui_click'); }, true);
 
 // Página inicial: o stick corre numa pista vazia e faz manobras de vez em quando
 let fimT = 0, nextMove = 2.5, moveN = 0;
 function flip() { if (game.p.st === 'run') { game.p.swipe('up'); game.p.trick = true; } }
-function lobby() { start(new Game(true, false, '400000'), false); mode = 'menu'; hud.hidden = true; tutorial.comeca(false); ui.show('home'); }
+function lobby(s: Screen = 'home') { start(new Game(true, false, '400000'), false); mode = 'menu'; hud.hidden = true; tutorial.comeca(false); ui.show(s); }
 let andar: (() => void) | null = null; // guarda o Flow de verdade enquanto o personagem descansa na personalização
 function pose(p: Pose) {
   const f = game.flow; if (p === 'parar') { if (!andar) { const u = f.update; andar = () => { f.update = u; f.mult = .55; }; f.update = () => { f.mult = 0; }; f.mult = 0; } if (game.p.st !== 'idle') game.p.set('idle'); return; }
@@ -86,10 +89,10 @@ function idleMoves() {
 
 function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; game.esquece(); hud.hidden = true; ui.show('pause'); } }
 function finish() {
-  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), reg = partida ? partida.modo.registra(partida, r, s) : null, antes = reg?.antes ?? 0, novo = !!reg?.novo;
-  if (s) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; persist(); if (novo && partida?.fase) avisa({ t: 'recorde', fase: partida.fase.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
-  if (g.tutDone) fimDaAula();
-  ui.end({ tipo: r.fim, motivo: r.motivo, pontos: r.pontos, recorde: Math.max(antes, r.pontos), novo, combo: r.combo, notas: r.notas, erros: r.erros, dist: r.metros, total: r.total, tempo: r.tempo, pct: r.pct });
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => aberta(q.desbloqueio, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => aberta(q.desbloqueio, prog))[antes] ?? null;
+  if (s) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
+  if (g.tutDone) fimDaAula(); const prox = reg?.concluiu ? lista[lista.indexOf(f) + 1] : null; if (prox) usarTemas([...g.level.temas, ...pista(prox).temas!]); // já vai preparando a próxima
+  ui.end({ r, reg, fase: f, liberou });
 }
 function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; persist(); } }
 $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
@@ -148,7 +151,7 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
   if (mode !== 'boot' && ++quadro % (mode === 'play' ? 30 : 5) === 0) preparar(); // as outras páginas, ou um nível novo, são desenhadas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1);
   if (mode === 'boot') { abre(dt); return; }
-  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
+  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); if (ui.screen === 'mapa' || ui.screen === 'mundos') return; view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
   if (mode === 'play') {
     if (tutorial.update(game, dt) || (game.tutDone && game.over === 'win')) fimDaAula();
     if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo
@@ -180,7 +183,7 @@ function adapt() {
   if (before) { if (med > before * .93 && med < .095) { alvo = --auto; slowFor = -1; } before = 0; if (slowFor < 0) return; }
   slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; alvo = ++auto; }
 }
-usarTemas(pista(fase).temas!); carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
+{ const f = proxima(ABERTAS[fase.mundo], active()?.fases ?? {}); if (f) fase = f; usarTemas([0, ...pista(fase).temas!]); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
 const q = new URLSearchParams(location.search), api = { tick, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });

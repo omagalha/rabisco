@@ -1,4 +1,4 @@
-# RABISCO: como criar conteúdo sem mexer no motor (v0.13.0)
+# RABISCO: como criar conteúdo sem mexer no motor (v0.14.0)
 
 O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
 
@@ -41,7 +41,7 @@ export const FASE_02: Fase = {
 2. Acrescente `FASE_02` em `src/conteudo/caderno-1/index.ts`.
 3. `npm run validar`, depois `npm run balanco 300 caderno-1-fase-02`, e jogue em `?dev=play`.
 
-Ainda não há tela de seleção de fases: a campanha abre sempre a Fase 1. No console com `?test=1`, `rab.escolheFase('id')` troca a fase.
+A fase aparece sozinha no mapa. As posições dos nós e os desenhos ao lado de cada um estão em `NOS` e `VINHETA`, em `src/desenhos.ts`: hoje há cinco. Mais fases num caderno pedem mais posições ali.
 
 ### A linguagem do percurso
 Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a corrida normal faz 335 por segundo.
@@ -57,6 +57,8 @@ Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a
 Dois buracos com menos de 260 entre eles formam uma plataforma curta. Uma parede deixa o chão mais alto até a próxima queda. O jogo é sempre um caminho só, então obstáculos não se sobrepõem.
 
 ### Opcionais
+- `bilhetes`: `[[metro, 'texto']]`, anotações soltas na página. O validador avisa se ficarem atrás de uma régua ou parede.
+- `final: true`: última fase do mundo. A folha acaba depois da chegada, ele salta para fora e o caderno fecha.
 - `velocidade`: 0,85 a 1,15. Em ritmos diferentes de 1, confira as janelas com `npm run validar`: as medidas do catálogo foram tiradas no ritmo 1.
 - `borracha`: só o que muda em `regras.ts`, por exemplo `{ longe: 360 }`; `false` tira a perseguição. Mexer nos limites pede cuidado: Crítico < Perigo < Atenção < longe.
 
@@ -76,13 +78,13 @@ O `import()` faz as fases baixarem só quando o mundo abre. Só cadastre mundos 
 Uma entrada em `TRECHOS`. Começa e termina com corrida livre, para encostar em qualquer outro. É a base prevista para o modo infinito. Teste com `npm run balanco 300 @misto` ou em `?dev=play`.
 
 ## Objetivos, estrelas e desafios
-Todos usam a mesma `Condicao`: `concluir`, `sem-erros`, `pontos`, `precisao`, `combo`, `perfeitos`, `fugas`, `resgates` (`min`), `flow-maximo` (`segundos`), `tempo` (`max`) e `manobra` (`manobra`, `min`).
+Todos usam a mesma `Condicao`: `concluir`, `sem-erros`, `pontos`, `precisao`, `combo`, `perfeitos`, `perfeitos-seguidos`, `vaults` (tipos diferentes), `fugas`, `resgates` (`min`), `flow-maximo` (`segundos`), `tempo` (`max`) e `manobra` (`manobra`, `min`).
 
 - **objetivos**: obrigatórios. Sem todos, a corrida não conta como concluída.
 - **estrelas**: três listas independentes, próprias de cada fase.
 - **desafios**: opcionais, guardados um a um.
 
-Condição nova: uma linha em `Condicao` e outra em `REGRA`. Se precisar de um dado novo, conte em `game.ts` e exponha em `resultado.ts`. As metas de estrela da Fase 1 são provisórias e não aparecem para o jogador.
+Condição nova: uma linha em `Condicao` e outra em `REGRA`. Se precisar de um dado novo, conte em `game.ts` e exponha em `resultado.ts`. O texto que o jogador lê vem de `TEXTO`. Para calibrar, use `npm run campanha`: a segunda estrela sai para cerca de um terço dos Casuais; a terceira, para 20 a 30% dos Intermediários.
 
 ## Obstáculos
 - **Dentro de uma família existente** (caixa, régua, buraco, parede, queda): uma linha em `OBSTACULOS`, com um sinal de uma letra. Colisão, desenho e simulador já funcionam. O desenho de caixa se adapta à largura e altura.
@@ -122,6 +124,7 @@ Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quand
 | `npm test` | contrato, validador, salvamento, atos, modos e a referência da Fase 1 |
 | `npm test -- grava` | aceita um equilíbrio novo como referência. Só quando a mudança for de propósito |
 | `npm run balanco [n] [perfil] [fase ou @trecho]` | dificuldade por perfil |
+| `npm run campanha [n] [fase-03]` | todas as fases lado a lado: conclusão, derrotas, estrelas e desafios por perfil |
 | `npm run folga` | remede espaços mínimos |
 | `?dev=play` | manobras, trechos e fases, com colisões e janelas de precisão |
 | `?dev=balanco` | relatório no navegador, com CSV |

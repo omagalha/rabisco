@@ -14,6 +14,8 @@ export interface Fase {
   velocidade?: number;                 // multiplica a corrida: de 0,85 a 1,15. Sem ela, 1
   borracha?: Partial<Borracha> | false; // só o que muda em relação a regras.ts; false = sem perseguição
   trilha?: TrilhaId;
+  bilhetes?: readonly (readonly [metro: number, texto: string])[]; // anotações soltas na página, em metros
+  final?: boolean;                     // última do mundo: na chegada, o caderno fecha
   objetivos: readonly Condicao[];      // obrigatórios: sem todos, a fase não conta como concluída
   estrelas: readonly [Condicao[], Condicao[], Condicao[]]; // cada estrela tem as próprias condições
   desafios: readonly Desafio[];        // opcionais, cumpridos um a um

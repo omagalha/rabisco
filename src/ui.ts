@@ -1,13 +1,19 @@
 import { COLECOES, PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
 import { active, calmo, cfg, choose, create, erase, persist, persistCfg, slots, type Save } from './save';
-import { pontos, precisao, relogio } from './medidas';
+import { pontos, relogio } from './medidas';
 import { LOGO, logotipo } from './traco';
+import { MUNDOS, aberta, proxima } from './conteudo';
+import { descreve } from './conteudo/objetivos';
+import type { Fase } from './conteudo/tipos';
+import { cadeado, capa, estrelas, mapa, pontas, selo, visto } from './desenhos';
+import type { Progresso, Registro } from './progresso';
+import type { ResultadoCorrida } from './resultado';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno';
 export type Pose = 'correr' | 'saltar' | 'parar';
-export interface Resultado { tipo: 'win' | 'caught' | 'fell'; motivo: string; pontos: number; recorde: number; novo: boolean; combo: number; notas: number[]; erros: number; dist: number; total: number; tempo: number; pct: number }
-interface Hooks { play(): void; resume(): void; quit(): void; changed(): void; pose(p: Pose): void; nivel(): number; fase(): string }
+export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null } // liberou = fase que acabou de abrir
+interface Hooks { play(f?: Fase): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -19,9 +25,8 @@ const GESTO = ['O dedo precisa andar mais. Bom para quem esbarra na tela.', 'Equ
 export class UI {
   screen: Screen = ''; draft: Skin = { ...PADRAO }; pose: Pose = 'correr';
   private target = -1;       // slot do jogo novo (-1 = editando o jogo atual)
-  private picking = false;   // tela de slots aberta para escolher onde criar
   private armed = '';        // ação perigosa esperando confirmação
-  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0;
+  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
@@ -30,8 +35,13 @@ export class UI {
     });
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
-  again() { this.hk.play(); }
-  end(r: Resultado) { this.res = r; this.show('end'); }
+  // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
+  again() { const n = this.res?.reg?.concluiu ? this.seguinte() : null; this.hk.play(n ?? undefined); }
+  end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
+  private get p(): Progresso { return active()?.fases ?? {}; }
+  private feita(f: Fase) { return (this.p[f.id]?.vitorias ?? 0) > 0; }
+  private seguinte(): Fase | null { const l = this.hk.fases(), n = l[l.findIndex(f => f.id === this.res?.fase.id) + 1]; return n && aberta(n.desbloqueio, this.p) ? n : null; }
+  private soma() { const l = this.hk.fases(); return { n: l.length, feitas: l.filter(f => this.feita(f)).length, estrelas: l.reduce((a, f) => a + (this.p[f.id]?.estrelas ?? 0), 0), desafios: l.reduce((a, f) => a + (this.p[f.id]?.desafios.length ?? 0), 0), todos: l.reduce((a, f) => a + f.desafios.length, 0) }; }
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
@@ -39,31 +49,33 @@ export class UI {
     if (velha) { velha.classList.add('sai'); velha.inert = true; if (!s) velha.remove(); else setTimeout(() => velha.remove(), 260); }
     this.el.hidden = !s; if (!s) return; const t = this.tela = document.createElement('div'); t.className = 'tela'; t.dataset.s = s; t.dataset.de = antes; this.el.prepend(t); this.render();
   }
+  private mapa() { this.sel = ''; this.show('mapa'); }
+  private garante() { if (!active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
   private editSkin(slot: number) { this.target = slot; this.pecas = false; this.pose = 'correr'; this.draft = { ...(slot < 0 ? active()?.skin ?? this.draft : PADRAO) }; this.show('skin'); this.hk.pose('correr'); }
 
   private act(a: string, v: string) {
     const i = +v;
     switch (a) {
-      case 'comecar': create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); this.hk.play(); return; // primeira vez: um toque e já está correndo
-      case 'jogar': this.hk.play(); return;
+      case 'comecar': this.garante(); this.hk.play(this.hk.fases()[0]); return; // primeira vez: um toque e já está correndo
+      case 'continuar': { const f = proxima(this.hk.fases(), this.p); if (f) this.hk.play(f); else this.mapa(); return; }
+      case 'jogar': { const f = v ? this.hk.fases().find(q => q.id === v) : undefined; if (f && !aberta(f.desbloqueio, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
+      case 'mundo': this.mapa(); return;
+      case 'mapa': if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.hk.quit('mapa'); } else this.mapa(); return;
+      case 'fase': { const f = this.hk.fases().find(q => q.id === v); if (!f) return; this.sel = v; if (aberta(f.desbloqueio, this.p)) this.hk.prepara(f); this.render(); return; }
+      case 'resultado': this.show('end'); return;
       case 'voltar-jogo': this.hk.resume(); return;
       case 'sair': this.hk.quit(); return;
       case 'perguntar': case 'nao': this.armed = a === 'nao' ? '' : v; this.render(); return;
       case 'home': this.hk.pose('correr'); this.show('home'); return;
-      case 'novo': {
-        const free = slots().findIndex(s => !s);
-        if (free >= 0) this.editSkin(free); else { this.picking = true; this.show('slots'); } return;
-      }
-      case 'carregar': this.picking = false; this.show('slots'); return;
+      case 'carregar': this.show('slots'); return;
       case 'skin': if (active()) this.editSkin(-1); else this.editSkin(0); return;
       case 'cfg': this.back = this.screen; this.show('cfg'); return;
       case 'cfg-ok': this.show(this.back); return;
       case 'aba': this.aba = i; this.render(); return;
       case 'slot':
         if (!slots()[i]) this.editSkin(i);
-        else if (!this.picking) { choose(i); this.hk.play(); }
-        else if (this.armed === 'slot' + i) this.editSkin(i);
-        else { this.armed = 'slot' + i; this.render(); }
+        else { choose(i); this.mapa(); }
         return;
       case 'apagar':
         if (this.armed === 'apagar' + i) { erase(i); this.armed = ''; } else this.armed = 'apagar' + i;
@@ -75,7 +87,7 @@ export class UI {
         if (this.draft[a] === v) return; delete this.draft.preset; this.draft[a] = v; this.hk.changed(); this.marca(); return;
       case 'skin-ok':
         this.hk.pose('correr');
-        if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(); }
+        if (this.target >= 0) { create(this.target, { ...this.draft }); this.hk.play(this.hk.fases()[0]); }
         else { const s = active(); if (s) { s.skin = { ...this.draft }; persist(); } this.show('home'); }
         return;
       case 'mais': case 'menos': { const k = v as 'musica' | 'efeitos'; cfg[k] = Math.max(0, Math.min(5, cfg[k] + (a === 'mais' ? 1 : -1))); break; }
@@ -96,24 +108,24 @@ export class UI {
     t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol;
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
-    if (this.screen === 'end' && !pronta) this.sobe();
+    if (this.screen === 'end' && !pronta) this.sobe(); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
   }
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel();
     }
     return '';
   }
 
   // ——— Menu ———
   private home() {
-    const s = active(), n = slots().filter(Boolean).length;
+    const s = active(), n = slots().filter(Boolean).length, f = proxima(this.hk.fases(), this.p), q = this.soma();
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
-        ${s ? `<button class="tinta" data-a="jogar"><b>Continuar</b><small>${s.record ? `Recorde ${pontos(s.record)}` : this.hk.fase()}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>${this.hk.fase()}</small></button>`}
-        <button class="linha" data-a="novo">Novo jogo</button>
+        ${s ? `<button class="tinta" data-a="continuar"><b>Continuar</b><small>${f ? `Fase ${f.ordem}<br>${f.nome}` : 'Caderno concluído'}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
+        <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
         <button class="linha" data-a="carregar" ${n ? '' : 'disabled'}>Carregar partida<small>${n ? `${n} de 3` : 'nenhuma'}</small></button>
         <button class="linha" data-a="cfg">Ajustes</button>
@@ -152,11 +164,11 @@ export class UI {
   private slotsPanel() {
     const carta = (s: Save | null, i: number) => {
       if (!s) return `<div class="slot"><button class="carta vazia" data-a="slot:${i}"><b>Página em branco</b><small>Começar um jogo aqui</small></button></div>`;
-      const sure = this.armed === 'slot' + i, del = this.armed === 'apagar' + i, ant = s.antigos?.length ? Math.max(...s.antigos.map(a => a.record)) : 0;
-      return `<div class="slot"><button class="carta" data-a="slot:${i}"><canvas data-mini="${chave(s.skin)}" width="200" height="190"></canvas><b>${sure ? 'Substituir?' : `Jogo ${i + 1}`}</b><small>${sure ? 'Toque de novo para confirmar' : `${pontos(s.record)} pontos<br>${s.pct}% da fase · combo ${s.combo}${ant ? `<br><i>recorde antigo ${pontos(ant)}</i>` : ''}`}</small></button>
-        ${this.picking ? '' : `<button class="link ${del ? 'perigosa' : ''}" data-a="apagar:${i}">${del ? 'Apagar mesmo?' : 'Apagar'}</button>`}</div>`;
+      const del = this.armed === 'apagar' + i, ant = s.antigos?.length ? Math.max(...s.antigos.map(a => a.record)) : 0;
+      return `<div class="slot"><button class="carta" data-a="slot:${i}"><canvas data-mini="${chave(s.skin)}" width="200" height="190"></canvas><b>Jogo ${i + 1}</b><small>${(l => `${l.filter(f => s.fases[f.id]?.vitorias).length} de ${l.length} fases · ${(n => `${n} ${n === 1 ? 'estrela' : 'estrelas'}`)(l.reduce((a, f) => a + (s.fases[f.id]?.estrelas ?? 0), 0))}`)(this.hk.fases())}<br>recorde ${pontos(s.record)}${ant ? `<br><i>recorde antigo ${pontos(ant)}</i>` : ''}</small></button>
+        <button class="link ${del ? 'perigosa' : ''}" data-a="apagar:${i}">${del ? 'Apagar mesmo?' : 'Apagar'}</button></div>`;
     };
-    return `<section class="solta larga"><header><button data-a="home">Voltar</button><h2>${this.picking ? 'Qual jogo substituir?' : 'Carregar partida'}</h2><span></span></header><div class="slots">${slots().map(carta).join('')}</div></section>`;
+    return `<section class="solta larga"><header><button data-a="home">Voltar</button><h2>Carregar partida</h2><span></span></header><div class="slots">${slots().map(carta).join('')}</div></section>`;
   }
 
   // ——— Ajustes ———
@@ -175,25 +187,53 @@ export class UI {
 
   // ——— Pausa ———
   private pausePanel() {
-    if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="sair">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
-    return `<section class="solta pausa"><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">Voltar ao menu</button></section>`;
+    if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
+    return `<section class="solta pausa"><small>Fase ${this.hk.atual().ordem} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">Voltar ao mapa</button></section>`;
+  }
+
+  // ——— Campanha ———
+  private mundosPanel() {
+    const m = MUNDOS[0], q = this.soma(), fim = q.feitas === q.n;
+    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span></span></header><div class="cadernos">
+      <button class="caderno" data-a="mundo:${m.id}">${capa(m, fim)}<b>${m.nome}</b><small>${q.feitas} de ${q.n} fases · ${q.estrelas} de ${q.n * 3} estrelas</small></button>
+      <div class="caderno branco">${capa(null)}<b>Em branco</b><small>Ninguém desenhou aqui ainda</small></div></div></div>`;
+  }
+  private mapaPanel() {
+    const l = this.hk.fases(), q = this.soma(), nos = l.map(f => ({ fase: f, aberta: aberta(f.desbloqueio, this.p), feita: this.feita(f), estrelas: this.p[f.id]?.estrelas ?? 0, desafios: this.p[f.id]?.desafios.length ?? 0 })), px = proxima(l, this.p), f = l.find(k => k.id === this.sel);
+    return `<div class="mesa"><header><button data-a="mundos">Cadernos</button><h2>${MUNDOS[0].nome}</h2><span class="total">${estrelas(1, 1, 90)}<b>${q.estrelas}</b>de ${q.n * 3}</span></header><div class="quadro"><div class="mapa">${mapa(nos, px ? l.indexOf(px) : -1)}</div></div></div>${f ? this.detalhe(f) : ''}`;
+  }
+  private detalhe(f: Fase) {
+    const p = this.p[f.id], ok = aberta(f.desbloqueio, this.p), antes = this.hk.fases()[f.ordem - 2];
+    if (!ok) return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe presa"><div>${cadeado()}</div><div><h2>${f.nome}</h2><p>Conclua ${antes ? `<b>${antes.nome}</b>` : 'a fase anterior'} para abrir esta página.</p></div><button data-a="mapa">Voltar</button></section>`;
+    return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe"><div class="rosto"><small>Fase ${f.ordem}</small><h2>${f.nome}</h2><div class="dif">${pontas(f.dificuldade)}<small>${['Fácil', 'Tranquila', 'Média', 'Difícil', 'Muito difícil'][f.dificuldade - 1]} · ${f.distancia} m</small></div>
+        <div class="marcas"><div><b>${p?.pontos ? pontos(p.pontos) : '–'}</b><span>Melhor pontuação</span></div><div><b>${p?.precisao ? p.precisao + '%' : '–'}</b><span>Melhor precisão</span></div></div></div>
+      <div class="metas"><h3>Estrelas</h3><ul>${f.estrelas.map((e, i) => `<li class="${(p?.estrelas ?? 0) > i ? 'on' : ''}">${estrelas((p?.estrelas ?? 0) > i ? 1 : 0, 1, 30 + i)}${descreve(e)}</li>`).join('')}</ul>
+        <h3>Desafios</h3><ul>${f.desafios.map(d => `<li class="${p?.desafios.includes(d.id) ? 'on' : ''}">${visto(!!p?.desafios.includes(d.id))}${d.nome}</li>`).join('')}</ul></div>
+      <footer><button data-a="mapa">Fechar</button><button class="tinta verm" data-a="jogar:${f.id}"><b>Jogar</b></button></footer></section>`;
+  }
+  // Fim do caderno: a capa fecha, a borracha fica para trás, o carimbo bate. Um toque pula para o resultado
+  private cadernoPanel() {
+    const q = this.soma(), t = this.hk.fases().reduce((a, f) => { const p = this.p[f.id]; return p ? { n: a.n + p.partidas, s: a.s + (p.tempo ?? 0), pr: a.pr + (p.precisao ?? 0) } : a; }, { n: 0, s: 0, pr: 0 }), dado = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`;
+    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro"><span class="miolo"></span><span class="frente">${capa(MUNDOS[0])}</span><svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${selo('CADERNO', 'CONCLUÍDO')}</svg></span></button>
+      <section class="saldo"><h2>Ele saiu do papel.</h2><p>${MUNDOS[0].nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">Mas a borracha ainda está na mesa.</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
   }
 
   // ——— Resultado ———
   private endPanel() {
-    const r = this.res!, p = precisao(r.notas, r.erros), venceu = r.tipo === 'win', max = Math.max(1, ...r.notas, r.erros);
-    const barra = (n: string, v: number, c: string) => `<li class="${c}"><span>${n}</span><i style="--v:${v / max}"></i><b>${v}</b></li>`, dado = (n: string, v: string) => `<div><b>${v}</b><span>${n}</span></div>`;
+    const { r, reg, fase, liberou } = this.res!, venceu = !!reg?.concluiu || (!reg && r.fim === 'win'), p = this.p[fase.id], prox = venceu ? this.seguinte() : null, n = venceu ? reg?.estrelas ?? 0 : 0, melhor = p?.estrelas ?? 0;
+    const dado = (n: string, v: string, marca = false) => `<div><b>${v}</b><span>${n}${marca ? ' <em>melhor!</em>' : ''}</span></div>`;
     return `<section class="solta fim ${venceu ? 'venceu' : ''}">
-      <div class="placar"><h2>${venceu ? 'Escapou!' : r.tipo === 'fell' ? 'Caiu!' : 'Apagado!'}</h2><p>${venceu ? 'Fase concluída' : r.motivo || 'A borracha alcançou você'}</p>
-        <strong id="soma">${pontos(r.pontos)}</strong><small>${r.novo ? '' : `Recorde ${pontos(r.recorde)}`}</small>${r.novo ? '<em class="carimbo">Novo recorde</em>' : ''}
-        <div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div></div>
-      <div class="dados"><div class="quatro">${dado('Precisão', p === null ? '–' : p + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.dist)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
-        <ul>${barra('Perfeito', r.notas[3], 'n3')}${barra('Ótimo', r.notas[2], 'n2')}${barra('Bom', r.notas[1], 'n1')}${barra('Erros', r.erros, 'n0')}</ul></div>
-      <footer><button data-a="sair">Menu principal</button><button class="tinta verm" data-a="jogar"><b>Jogar novamente</b><small>ou deslize ↑</small></button></footer></section>`;
+      <div class="placar"><small class="qual">Fase ${fase.ordem} · ${fase.nome}</small><h2>${venceu ? 'Escapou!' : r.fim === 'fell' ? 'Caiu!' : r.fim === 'win' ? 'Quase!' : 'Apagado!'}</h2>${venceu ? `<div class="ganhas">${estrelas(n, 3, 5)}${melhor > n ? `<small>você já tem ${melhor}</small>` : ''}</div>` : `<p>${r.motivo || (r.fim === 'win' ? 'Faltou um objetivo' : 'A borracha alcançou você')}</p>`}
+        <strong id="soma">${pontos(r.pontos)}</strong>${reg?.novo && r.pontos ? '<em class="carimbo">Novo recorde</em>' : `<small>${p?.pontos ? `Recorde ${pontos(p.pontos)}` : ''}</small>`}
+        ${venceu ? (liberou ? `<div class="abriu">${cadeado(true)}<span>Fase ${liberou.ordem} aberta<b>${liberou.nome}</b></span></div>` : '') : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div>`}</div>
+      <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
+        <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
+        <ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul></div>
+      <footer><button data-a="mapa">Mapa</button>${venceu && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? 'mundos' : 'jogar'}"><b>${venceu && fase.final ? 'Ver o caderno' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`;
   }
   // Pontuação subindo até o total. Dá para jogar de novo a qualquer momento, sem esperar.
   private sobe() {
-    const r = this.res!, el = this.tela!.querySelector('#soma')!; if (calmo() || r.pontos < 50) return; const t0 = performance.now(); el.textContent = '0';
+    const r = this.res!.r, el = this.tela!.querySelector('#soma')!; if (calmo() || r.pontos < 50) return; const t0 = performance.now(); el.textContent = '0';
     this.conta = window.setInterval(() => { const u = Math.min(1, (performance.now() - t0 - 120) / 750), k = u <= 0 ? 0 : 1 - (1 - u) ** 3; el.textContent = pontos(r.pontos * k); if (u >= 1) clearInterval(this.conta); }, 33);
   }
 }

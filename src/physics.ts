@@ -86,6 +86,7 @@ export class Player {
   }
   // O salto começa com uma flexão curtinha dos joelhos (50 ms) e só então sai do chão
   private jump(trick: boolean) { this.trick = trick; this.set('prep', .05); }
+  salta() { if (this.st === 'fall' || this.st === 'caught') return; this.move = 'flip'; this.trick = true; this.launch(); }
   private launch() {
     this.vy = this.move === 'wallrun' ? 430 : TUNE.jump; // na corrida de parede o pulo é baixo: quem sobe são as pernas
     const n = this.lv.floors[this.fi + 1];
