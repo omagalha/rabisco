@@ -1,8 +1,9 @@
 import { PADRAO, type Skin } from './skins';
 import { migra, ESQUEMA, type Dados } from './migra';
 import type { SemFim } from './infinito/registro';
+import type { EstadoConquistas } from './conquistas/tipos';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim } // semFim só existe depois da primeira corrida do modo sem fim
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; conquistas?: EstadoConquistas } // semFim só existe depois da primeira corrida do modo sem fim; conquistas, depois da primeira avaliação
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean }
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }

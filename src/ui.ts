@@ -11,11 +11,13 @@ import { FAIXAS } from './infinito/faixas';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
 import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
+import type { Album } from './album';
+import { saldoAlbum } from './premia';
 
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album';
 export type Pose = 'correr' | 'saltar' | 'parar';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null } // liberou, caderno = o que acabou de abrir
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number }
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -33,7 +35,7 @@ export class UI {
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
   get skin(): Skin { return this.screen === 'skin' ? this.draft : active()?.skin ?? this.draft; }
@@ -55,13 +57,21 @@ export class UI {
     if (!ABERTAS[m]) { if (this.espera) return; this.espera = m; this.falhou = ''; const onde = this.screen; this.render(); const ok = await this.hk.abre(m); this.espera = ''; if (!ok) { this.falhou = m; if (this.screen === onde) { if (onde === 'mundos') this.render(); else this.show('mundos'); } return; } if (this.screen !== onde) return; }
     this.falhou = ''; this.mundo = m; faz();
   }
+  // O álbum e as ilustrações só baixam quando alguém abre. id = a figurinha que o aviso mostrou
+  private album: Album | null = null; private semAlbum = false;
+  async abreAlbum(id = '') {
+    const onde = this.screen; if (!this.album) { try { const m = await import('./album'); this.album ??= new m.Album(active, persist, () => { if (this.screen === 'album') this.render(); }); } catch { this.semAlbum = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    this.semAlbum = false; this.album.entra(id); if (onde === 'end' || onde === 'fimsf') this.hk.quit('album'); else this.show('album');
+  }
+  // Passar o dedo de lado vira a página do álbum
+  arrasta(d: number) { if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
   atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
     const velha = this.tela, antes = this.screen; this.screen = s; this.armed = ''; this.tutMsg = false; this.tela = null; clearInterval(this.conta);
     if (velha) { velha.classList.add('sai'); velha.inert = true; if (!s) velha.remove(); else setTimeout(() => velha.remove(), 260); }
-    this.el.hidden = !s; if (!s) return; const t = this.tela = document.createElement('div'); t.className = 'tela'; t.dataset.s = s; t.dataset.de = antes; this.el.prepend(t); this.render();
+    this.hk.mudou(s); this.el.hidden = !s; if (!s) return; const t = this.tela = document.createElement('div'); t.className = 'tela'; t.dataset.s = s; t.dataset.de = antes; this.el.prepend(t); this.render();
   }
   private mapa() { this.sel = ''; const l = this.lista, a = proxima(l, this.p), i = a ? l.indexOf(a) : l.findIndex(f => f.id === this.hk.atual().id); this.folha = Math.max(0, Math.floor(i / POR_FOLHA)); this.show('mapa'); }
   private garante() { if (this.hk.atual().mundo !== 'laboratorio' && !active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
@@ -71,6 +81,7 @@ export class UI {
     const i = +v;
     switch (a) {
       case 'semfim': if (this.screen === 'fimsf' || this.screen === 'pause') this.hk.quit('semfim'); else this.show('semfim'); this.hk.preparaSemFim(); return;
+      case 'album': void this.abreAlbum(v); return;
       case 'correr': this.garanteLivre(); this.livre = true; this.hk.semFim(); return;
       case 'encerrar': this.hk.encerra(); return;
       case 'comecar': this.livre = false; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
@@ -93,7 +104,7 @@ export class UI {
       case 'aba': this.aba = i; this.render(); return;
       case 'slot':
         if (!slots()[i]) this.editSkin(i);
-        else { choose(i); void this.vai(mundoAtual(this.p).id, () => this.mapa()); }
+        else { choose(i); this.hk.abriu(); void this.vai(mundoAtual(this.p).id, () => this.mapa()); }
         return;
       case 'apagar':
         if (this.armed === 'apagar' + i) { erase(i); this.armed = ''; } else this.armed = 'apagar' + i;
@@ -132,22 +143,22 @@ export class UI {
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? '';
     }
     return '';
   }
 
   // ——— Menu ———
   private home() {
-    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n;
+    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s);
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
         <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
-        <button class="linha" data-a="carregar" ${n ? '' : 'disabled'}>Carregar partida<small>${n ? `${n} de 3` : 'nenhuma'}</small></button>
-        <button class="linha" data-a="cfg">Ajustes</button>
+        <button class="linha" data-a="album">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}<small>${this.semAlbum ? 'sem conexão, tente de novo' : `${al.obtidas} de ${al.total} figurinhas`}</small></button>
+        <div class="meia"><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas<small>${n ? `${n} de 3` : 'nenhuma'}</small></button><button class="linha" data-a="cfg">Ajustes</button></div>
       </nav><p class="versao">versão ${__VERSAO__}</p>`;
   }
 

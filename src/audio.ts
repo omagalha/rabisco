@@ -1,12 +1,13 @@
 // Som: efeitos em amostras WAV (public/sfx) e trilha gerada por código, cada um com seu volume.
 let abafa: BiquadFilterNode, ac: AudioContext | null = null, fx: GainNode, bus: DynamicsCompressorNode, mus: GainNode, noise: AudioBuffer, step = 0, nextT = 0;
 const vol = { musica: .28, efeitos: .43 };
-// Ganho de cada amostra e intervalo mínimo, em segundos, entre duas iguais. 'achievement' está na pasta, reservado para as conquistas.
+// Ganho de cada amostra e intervalo mínimo, em segundos, entre duas iguais.
 const MIX = {
   footstep_01: [.5, .05], footstep_02: [.47, .05], footstep_03: [.39, .05], jump: [.42, .1], land_soft: [.42, .1], land_heavy: [.72, .15], front_flip: [.55, .2],
   vault: [.55, .15], wall_run: [.6, .2], wall_climb: [.6, .2], slide: [.6, .15], roll: [.52, .2], wall_hit: [.8, .2], obstacle_hit: [.7, .12], stumble: [.42, .25], fall: [.62, .3],
   perfect: [.42, .08], flow_ritmo: [.55, .3], flow_impulso: [.55, .3], flow_ativo: [.55, .3], flow_max: [.68, .5], combo_break: [.48, .3],
   eraser_chase: [1, 0], eraser_rub: [1, .5], eraser_near: [.5, .8], player_erased: [.72, 1], defeat: [.46, 1], victory: [.62, 1],
+  achievement: [.42, .4],
   ui_click: [.7, .04], ui_confirm: [.62, .08], ui_back: [.75, .08], page_turn: [.6, .15],
   // Pacote V3: as peças e os mundos dos Cadernos 2 e 3
   mola_comprime: [.32, .1], mola_solta_01: [.4, .1], mola_solta_02: [.42, .1], pagina_dobra_01: [.52, .15], pagina_dobra_02: [.66, .15], regua_desliza: [.32, .1], regua_para: [.55, .1], lapis_rola: [.5, 0],
@@ -122,6 +123,7 @@ export const sfx = {
   calaConclusao: () => { solta(final_, .08); final_ = null; },
   recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
   vitoria: () => { tocar('victory'); },
+  conquista: (forca: number) => { tocar('achievement', forca); },
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.
 export function perseguir(perigo: number) {

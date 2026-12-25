@@ -101,7 +101,10 @@ Um modo é um objeto `Modo`: `prepara` (carrega ou gera a pista), `encerra` (fim
 
 O infinito ainda vai precisar que `Level` cresça durante a corrida (hoje a pista é montada inteira) e que o desenho do chão acompanhe.
 
-## Conquistas (preparado, não implementado)
+## Conquistas
+Feitas na etapa 19: veja `etapa-19-album.md`. São avaliadas no fim da corrida, com o resultado e o jogo salvo.
+
+### Acontecimentos
 O motor chama `avisa(ato)` e quem quiser usa `ouvir(fn)`:
 
 | Ato | Quando |
@@ -111,8 +114,6 @@ O motor chama `avisa(ato)` e quem quiser usa `ouvir(fn)`:
 | `flow` | sobe de estágio (4 = Flow Máximo) |
 | `colisao`, `escorregou`, `agarrou`, `resgate` | batida, saiu da borda, segurou, subiu de volta |
 | `critico`, `fuga` | borracha encostou, escapou do bote |
-
-Um catálogo de conquistas pode ser uma lista de `{ id, nome, oculta, quando }` avaliada num único `ouvir()`, mais os totais em `Save.total`. Nenhum sistema da corrida precisa mudar. "Noob", por exemplo, é um `fim` que não seja `win` com `tempo` baixo.
 
 ## Salvamento
 `localStorage`, chaves `rabisco.saves` (três jogos) e `rabisco.cfg` (ajustes). Cada jogo tem:
