@@ -22,7 +22,7 @@ export const PRIMEIRA: Fase = CADERNO_1[0];
 export async function buscaFase(id: string): Promise<Fase | null> { for (const m of MUNDOS) if (id.startsWith(m.id + '-')) { const f = (await abreMundo(m.id)).find(q => q.id === id); if (f) return f; } return null; }
 export const todasAsFases = async () => (await Promise.all(MUNDOS.map(m => m.fases()))).flat(); // só para ferramentas: baixa tudo
 // Traduz uma fase para o que o motor entende
-export const pista = (f: Fase): Pista => ({ percurso: expande(f.percurso), temas: f.temas.map(t => TEMAS[t].indice), velocidade: f.velocidade, borracha: f.borracha, bilhetes: f.bilhetes, final: f.final, estilo: mundoDe(f.mundo)?.estilo });
+export const pista = (f: Fase): Pista => ({ percurso: expande(f.percurso), temas: f.temas.map(t => TEMAS[t].indice), velocidade: f.velocidade, borracha: f.borracha, bilhetes: f.bilhetes, desenhista: f.desenhista, final: f.final, estilo: mundoDe(f.mundo)?.estilo });
 // Um requisito é sempre calculado, nunca salvo: mudar a regra vale na hora para todos
 const feita = (id: string, p: Progresso) => (p[id]?.vitorias ?? 0) > 0;
 export const aberta = (req: readonly Requisito[], p: Progresso) => TUDO_ABERTO || req.every(r => 'fase' in r ? feita(r.fase, p) && (p[r.fase]?.estrelas ?? 0) >= (r.estrelas ?? 0) : 'concluir' in r ? !!mundoDe(r.mundo)?.lista.every(id => feita(id, p)) : Object.entries(p).reduce((a, [id, q]) => a + (id.startsWith(r.mundo + '-') ? q.estrelas : 0), 0) >= r.estrelas);

@@ -35,6 +35,12 @@ export const CORRIDA_DO_DIA: Modo = {
   prepara(p, s) { if (!p.data) throw new Error('a Corrida do Dia precisa de uma data'); const r = receita(p.data, p.extra); return { modo: this, fase: null, semente: r.semente, dia: p.data, pista: pistaDoDia(r), aula: !s?.tut }; },
   registra: () => null,
 };
+// Prólogo da história: um percurso curto para aprender correndo. Não guarda nada, não rende nada e a borracha assusta mas não alcança
+export const PROLOGO: Modo = {
+  id: 'prologo', nome: 'O Primeiro Traço',
+  prepara(p) { const volta = p.extra === 'buraco', fim = 'g150 860 b 560 h 620 h 500 b 470 h 520 b 480 h 1300'; return { modo: this, fase: null, aula: true, ensaio: true, pista: { percurso: volta ? `900 ${fim}` : `1250 h 1000 b 960 h 820 b 760 h 640 h 760 ${fim}`, temas: [0], borracha: { longe: 300, erro: 80, repetido: 10, minimo: 64, aviso: 1e9 }, bilhetes: volta ? [[4, 'de novo, sem pressa']] : [[34, 'aqui era o lugar dele'], [150, 'ela vem por trás']] } }; }, // caiu no buraco? volta pouco antes dele
+  registra: () => null,
+};
 export const CAMPANHA: Modo = {
   id: 'campanha', nome: 'Campanha',
   prepara(p, s) { if (!p.fase) throw new Error('a campanha precisa de uma fase'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: !!p.fase.tutorial && !s?.tut }; },

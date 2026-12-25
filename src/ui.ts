@@ -19,6 +19,7 @@ import type { Pose, Vitrine } from './vitrine';
 import { personagens, vestido, recebeItens } from './estojo';
 import { trazPintor } from './cosmeticos/pintor';
 import type { MeuCaderno } from './meu-caderno';
+import { porVer } from './historia/roteiro';
 import { saldoDe, type Recibo } from './paga';
 import { emDia, faltamHoje } from './desafia';
 import { sfx } from './audio';
@@ -28,7 +29,7 @@ import { desafio, type Saldo } from './desafios/motor';
 export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine';
 export type { Pose } from './vitrine';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void }
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean } }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -85,7 +86,7 @@ export class UI {
   // Meu Caderno também só baixa quando alguém abre
   private meu: MeuCaderno | null = null; private semMeu = false;
   async abrePerfil() {
-    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
   }
   // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa
@@ -122,6 +123,7 @@ export class UI {
       case 'desafios': void this.abreAgenda(v as Aba || undefined); return;
       case 'correr-dia': this.garanteLivre(); this.que = 'dia'; this.hk.dia(); return;
       case 'nada': return;
+      case 'pula-prologo': this.hk.historia.pula(); return;
       case 'aba-lab': this.abaLab = i; this.render(); return;
       case 'perfil': void this.abrePerfil(); return;
       case 'acerto-ok': { const e = active()?.economia; if (e?.acerto) { e.acerto.visto = true; persist(); } this.show('home'); return; }
@@ -199,7 +201,7 @@ export class UI {
     const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s), h = s ? faltamHoje(s) : null;
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
-        ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
+        ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>O Primeiro<br>Traço</small></button>`}
         <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="semfim">Sem Última Página<small>${s?.semFim?.partidas ? `${pontos(s.semFim.distancia)} m` : 'novo'}</small></button>
@@ -210,7 +212,7 @@ export class UI {
 
   // Crachá no pé da página: nível, título e Grafite. Abre o Meu Caderno
   private etiqueta(s: Save | null) {
-    const q = saldoDe(s); if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno</b><small>${this.semMeu ? 'sem conexão, tente de novo' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
+    const q = saldoDe(s); if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno${porVer(s) ? '<i class="ponto" role="img" aria-label="cenas novas no Diário"></i>' : ''}</b><small>${this.semMeu ? 'sem conexão, tente de novo' : porVer(s) ? 'há cenas no Diário' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
   }
   // Acerto de contas: de onde veio cada recompensa por progresso anterior à economia
   private acertoPanel() {
@@ -290,6 +292,7 @@ export class UI {
   private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
+    if (this.hk.historia.noPrologo()) return `<section class="solta pausa"><small>Prólogo</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="pula-prologo">Pular o prólogo</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="sair">Voltar ao menu</button></section>`;
     if (this.que === 'semfim') return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
     if (this.que === 'dia') return `<section class="solta pausa"><small>Corrida do Dia</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="desafios:corrida">Voltar aos desafios</button></section>`;
     if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;

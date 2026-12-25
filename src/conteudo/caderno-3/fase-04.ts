@@ -10,6 +10,7 @@ export const FASE_04: Fase = {
     'h 940', // recuperação
     'P 560 h 390 p 400 l 440 g170 210 g170 460 j 440 t 400 p 410 b 400 w160 420 l 460 g180 440 d220 620 p 420 k 580', // clímax
   ].join(' '),
+  desenhista: [216, 'Ainda posso corrigir isso.'],
   bilhetes: [
     [4, 'isto não estava no roteiro'],
     [152, 'ele continua escapando'],

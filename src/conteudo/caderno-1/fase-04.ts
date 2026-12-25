@@ -11,6 +11,7 @@ export const FASE_04: Fase = {
     'w140 420 w120 440 b 420 g160 440 d230 600',               // duas paredes coladas
     'b 400 w160 400 b 400 g170 420 w150 390 k 380 b 380 d260 600 g160 520', // desafio final: não há duas iguais em seguida
   ].join(' '),
+  desenhista: [138, 'Volte para onde foi desenhado.'],
   bilhetes: [[4, 'ela já sabe onde você está'], [89, 'sobe, sobe, sobe'], [154, 'dá para ouvir o papel gastando'], [272, 'não era para ele sair do lugar']],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 82 }], [{ tipo: 'precisao', min: 92 }, { tipo: 'sem-erros' }]],
   desafios: [

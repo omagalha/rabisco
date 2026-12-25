@@ -113,11 +113,16 @@ export class Renderer {
   }
 
   // Anotação solta na página: alguém escreveu, e não foi o Rabisco
-  private bilhete(q: { x: number; y: number; s: string }, t: Theme, estilo = 0) { // ~palavra~ sai riscada; na prancha é uma tira de fita, no gibi uma legenda
+  private bilhete(q: { x: number; y: number; s: string; d?: boolean }, t: Theme, estilo = 0) { if (q.d) { this.recado(q, t, estilo); return; } // ~palavra~ sai riscada; na prancha é uma tira de fita, no gibi uma legenda
     const g = this.g, risco = q.s.includes('~'), s = risco ? q.s.replace(/~/g, '') : q.s; g.save(); g.translate(q.x, -q.y - 224); g.rotate(-.035); g.font = "27px 'Caveat Brush'"; g.textAlign = 'left';
     if (estilo) { const l = g.measureText(s).width, r = estilo !== 2; if (r) g.translate(0, -8); g.fillStyle = ['', '#dfe8ec', '#ffe594', '#fffdf6', '#ecd9b6'][estilo]; g.strokeStyle = r ? t.paper : t.ink; g.lineWidth = r ? 0 : 3.4; g.beginPath(); g.moveTo(-16, -27); g.lineTo(l + 16, -29); if (r) for (let i = 1; i < 5; i++) g.lineTo(l + 16 + (i & 1 ? -5 : 0), -29 + i * 10); else g.lineTo(l + 15, 13); g.lineTo(l + 16, 13); g.lineTo(-15, 14); if (r) for (let i = 1; i < 4; i++) g.lineTo(-15 + (i & 1 ? 5 : 0), 14 - i * 10); g.closePath(); g.fill(); if (!r) g.stroke(); t = { ...t, ink: '#17131c', accent: '#d6322c' }; }
     else { g.lineWidth = 7; g.strokeStyle = t.paper; g.strokeText(s, 0, 0); } g.globalAlpha = estilo ? .92 : .72; g.fillStyle = t.ink; g.fillText(s, 0, 0); g.globalAlpha = .8; g.strokeStyle = t.accent; g.lineWidth = 2.4; const w = s.length * 10.4; g.beginPath(); if (!estilo) { g.moveTo(-2, 9); g.quadraticCurveTo(w * .5, 4, w, 8); }
     if (risco) { const [a, m] = q.s.split('~'), x = g.measureText(a).width, l = g.measureText(m).width; for (const d of [0, 6]) { g.moveTo(x - 4, -5 - d); g.lineTo(x + l + 5, -13 + d); } } g.stroke(); g.restore();
+  }
+  // Recado do Desenhista: lápis vermelho apertado, sublinhado duas vezes. Fora do papel quadriculado, numa tira branca
+  private recado(q: { x: number; y: number; s: string }, t: Theme, estilo: number) {
+    const g = this.g; g.save(); g.translate(q.x, -q.y - 226); g.rotate(-.05); g.font = "31px 'Caveat Brush'"; g.textAlign = 'left'; const l = g.measureText(q.s).width; if (estilo || t.f) { g.fillStyle = '#fffdf6'; g.strokeStyle = '#17131c'; g.lineWidth = 3; g.beginPath(); g.moveTo(-18, -32); g.lineTo(l + 18, -34); g.lineTo(l + 14, -10); g.lineTo(l + 19, 20); g.lineTo(-16, 21); g.lineTo(-13, -6); g.closePath(); g.fill(); g.stroke(); } else { g.lineWidth = 8; g.strokeStyle = t.paper; g.strokeText(q.s, 0, 0); }
+    g.fillStyle = g.strokeStyle = '#b3261e'; g.fillText(q.s, 0, 0); g.lineWidth = 2.6; g.beginPath(); g.moveTo(-3, 8); g.quadraticCurveTo(l * .5, 4, l, 9); g.moveTo(l * .1, 14); g.quadraticCurveTo(l * .5, 10, l * .82, 14); g.stroke(); g.restore();
   }
   // Chegada: um lápis fincado no chão com um lenço vermelho amarrado. Na última fase, a folha acaba logo depois e aparece a mesa
   private chegada(gm: Game, lv: Level, t: Theme, top: number, bot: number) {
@@ -398,7 +403,7 @@ export class Renderer {
     g.stroke(); g.restore(); g.globalAlpha = 1;
   }
   private papeis: CanvasPattern[] = [];
-  private papel(i: number, t: Theme) {
+  papel(i: number, t: Theme = THEMES[i]) {
     if (this.papeis[i]) return this.papeis[i]; const c = document.createElement('canvas'), g = c.getContext('2d')!, k = 4;
     if (t.f === 2) { const d = this.dots[i] ??= this.halftone(t, i === 4); c.width = d.width; c.height = d.height; g.fillStyle = t.paper; g.fillRect(0, 0, c.width, c.height); g.drawImage(d, 0, 0); }
     else if (t.f > 2) { c.width = c.height = 720; g.scale(1.5, 1.5); trama(g, t); }

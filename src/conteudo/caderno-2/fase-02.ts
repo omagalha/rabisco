@@ -10,6 +10,7 @@ export const FASE_02: Fase = {
     'h 940', // recuperação
     'm300 440 h 420 m340 440 b 440 g170 460 m300 440 t 420 g170 210 g160 480 d340 620 m420 720', // clímax: a última é a mais alta de todas
   ].join(' '),
+  desenhista: [180, 'Esse traço não estava previsto.'],
   bilhetes: [
     [4, 'medida máxima: até aqui'],
     [96, '~altura~ não importa'],

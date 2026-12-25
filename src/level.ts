@@ -9,10 +9,11 @@ export type { Kind };
 // Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number; papel?: boolean; rampa?: boolean } // papel cede depois do contato; rampa sobe até a borda
 export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId; pista?: number; fundo?: number }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number; corrida?: boolean } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
+export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string; d?: boolean }[]; // d = escrito pelo Desenhista
+  final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number; corrida?: boolean } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
 export interface Marca { x: number; y: number; s: string; recorde: boolean } // aviso de distância no caminho, ou o recorde do jogador
 // O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
-export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean; estilo?: number; fonte?: Fonte; pronta?: () => Level } // pronta: pista finita que outro módulo já montou (a Corrida do Dia)
+export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; desenhista?: readonly [number, string]; final?: boolean; estilo?: number; fonte?: Fonte; pronta?: () => Level } // pronta: pista finita que outro módulo já montou (a Corrida do Dia)
 
 const POR_SINAL = new Map(TIPOS.map(t => [t.sinal, t]));
 export const pecas = (percurso: string) => percurso.trim().split(/\s+/);
@@ -53,7 +54,7 @@ export interface Fonte { alimenta(m: Montador, base: number): void; vive?(metros
 export function buildLevel(pista: Pista): Level {
   if (pista.pronta) return pista.pronta();
   const m = new Montador(), lv = m.lv; m.poe(pista.percurso); lv.end = m.x; lv.floors[lv.floors.length - 1].x1 = m.x + 3000; lv.final = !!pista.final; lv.estilo = pista.estilo ?? 0;
-  const chao = (q: number) => lv.floors.reduce((a, f) => f.x0 <= q ? f.y : a, 0); lv.bilhetes = (pista.bilhetes ?? []).map(([n, s]) => ({ x: n * 60, y: chao(n * 60), s }));
+  const chao = (q: number) => lv.floors.reduce((a, f) => f.x0 <= q ? f.y : a, 0); lv.bilhetes = (pista.bilhetes ?? []).map(([n, s]) => ({ x: n * 60, y: chao(n * 60), s })); if (pista.desenhista) { const [n, s] = pista.desenhista; lv.bilhetes.push({ x: n * 60, y: chao(n * 60), s, d: true }); lv.bilhetes.sort((a, b) => a.x - b.x); }
   lv.temas = lv.pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)); return lv;
 }
 

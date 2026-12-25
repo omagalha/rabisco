@@ -15,6 +15,7 @@ export interface Fase {
   borracha?: Partial<Borracha> | false; // só o que muda em relação a regras.ts; false = sem perseguição
   trilha?: TrilhaId;
   bilhetes?: readonly (readonly [metro: number, texto: string])[]; // anotações soltas na página, em metros
+  desenhista?: readonly [metro: number, texto: string]; // recado do Desenhista, em lápis vermelho. Só aparece no papel: não muda a corrida
   final?: boolean;                     // última do mundo: na chegada, o caderno fecha
   objetivos: readonly Condicao[];      // obrigatórios: sem todos, a fase não conta como concluída
   estrelas: readonly [Condicao[], Condicao[], Condicao[]]; // cada estrela tem as próprias condições

@@ -11,17 +11,27 @@ const BILHETES: Bilhete[] = [
   { id: 'rolar', txt: 'Queda alta? Deslize ↓ no ar para rolar.', quando: g => g.p.nextObs()?.kind === 'd' && g.p.timeTo(g.p.nextObs()!) < 1.6 },
   { id: 'fim', txt: 'É isso. Não deixe a borracha te alcançar!', quando: g => g.tutDone },
 ];
+// O prólogo ensina só o começo; o resto fica para a fase 1
+export const DO_PROLOGO: readonly Bilhete[] = [
+  { id: 'corre', txt: 'Corra. Ela vem logo atrás.', quando: g => g.tempo > .4 },
+  { id: 'cima', txt: 'Deslize ↑ para saltar.', quando: g => g.espera === 'up' },
+  { id: 'baixo', txt: 'Deslize ↓ para passar por baixo.', quando: g => g.espera === 'down' },
+  { id: 'erro', txt: 'Errou, ela chega perto. Acerte o próximo e ela recua.', quando: g => g.errors > 0 },
+  { id: 'nota', txt: 'Quanto mais em cima da hora, melhor o salto.', quando: g => g.notas[1] + g.notas[2] + g.notas[3] > 2 },
+  { id: 'segue', txt: 'Cada erro deixa a borracha mais perto.', quando: g => g.notas[1] + g.notas[2] + g.notas[3] > 6 },
+];
 export class Tutorial {
   private vistos = new Set<string>(); private t = 0; private atual = ''; ativo = false; private setas = '';
   constructor(private el: HTMLElement, private seta: HTMLElement) {}
-  comeca(sim: boolean) { this.ativo = sim; this.vistos.clear(); this.t = 0; this.some(); this.aponta(''); }
+  private lista: readonly Bilhete[] = BILHETES;
+  comeca(sim: boolean, lista: readonly Bilhete[] = BILHETES) { this.lista = lista; this.ativo = sim; this.vistos.clear(); this.t = 0; this.some(); this.aponta(''); }
   private some() { this.atual = ''; this.el.classList.remove('on'); }
   private aponta(d: string) { if (d !== this.setas) { this.setas = d; this.seta.className = d; } }
   // Devolve true quando o último bilhete já foi lido
   update(g: Game, dt: number) {
     if (!this.ativo) return false; if (g.over) { this.some(); this.aponta(''); return false; } this.aponta(g.espera); this.t -= dt;
     if (this.atual && this.t <= 0) { const fim = this.atual === 'fim'; this.some(); this.t = .35; if (fim) { this.ativo = false; return true; } }
-    if (!this.atual && this.t <= 0) { const b = BILHETES.find(q => !this.vistos.has(q.id) && q.quando(g)); if (b) { this.vistos.add(b.id); if (b.id === 'erro' || b.id === 'parede') this.vistos.add(b.id); this.atual = b.id; this.t = 2.7; this.el.firstElementChild!.textContent = b.txt; this.el.classList.add('on'); } }
+    if (!this.atual && this.t <= 0) { const b = this.lista.find(q => !this.vistos.has(q.id) && q.quando(g)); if (b) { this.vistos.add(b.id); if (b.id === 'erro' || b.id === 'parede') this.vistos.add(b.id); this.atual = b.id; this.t = 2.7; this.el.firstElementChild!.textContent = b.txt; this.el.classList.add('on'); } }
     return false;
   }
 }

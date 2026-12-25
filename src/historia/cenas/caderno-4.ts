@@ -1,0 +1,24 @@
+import { POSES as P, aviao, borracha, corrida, dobra, entre, esqueleto, gesto, prende, respira, suave } from '../atores';
+import type { Cena, Pincel } from '../palco';
+// Caderno 4, novos caminhos: Dobra ensina que duas margens podem se tocar. É a ideia da Supercorrida, que estreia logo depois
+const vao = (p: Pincel, x0: number, x1: number, fundo = 1) => { const g = p.g; if (x1 - x0 < 1) return; g.save(); g.fillStyle = '#2b3350'; g.globalAlpha = fundo; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x1, 0); g.lineTo(x1 - 6, p.base + 10); g.lineTo(x0 + 6, p.base + 10); g.fill(); g.globalAlpha = 1; g.strokeStyle = p.tinta; g.lineWidth = 3.6; for (const [x, s] of [[x0, 1], [x1, -1]]) { g.beginPath(); g.moveTo(x, 0); for (let y = 0, i = 0; y < p.base + 20; y += 20, i++) g.lineTo(x + s * (i & 1 ? 7 : 1), y); g.stroke(); } g.restore(); };
+const CAM = { x: 20, y: 80, z: 1.24 };
+// d = quanto a folha está dobrada: 0 aberta, 1 com as margens encostadas
+const folha = (p: Pincel, d: number) => { const m = entre(120, 3, d); vao(p, -m + 20, m + 20); p.chao(p.esq, -m + 20); p.chao(m + 20, p.dir); if (d > .02) { const g = p.g, h = 74 * d; g.save(); g.fillStyle = '#fffdf6'; g.strokeStyle = p.tinta; g.lineWidth = 3.2; g.beginPath(); g.moveTo(20 - m, 2); g.lineTo(20, h + 6); g.lineTo(20 + m, 2); if (m > 8) { g.fill(); g.stroke(); } g.setLineDash([7, 6]); g.globalAlpha = .6; g.beginPath(); g.moveTo(20, 4); g.lineTo(20, p.topo); g.stroke(); g.restore(); } return m; };
+const eu = (p: Pincel, m: number, pose: Parameters<typeof respira>[0], lado = 1) => p.eu(esqueleto(-m - 34, 0, respira(pose, p.T), lado));
+export const DOBRA: Cena = {
+  id: 'c4-dobra', tema: 5, capa: [2, 1.5],
+  quadros: [
+    { dura: 2.3, entra: 'papel', camera: [{ x: -80, y: 80, z: 1.24 }, CAM], sons: [[1.2, 'mystery_discovery', .8], [1.4, 'page_fold']], desenha(p, t) { const m = folha(p, 0); dobra(p.g, 214, 0, p.T, { abre: suave(t, 1.3, 1.9), pisca: t < 2 }); p.eu(esqueleto(entre(-460, -m - 34, 1 - (1 - prende(t / 1)) ** 2), 0, t < .9 ? corrida(t * 16, 1 - .5 * t) : respira(gesto(t, [.9, P.recua], [1.4, P.recua], [1.8, P.espia]), t)), t < .9 ? 1.4 : .35); } },
+    { dura: 1, camera: CAM, fala: { quem: 'dobra', texto: 'c4-dobra.1', x: 200, y: 98, em: .25, espera: true }, desenha(p, t) { const m = folha(p, 0); dobra(p.g, 214, 0, p.T, { pisca: t % 3.2 > 3.05 }); eu(p, m, gesto(t, [0, P.espia], [.6, P.pe], [1.6, P.hesita])); } },
+    { dura: 2.3, camera: CAM, sons: [[.35, 'page_fold'], [1, 'page_fold', 1.2]], fala: { quem: 'dobra', texto: 'c4-dobra.2', x: 150, y: 112, em: 1.2, espera: true }, desenha(p, t) { const d = suave(t, .3, 1.2), m = folha(p, d); dobra(p.g, 94 + m, 0, p.T, { ergue: Math.sin(prende(t / .8) * Math.PI), pisca: t % 3.2 > 3.05 }); eu(p, m, gesto(t, [0, P.hesita], [.7, P.recua], [1.6, P.alcanca])); } }, // as duas margens se encostam
+    { dura: 2.1, camera: [CAM, { x: 60, y: 80, z: 1.2 }], sons: [[.2, 'page_fold', .8], [1.1, 'story_transition', .8]], desenha(p, t) { const d = 1 - suave(t, .15, .75), m = folha(p, d); dobra(p.g, 94 + m, 0, p.T, { pisca: t > 1.7 }); if (t < 1.05) eu(p, m, gesto(t, [0, P.alcanca], [.6, P.pe], [1.05, P.larga])); else { const u = prende((t - 1.05) / 1); p.eu(esqueleto(-154 - 260 * Math.sin(prende(u) * Math.PI * .5), 0, corrida(t * 16), -1), 1.2); } } }, // toma distância para correr
+  ],
+};
+export const FIM_4: Cena = {
+  id: 'c4-fim', tema: 5, capa: [0, 1.4],
+  quadros: [
+    { dura: 1, entra: 'papel', camera: { x: 70, y: 96, z: 1.16 }, sons: [[.3, 'page_fold']], fala: { quem: 'dobra', texto: 'c4-fim.1', x: -96, y: 100, em: .6, espera: true }, desenha(p, t) { vao(p, 150, p.dir + 20); p.chao(p.esq, 150); dobra(p.g, -112, 0, p.T, { olha: 1, pisca: t % 3.2 > 3.05 }); aviao(p.g, 74, 22 + 2 * Math.sin(p.T * 2), 4, 1.25); p.eu(esqueleto(70, 30 + 2 * Math.sin(p.T * 2), respira(gesto(t, [0, P.agacha], [.6, P.pe], [1.1, P.espia]), t), t < 1.4 ? -1 : 1), .5); } },
+    { dura: 3.6, camera: [{ x: 70, y: 96, z: 1.16 }, { x: 210, y: 112, z: .92 }], sons: [[.15, 'story_transition']], fala: { quem: 'narrador', texto: 'c4-fim.2', em: 1.5 }, desenha(p, t) { vao(p, 150, 760); p.chao(p.esq, 150); p.chao(760, p.dir + 900); const u = prende(t / 3.6), x = 74 + 520 * u * (.4 + .6 * u), y = 22 + 190 * u - 20 * Math.sin(u * 6), k = 1.25 - .85 * u; dobra(p.g, -112 + 190 * suave(t, .4, 1.4), 0, p.T, { olha: 1, ergue: t > 1.6 ? .5 + .5 * Math.sin(t * 7) : 0 }); borracha(p.g, p.kit.borracha(3), entre(-560, -330, suave(t, 1.4, 2.4)), 70, 9 - 20 * suave(t, 2.4, 3)); const g = p.g; g.save(); g.strokeStyle = p.tema.soft; g.lineWidth = 3; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(80, -24); g.quadraticCurveTo((80 + x) / 2, -20, x - 60 * k, -y); g.stroke(); g.restore(); aviao(g, x, y, 12 + 6 * Math.sin(t * 2), k); g.save(); g.translate(x, -y); g.scale(k / 1.25, k / 1.25); g.translate(-x, y); p.eu(esqueleto(x - 4, y + 6, P.agacha), 1.6); g.restore(); } },
+  ],
+};

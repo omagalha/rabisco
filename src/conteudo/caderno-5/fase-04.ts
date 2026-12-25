@@ -13,6 +13,7 @@ export const FASE_04: Fase = {
     'P 460 p 420 h 400 l 450 [ 420 b 430 k 450 ] 410 b 420 g190 620', // clímax: o papel cede, e a pista vem logo depois
     's640 1200 h 460 b 640', // o maior precipício do jogo
   ].join(' '),
+  desenhista: [330, 'O seu não deveria ser correr.'],
   bilhetes: [
     [4, '→ → → ou nada'],
     [238, 'quem para, cai'],

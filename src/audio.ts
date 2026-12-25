@@ -15,6 +15,8 @@ const MIX = {
   mola_comprime: [.32, .1], mola_solta_01: [.4, .1], mola_solta_02: [.42, .1], pagina_dobra_01: [.52, .15], pagina_dobra_02: [.66, .15], regua_desliza: [.32, .1], regua_para: [.55, .1], lapis_rola: [.5, 0],
   impacto_tecnico: [.46, .08], impacto_gibi_01: [.4, .08], impacto_gibi_02: [.39, .08], impacto_gibi_03: [.38, .08], virada_prancha: [.33, .15], virada_quadro: [.44, .15], fim_prancha: [.5, 1], fim_gibi: [.8, 1],
   virada_dobra: [.42, .15], impacto_dobra: [.4, .08], fim_dobras: [.6, 1], virada_rasgo: [.46, .15], impacto_rasgo: [.4, .08], fim_rasgada: [.7, 1],
+  // História (etapa 24): gravações por fazer, com som provisório por código. Lista em docs/etapa-24-roteiro-e-sons.md
+  pencil_creation: [.5, .2], rabisco_awakening: [.6, .5], drawer_presence: [.6, .5], eraser_reveal: [.8, .5], dialogue_ink: [.3, .04], mystery_discovery: [.5, .4], chapter_reveal: [.6, .5], story_transition: [.5, .3],
 } satisfies Record<string, [number, number]>;
 export type Som = keyof typeof MIX;
 // Acerto das pontas de cada amostra nova, em segundos: [onde começa a tocar, quanto leva para sumir no fim]. Os arquivos ficam como vieram.
@@ -31,15 +33,19 @@ const PACOTES: readonly (readonly Som[])[] = [[], ['mola_comprime', 'mola_solta_
 const DOS_MUNDOS: readonly Som[] = ['virada_dobra', 'impacto_dobra', 'fim_dobras', 'virada_rasgo', 'impacto_rasgo', 'fim_rasgada'], MUNDOS_PRONTOS: readonly Som[] = [];
 // Os arquivos da Supercorrida que já existem em public/sfx. Chegou um? Escreva o nome aqui, e ele passa a tocar no lugar do som provisório
 const CORRIDA: readonly Som[] = ['sprint_ready', 'sprint_boost', 'sprint_max', 'long_leap', 'long_leap_air', 'long_leap_land', 'sprint_fail'], CORRIDA_PRONTOS: readonly Som[] = [];
+// Sons da história. Chegou um arquivo em public/sfx? Escreva o nome em HISTORIA_PRONTOS e ele toca no lugar do provisório
+const DA_HISTORIA = ['pencil_creation', 'rabisco_awakening', 'drawer_presence', 'eraser_reveal', 'dialogue_ink', 'mystery_discovery', 'chapter_reveal', 'story_transition'] as const, HISTORIA_PRONTOS: readonly Som[] = [];
+export type SomDaHistoria = typeof DA_HISTORIA[number] | 'eraser_rub' | 'page_fold';
 const pedidos = new Set<Som>();
 const buf = new Map<Som, AudioBuffer>(), ultimo = new Map<Som, number>(), VOZES = 14; let vozes = 0, toque = -1e9;
 
 // Baixa e decodifica uma vez só, ainda no carregamento. Se algo falhar, o jogo segue sem aquele som.
 const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
 export function carregar() {
-  const novos = new Set([...PACOTES.flat(), ...CORRIDA, ...DOS_MUNDOS]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
+  const novos = new Set([...PACOTES.flat(), ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
 }
 export function trazer(mundo: 0 | 1 | 2 | 3 | 4) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazHistoria() { baixa(HISTORIA_PRONTOS); }
 function baixa(l: readonly Som[]) {
   const nomes = l.filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
   for (const n of nomes) { pedidos.add(n); void fetch(`sfx/${n}.wav`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
@@ -154,6 +160,20 @@ export const sfx = {
   // Subiu de nível: o lápis risca, o carimbo bate e três notas sobem
   nivel: () => { chiado(1500, 4200, .16, .13); tocar('ui_confirm', 1.5, .78, .15); tocar('land_soft', .8, .8, .15); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 4, 9].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .085; o.type = 'triangle'; o.frequency.value = 494 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.12, h + .012); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
   conquista: (forca: number) => { tocar('achievement', forca); },
+  // Cenas da história: discretos, com silêncio em volta
+  historia: (n: SomDaHistoria, f = 1) => {
+    if (n === 'eraser_rub') { tocar('eraser_rub', .55 * f); return; } if (n === 'page_fold') { sfx.dobra(); return; } if (varia([n], f)) return;
+    switch (n) {
+      case 'pencil_creation': for (let i = 0; i < 7; i++) chiado(2300 + 900 * (i % 3), 3300 - 500 * (i % 2), .1, (.07 + .03 * (i % 2)) * f, i * .15); break; // grafite indo e voltando
+      case 'rabisco_awakening': for (const [i, q] of [392, 587, 784].entries()) grave(q, q * 1.004, .6, .1 * f, .12 + i * .13); break;
+      case 'drawer_presence': grave(58, 46, 1.5, .34 * f); grave(87, 82, 1.3, .1 * f, .1); break;
+      case 'eraser_reveal': chiado(300, 900, .5, .2 * f); grave(92, 40, .7, .5 * f, .34); break;
+      case 'dialogue_ink': chiado(3000 + 1400 * Math.random(), 1900, .03, .07 * f); break;
+      case 'mystery_discovery': for (const [i, q] of [440, 466, 659].entries()) grave(q, q, .8, .07 * f, i * .16); break;
+      case 'chapter_reveal': chiado(600, 3600, .34, .16 * f); for (const [i, q] of [294, 440, 587].entries()) grave(q, q, .7, .09 * f, .2 + i * .1); break;
+      case 'story_transition': chiado(500, 2800, .5, .16 * f); break;
+    }
+  },
 };
 // Perseguição: um único laço, que sobe e desce com a proximidade. Negativo = parar.
 export function perseguir(perigo: number) {

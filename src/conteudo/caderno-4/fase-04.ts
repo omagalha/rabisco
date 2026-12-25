@@ -12,6 +12,7 @@ export const FASE_04: Fase = {
     'c640 1250', // clímax: o salto descendente, com o rolamento do outro lado
     'k 420 b 410 p 430 m280 500 g170 470 d280 640 h 600', // a última descida
   ].join(' '),
+  desenhista: [164, 'Todo desenho tem um destino.'],
   bilhetes: [
     [4, 'lá de cima dá para ver a margem'],
     [188, 'ninguém dobrou esta parte'],
