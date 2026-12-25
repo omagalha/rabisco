@@ -3,7 +3,9 @@
 const Q = new URLSearchParams(location.search), dia = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(Q.get('data') ?? '');
 // A Papelaria também tem bancada: ?loja=20000 põe Grafite na cópia, e &valendo mostra os personagens já com os bloqueios
 export const lojaPedida = Math.max(0, Math.min(50000, Math.floor(+(Q.get('loja') ?? 0)) || 0)), valendo = Q.has('loja') && Q.has('valendo');
-export const BANCADA = !!dia || Q.has('evento') || Q.has('loja'), SALVA = BANCADA ? 'rabisco.teste' : 'rabisco.saves';
+// ?cadernos abre os cinco cadernos e todas as fases, só nesta bancada, para testar sem ter de vencer tudo antes
+export const TUDO_ABERTO = Q.has('cadernos');
+export const BANCADA = !!dia || Q.has('evento') || Q.has('loja') || TUDO_ABERTO, SALVA = BANCADA ? 'rabisco.teste' : 'rabisco.saves';
 export const eventoPedido = Q.get('evento') ?? '';
 const desvio = dia ? new Date(+dia[1], +dia[2] - 1, +dia[3], +(dia[4] ?? 12), +(dia[5] ?? 0)).getTime() - Date.now() : 0; // o relógio anda normalmente a partir da data pedida
 export const agora = () => Date.now() + desvio;

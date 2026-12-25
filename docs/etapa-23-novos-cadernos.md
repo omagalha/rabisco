@@ -113,6 +113,10 @@ Hoje são feitos por código ou reaproveitados. Chegou o arquivo? Ponha em `publ
 | `impacto_rasgo.wav` | 0,12–0,18 s | acerto perfeito no Caderno 5: estalo grave de papel velho |
 | `fim_rasgada.wav` | 3 s | fim do Caderno 5: a página cede de 0,3 s a 2 s, silêncio, carimbo em 2,4 s |
 
+## Bancada
+
+`?cadernos` no endereço abre os cinco cadernos para teste, numa cópia dos jogos salvos. O jogo de verdade não muda, e nada do que se ganha ali volta para ele.
+
 ## Limitações
 
 - Não foi testado em iPhone nem em Safari de verdade; o desempenho foi medido em computador sem placa de vídeo. Ali, as fases novas custaram de 26% menos a 31% mais por quadro do que a fase 3-4, conforme a fase, os gráficos e os cosméticos.

@@ -1,5 +1,6 @@
 import type { Pista } from '../level';
 import type { Progresso } from '../progresso';
+import { TUDO_ABERTO } from '../relogio';
 import { FASES as CADERNO_1 } from './caderno-1';
 import { EXPERIMENTOS } from './laboratorio';
 import { TEMAS } from './temas';
@@ -24,7 +25,7 @@ export const todasAsFases = async () => (await Promise.all(MUNDOS.map(m => m.fas
 export const pista = (f: Fase): Pista => ({ percurso: expande(f.percurso), temas: f.temas.map(t => TEMAS[t].indice), velocidade: f.velocidade, borracha: f.borracha, bilhetes: f.bilhetes, final: f.final, estilo: mundoDe(f.mundo)?.estilo });
 // Um requisito é sempre calculado, nunca salvo: mudar a regra vale na hora para todos
 const feita = (id: string, p: Progresso) => (p[id]?.vitorias ?? 0) > 0;
-export const aberta = (req: readonly Requisito[], p: Progresso) => req.every(r => 'fase' in r ? feita(r.fase, p) && (p[r.fase]?.estrelas ?? 0) >= (r.estrelas ?? 0) : 'concluir' in r ? !!mundoDe(r.mundo)?.lista.every(id => feita(id, p)) : Object.entries(p).reduce((a, [id, q]) => a + (id.startsWith(r.mundo + '-') ? q.estrelas : 0), 0) >= r.estrelas);
+export const aberta = (req: readonly Requisito[], p: Progresso) => TUDO_ABERTO || req.every(r => 'fase' in r ? feita(r.fase, p) && (p[r.fase]?.estrelas ?? 0) >= (r.estrelas ?? 0) : 'concluir' in r ? !!mundoDe(r.mundo)?.lista.every(id => feita(id, p)) : Object.entries(p).reduce((a, [id, q]) => a + (id.startsWith(r.mundo + '-') ? q.estrelas : 0), 0) >= r.estrelas);
 export const mundoAberto = (m: Mundo, p: Progresso) => aberta(m.desbloqueio, p);
 export const faseAberta = (f: Fase, p: Progresso) => aberta(f.desbloqueio, p) && aberta(mundoDe(f.mundo)?.desbloqueio ?? [], p); // quem já venceu a fase nunca a perde
 // A fase em que o jogador está: a primeira aberta e ainda não concluída. null = terminou tudo
