@@ -34,7 +34,7 @@ const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
 const chave = (s: Skin) => JSON.stringify(s).replace(/"/g, '&quot;');
 const SECOES = ['Áudio', 'Gráficos', 'Controles', 'Acessibilidade'], NIVEIS = ['Auto', 'Alto', 'Médio', 'Baixo'];
-const SOBRE = ['Escolhe sozinho. Se o jogo engasgar, desce um nível entre uma manobra e outra.', 'Três camadas de cenário, todos os efeitos e resolução máxima.', 'Sem a camada mais distante do cenário. Resolução um pouco menor.', 'Uma camada de cenário e sem efeitos de tinta. Para aparelhos lentos.'];
+const SOBRE = ['Escolhe sozinho. Se o jogo engasgar, reduz primeiro o rastro e a aura, depois o cenário.', 'Três camadas de cenário, todos os efeitos e resolução máxima.', 'Sem a camada mais distante do cenário. Rastros e auras mais leves.', 'Uma camada de cenário e só o essencial dos efeitos. Seu personagem não muda.'];
 const GESTO = ['O dedo precisa andar mais. Bom para quem esbarra na tela.', 'Equilíbrio entre rapidez e segurança.', 'Um toque curto já vale. Resposta mais rápida.'];
 
 export class UI {

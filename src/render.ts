@@ -5,6 +5,7 @@ import { alturaRegua, subida, type Floor, type Level, type Obs } from './level';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { pintor } from './cosmeticos/pintor';
+import { cargaDe } from './cosmeticos/carga';
 import type { Aura } from './cosmeticos/desenho/flow';
 import { hexOf, type Skin } from './skins';
 import { ALTURA as H, CHAO as GROUND, Camera } from './camera';
@@ -26,6 +27,7 @@ const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return
 
 export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
+  alivio = 0; get carga() { return cargaDe(this.nivel, this.alivio, this.calmo); } // alivio: no Auto, os efeitos dos cosméticos cedem antes do cenário
   nivel = 0; setNivel(n: number) { if (n === this.nivel) return; this.nivel = n; graficos(n); this.resize(); }
   cam = new Camera(); menu = false; quality = 1; private cw = 0; private ch = 0;
   private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new WeakMap<Obs, Path2D[]>(); private versao = 0; private prontos = new WeakMap<Floor, number>(); private dots: HTMLCanvasElement[] = [];
@@ -197,9 +199,9 @@ export class Renderer {
   private auraK = 0; private memoria: Aura['memoria'] = []; vitoria: { id: string; u: number; x: number; y: number } | null = null;
   private aura(gm: Game, rig: Rig, dt: number) {
     const id = this.skin.flow, D = pintor.d; if (!id || !D) return; const sim = gm.flow.stage === MAX && !gm.over && gm.v.st !== 'fall'; this.auraK += ((sim ? 1 : 0) - this.auraK) * Math.min(1, dt * 9); if (this.auraK < .03) { this.memoria.length = 0; return; }
-    const t = THEMES[gm.pageAt(gm.p.x)]; D.aura(this.g, id, { x: rig.mid.x, y: -rig.mid.y, k: this.auraK, t: this.calmo ? 0 : this.time, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, pouco: this.nivel > 1 || this.calmo, rig, memoria: this.memoria });
+    const t = THEMES[gm.pageAt(gm.p.x)]; D.aura(this.g, id, { x: rig.mid.x, y: -rig.mid.y, k: this.auraK, t: this.calmo ? 0 : this.time, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, carga: this.carga, rig, memoria: this.memoria });
   }
-  private festa(gm: Game, frente: boolean) { const v = this.vitoria!, D = pintor.d, F = D?.FESTAS[v.id]; if (!D || !F || !!F.frente !== frente || v.u > 2.6) return; const t = THEMES[gm.pageAt(gm.p.x)]; D.festa(this.g, v.id, { u: this.calmo ? Math.max(.5, v.u) : v.u, x: v.x, y: -v.y, cx: gm.v.x, cy: -gm.v.y, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, pouco: this.nivel > 1 || this.calmo }); }
+  private festa(gm: Game, frente: boolean) { const v = this.vitoria!, D = pintor.d, F = D?.FESTAS[v.id]; if (!D || !F || !!F.frente !== frente || v.u > 2.6) return; const t = THEMES[gm.pageAt(gm.p.x)]; D.festa(this.g, v.id, { u: this.calmo ? Math.max(.5, v.u) : v.u, x: v.x, y: -v.y, cx: gm.v.x, cy: -gm.v.y, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, carga: this.carga }); }
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
   private inkTrail(gm: Game, rig: Rig, dt: number) {
     const g = this.g, B = gm.base, fl = gm.flow.level, life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
@@ -209,7 +211,7 @@ export class Renderer {
       g.strokeStyle = c; g.globalAlpha = al;
       for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i], k = 1 - b.t / life, y = (q: typeof a) => -q.y + off * (.4 + q.t / life) + Math.sin((q.x + B) * .045 + off) * 3 * (q.t / life); g.lineWidth = Math.max(.5, w * k); g.beginPath(); g.moveTo(a.x, y(a)); g.lineTo(b.x, y(b)); g.stroke(); }
     };
-    const D = pintor.d, id = this.skin.rastro; if (D && id && id !== 'rastro-tinta' && D.rastro(g, id, T, { life, B, fl, ink, cor, t: this.time, pouco: this.nivel > 1, calmo: this.calmo })) return;
+    const D = pintor.d, id = this.skin.rastro; if (D && id && id !== 'rastro-tinta' && D.rastro(g, id, T, { life, B, fl, ink, cor, t: this.time, carga: this.carga, calmo: this.calmo })) return;
     if (T.length > 1) {
       strand(cor, 4 + 11 * fl, 0, .35 + .25 * fl); if (fl > .6) strand(ink, 1.5 + 3 * fl, 13, .5); if (fl > .93) { strand(cor, 6, -14, .55); strand(ink, 2.5, -22, .45); }
       if (fl > .93) { g.fillStyle = cor; g.globalAlpha = .6; g.beginPath(); for (let i = 0; i < T.length; i += 4) { const q = T[i], r = 1.5 + 2.5 * hash(Math.floor(q.x + B)), y = -q.y + (hash(Math.floor(q.x + B) + 3) - .5) * 60; g.moveTo(q.x + r, y); g.arc(q.x, y, r, 0, 7); } g.fill(); }

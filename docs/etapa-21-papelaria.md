@@ -61,7 +61,7 @@ Prêmios de nível, conquista e evento são entregues ao abrir o jogo e depois d
 
 `LIBERACAO.teste = true`: todos podem usar os 17 de antes, mas isso não é registrado como propriedade. Para valer os bloqueios, trocar para `false`. O endereço com `?loja=20000&valendo` mostra como fica.
 
-**A decidir antes de bloquear:** o que acontece com quem já corre com um personagem que passaria a custar Grafite. Do jeito que está, essa pessoa volta para o Rabisco. Sugestão: dar de presente, uma vez, o personagem que estiver em uso no dia.
+**Política em aberto, a definir antes do lançamento comercial.** Ninguém ganhou esses personagens em definitivo. Falta decidir o que acontece com quem já corre com um personagem que passaria a custar Grafite. Do jeito que está, essa pessoa volta para o Rabisco. Sugestão: dar de presente, uma vez, o personagem que estiver em uso no dia.
 
 O Inapagável e o Mestre do Caderno são novos e já nascem com condição.
 
@@ -81,23 +81,42 @@ Ninguém completa o catálogo em 180 dias. Quem compra assim que pode quase não
 
 ## Testes
 
-- 262 verificações automáticas, 30 delas da Papelaria, incluindo 3.000 tentativas de compra ao acaso com 10% de gravações falhando.
+- 273 verificações automáticas, 41 delas da Papelaria, incluindo 3.000 tentativas de compra ao acaso com 10% de gravações falhando.
 - 1.842 compras simuladas, 2% com falha de gravação: nenhum erro de conta, nenhum item em dobro.
 - 1.800 corridas de campanha e 48 do modo sem fim: resultado idêntico ao da v0.20.0. No navegador, a mesma fase e a mesma pista sem fim, com e sem cosméticos, deram resultado idêntico.
 - 44 acessórios em 8 manobras, 14 lenços em 5 posições e 18 personagens em 8 posições, conferidos por imagem. Também queda, derrota pela borracha, chegada e os três cadernos.
 - Navegador: compra, desistência, toque duplo, gravação interrompida, recarregar, três jogos salvos, sem internet, e a v0.20.0 abrindo o jogo salvo novo.
+- Auto no jogo de verdade, com relógio controlado: aparelho rápido, cosmético pesado e cenário pesado, cada um com a reação esperada.
+- Jogo salvo da v0.20.0 aberto na v0.21.0: saldo, XP, fases e aparência iguais.
 - Telas de 844×390, 667×375 e 568×320. Em pé, só o menu.
+
+## Efeitos e níveis de gráfico
+
+Rastros, auras e comemorações seguem Alto, Médio e Baixo. Personagem, lenço e acessórios são iguais em todos.
+
+| | Alto | Médio | Baixo |
+|---|---|---|---|
+| Rastro | Todas as camadas e pingos | Menos pingos, sem a camada extra | O traço principal e poucos pingos |
+| Aura | Completa | Cerca de três quartos das peças | Só o essencial para reconhecer |
+| Comemoração | 44 confetes | 30 | 18 |
+
+A regra está em `src/cosmeticos/carga.ts`: quem desenha um efeito novo usa `por(carga, alto, médio, baixo)`. "Menos efeitos" equivale ao Baixo. `npm test` falha se um efeito novo não ficar mais leve no Baixo, ou se sumir.
+
+**Auto** (`src/automatico.ts`): se o jogo ficar lento, primeiro cedem o rastro e a aura. Se não ajudar, eles voltam e quem desce é o cenário. Se nem isso ajudar, tudo volta e ele para de tentar. A troca espera um trecho livre, nunca no meio de uma manobra.
 
 ## Desempenho
 
-Tempo de processador por quadro, na máquina de teste, sem placa de vídeo (1.500 quadros; mediana / 95% / 99%):
+Tempo para desenhar cada efeito, pintura incluída, numa máquina sem placa de vídeo, em tela de densidade 2. Média dos 12 rastros e das 9 auras, na primeira prévia e agora:
 
-| | v0.20.0 | v0.21.0 padrão | Tudo equipado, com fogo |
+| | Alto | Médio | Baixo |
 |---|---|---|---|
-| Modo sem fim | 0,1 / 0,4 / 1,2–1,6 ms | 0,1 / 0,4 / 1,2–1,5 ms | 0,2 / 0,4–0,5 / 2,5–3,0 ms |
-| Campanha | 0,2 / 6,5 / 10,6 ms | 0,2 / 6,6–6,9 / 10,6–11,4 ms | 0,3 / 7,0–10,2 / 18,5–19,4 ms |
+| Rastros | 0,29 → 0,18 ms | 0,23 → 0,09 ms | 0,08 → 0,04 ms |
+| Rastro mais pesado | 0,63 → 0,28 ms | 0,47 → 0,16 ms | 0,14 → 0,06 ms |
+| Auras | 0,15 → 0,14 ms | 0,13 → 0,09 ms | 0,06 → 0,04 ms |
 
-Sem nada equipado, igual. Com tudo equipado, os quadros mais pesados da campanha ficam quase duas vezes mais caros e passam de 16,7 ms nesta máquina: em 1 de cada 100 quadros pode haver engasgo. Isto não mede FPS de celular.
+O maior ganho veio de pintar cada fio do rastro como uma forma só, em vez de um traço por quadro.
+
+No quadro inteiro, a diferença entre tudo equipado e nada equipado ficou menor que a variação de uma medida para outra (até uns 4 ms no Alto). O que pesa é o cenário. Isto não mede FPS de celular.
 
 O arquivo principal foi de 330 para 356 KB (132 KB comprimido). A loja (12 KB) e os desenhos (35 KB) baixam à parte.
 

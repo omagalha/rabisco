@@ -1,3 +1,4 @@
+import { Automatico } from './automatico';
 import '@fontsource/caveat-brush/latin-400.css';
 import '@fontsource/patrick-hand/latin-400.css';
 import './style.css';
@@ -53,8 +54,8 @@ let fase = lab ? ABERTAS.laboratorio[0] : PRIMEIRA, partida: Partida | null = nu
 async function escolheFase(id: string) { const f = await buscaFase(id); if (f) { fase = f; usarTemas(pista(f).temas!); } return !!f; }
 function start(g: Game, chase = true) { game = g; g.aoDeslocar = d => { anim.desloca(d); view.desloca(d); }; if (!chase) g.era.on = false; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
 const meter = new Hud(), tutorial = new Tutorial($('bilhete'), $('gesto'));
-let auto = 0, graf = -1; // no automático, o nível desce sozinho se o aparelho não acompanhar
-const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; view.calmo = calmo(); stage.toggleAttribute('data-calmo', view.calmo); if (graf !== cfg.graficos) { graf = cfg.graficos; auto = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0; before = slowFor = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto); view.resize(); } };
+let auto = new Automatico(0), graf = -1; // no automático, o nível desce sozinho se o aparelho não acompanhar
+const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; view.calmo = calmo(); stage.toggleAttribute('data-calmo', view.calmo); if (graf !== cfg.graficos) { graf = cfg.graficos; auto = new Automatico(((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0); muda = false; view.alivio = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto.nivel); view.resize(); } };
 
 // Uma folha passa por cima e revela a cena nova já em andamento
 function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
@@ -126,9 +127,9 @@ function miniatura(k: string) {
 function amostra(c: HTMLCanvasElement, foco: string) {
   const [classe, id] = foco.split(':'), D = pintor.d, g = c.getContext('2d')!, a = new Animator(), jogo = new Game(true, false, '9999'), v = new Renderer(document.createElement('canvas'), false), ink = '#1c1c22', papel = '#f7f3e6', cor = '#e0322c'; let r = a.update(jogo.v, 0); for (let i = 0; i < 52; i++) { jogo.advance(1 / 60); r = a.update(jogo.v, 1 / 60); v.stick.step(r, jogo.level, 1 / 60); }
   const s = classe === 'vitoria' ? .98 : 1.62, x0 = r.hip.x; g.lineCap = g.lineJoin = 'round'; g.setTransform(s, 0, 0, s, (classe === 'flow' ? 158 : classe === 'vitoria' ? 48 : 232) - x0 * s, classe === 'vitoria' ? 262 : 268);
-  if (classe === 'rastro') { const T = Array.from({ length: 26 }, (_, i) => ({ x: x0 - 178 + i * 7.1, y: r.hip.y + 8 + 13 * Math.sin(i * .3), t: .4 * (1 - i / 25) })); if (!D?.rastro(g, id, T, { life: .42, B: 0, fl: 1, ink, cor, t: 1.3, pouco: false, calmo: false })) for (const [q, w, o, al] of [[cor, 14, 0, .6], [ink, 4, 13, .5], [cor, 6, -14, .55]] as const) { g.strokeStyle = q; g.globalAlpha = al; for (let i = 1; i < T.length; i++) { g.lineWidth = Math.max(.5, w * (i / 25)); g.beginPath(); g.moveTo(T[i - 1].x, -T[i - 1].y + o); g.lineTo(T[i].x, -T[i].y + o); g.stroke(); } } }
-  else if (classe === 'flow') { const m = [0, 1, 2, 3, 4].map(i => ({ t: 1.27 + i * .01, rig: [[r.hip, r.mid, r.neck, r.head], r.armF, r.armB, r.legF, r.legB].map(l => l.map(p => ({ x: p.x - (4 - i) * 9, y: p.y }))) })); if (!D?.aura(g, id, { x: r.mid.x, y: -r.mid.y, k: 1, t: 1.32, cor, ink, papel, pouco: false, rig: r, memoria: m })) { g.strokeStyle = cor; for (const [q, w, al] of [[78, 16, .25], [58, 5, .5]]) { g.lineWidth = w; g.globalAlpha = al; g.beginPath(); g.arc(r.mid.x, -r.mid.y, q, 0, 7); g.stroke(); } } }
-  else if (D?.FESTAS[id]) { const F = D.FESTAS[id], u = F.pose ? .3 : id === 'vitoria-confete' ? .42 : .74; D.festa(g, id, { u, x: x0 - (F.acao === 'desliza' ? 60 : 0), y: 0, cx: x0 + (F.acao === 'desliza' ? 130 : 0), cy: 0, cor, ink, papel, pouco: false }); if (F.pose) [r.armF, r.armB].forEach((l, i) => { const q = i ? -1 : 1; l[1] = { x: r.neck.x + q * 8, y: r.neck.y + 15 }; l[2] = { x: r.neck.x + q * 12, y: r.neck.y + 32 }; }); }
+  if (classe === 'rastro') { const T = Array.from({ length: 26 }, (_, i) => ({ x: x0 - 178 + i * 7.1, y: r.hip.y + 8 + 13 * Math.sin(i * .3), t: .4 * (1 - i / 25) })); if (!D?.rastro(g, id, T, { life: .42, B: 0, fl: 1, ink, cor, t: 1.3, carga: 0, calmo: false })) for (const [q, w, o, al] of [[cor, 14, 0, .6], [ink, 4, 13, .5], [cor, 6, -14, .55]] as const) { g.strokeStyle = q; g.globalAlpha = al; for (let i = 1; i < T.length; i++) { g.lineWidth = Math.max(.5, w * (i / 25)); g.beginPath(); g.moveTo(T[i - 1].x, -T[i - 1].y + o); g.lineTo(T[i].x, -T[i].y + o); g.stroke(); } } }
+  else if (classe === 'flow') { const m = [0, 1, 2, 3, 4].map(i => ({ t: 1.27 + i * .01, rig: [[r.hip, r.mid, r.neck, r.head], r.armF, r.armB, r.legF, r.legB].map(l => l.map(p => ({ x: p.x - (4 - i) * 9, y: p.y }))) })); if (!D?.aura(g, id, { x: r.mid.x, y: -r.mid.y, k: 1, t: 1.32, cor, ink, papel, carga: 0, rig: r, memoria: m })) { g.strokeStyle = cor; for (const [q, w, al] of [[78, 16, .25], [58, 5, .5]]) { g.lineWidth = w; g.globalAlpha = al; g.beginPath(); g.arc(r.mid.x, -r.mid.y, q, 0, 7); g.stroke(); } } }
+  else if (D?.FESTAS[id]) { const F = D.FESTAS[id], u = F.pose ? .3 : id === 'vitoria-confete' ? .42 : .74; D.festa(g, id, { u, x: x0 - (F.acao === 'desliza' ? 60 : 0), y: 0, cx: x0 + (F.acao === 'desliza' ? 130 : 0), cy: 0, cor, ink, papel, carga: 0 }); if (F.pose) [r.armF, r.armB].forEach((l, i) => { const q = i ? -1 : 1; l[1] = { x: r.neck.x + q * 8, y: r.neck.y + 15 }; l[2] = { x: r.neck.x + q * 12, y: r.neck.y + 32 }; }); }
   g.globalAlpha = 1; if (id === 'vitoria-mortal') { g.strokeStyle = cor; g.lineWidth = 5; g.setLineDash([9, 9]); g.beginPath(); g.moveTo(x0 - 30, -20); g.quadraticCurveTo(x0 + 120, -270, x0 + 275, -14); g.stroke(); g.setLineDash([]); g.translate(x0 + 122, -118); g.rotate(2.5); g.translate(-r.mid.x, r.mid.y); } else if (id === 'vitoria-desliza') g.translate(130, 0); v.stick.draw(g, r, THEMES[0]);
 }
 function pintaMinis() {
@@ -251,22 +252,20 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
 }
 
 // Relógio: o aviso de quadro do navegador chega com pequenos atrasos; aqui ele é alisado sem nunca se afastar do tempo real
-let last = 0, smooth = 1 / 60, debt = 0; const HIST = new Float32Array(90); let hi = 0, slowFor = 0, before = 0;
+let last = 0, smooth = 1 / 60, debt = 0; const HIST = new Float32Array(90); let hi = 0;
 function clock(t: number) {
   const raw = Math.min(.1, Math.max(0, (t - last) / 1000)); last = t; HIST[hi = (hi + 1) % 90] = raw;
   if (raw > smooth * 1.6 || raw < smooth * .55) { smooth += (raw - smooth) * .12; debt = 0; return raw; }
   smooth += (raw - smooth) * .06; debt += raw - smooth; const fix = debt * .12; debt -= fix; return smooth + fix;
 }
-// Gráficos no automático: a cada 30 quadros confere o ritmo. Muito lento desce na hora; um pouco lento, na segunda vez.
-// Se descer não ajudar (economia de bateria, tela de 30 quadros), volta e não tenta mais.
-let folga = 0, alvo = -1;
-// O nível novo espera um trecho de corrida livre: nunca muda no meio de uma manobra nem em cima de um obstáculo
-function troca() { if (alvo < 0) return; const o = game.p.nextObs(); if (game.p.st === 'run' && (!o || game.p.timeTo(o) > .5)) { view.setNivel(alvo); alvo = -1; folga = 1; } }
+// Gráficos no automático: a cada 30 quadros confere o ritmo. O que cede, e quando, está em automatico.ts
+let folga = 0, muda = false;
+// A mudança espera um trecho de corrida livre: nunca no meio de uma manobra nem em cima de um obstáculo
+function troca() { if (!muda) return; const o = game.p.nextObs(); if (game.p.st === 'run' && (!o || game.p.timeTo(o) > .5)) { view.alivio = auto.alivio; view.setNivel(auto.nivel); muda = false; folga = 1; } }
 function adapt() {
-  if (alvo >= 0 || hi % 30 || mode !== 'play' || cfg.graficos || slowFor < 0) return; const a: number[] = []; for (let k = 0; k < 30; k++) a.push(HIST[(hi - k + 90) % 90]); a.sort((x, y) => x - y); const med = a[15];
+  if (muda || hi % 30 || mode !== 'play' || cfg.graficos) return; const a: number[] = []; for (let k = 0; k < 30; k++) a.push(HIST[(hi - k + 90) % 90]); a.sort((x, y) => x - y);
   if (folga) { folga--; return; } // deixa o novo nível assentar antes de medir
-  if (before) { if (med > before * .93 && med < .095) { alvo = --auto; slowFor = -1; } before = 0; if (slowFor < 0) return; }
-  slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; alvo = ++auto; }
+  muda = auto.mede(a[15], !!(view.skin.rastro || view.skin.flow));
 }
 // Onde o jogador parou. O caderno em que ele está começa a baixar já na abertura; o menu não espera por isso
 { const p = active()?.fases ?? {}, f = lab ? null : proxima(ABERTAS[fase.mundo], p), m = mundoAtual(p); if (f) fase = f; usarTemas([0, ...(f || lab || m.id === fase.mundo ? pista(fase).temas! : [])]); if (!lab) sonsDe(m.estilo); if (!lab && !ABERTAS[m.id]) void abreMundo(m.id).then(l => { const q = proxima(l, active()?.fases ?? {}) ?? l[l.length - 1]; if (q && mode !== 'play') { fase = q; usarTemas([0, ...pista(q).temas!]); ui.atualiza(); } }, () => null); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
