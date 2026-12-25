@@ -9,7 +9,7 @@ import { corDaPeca, hexOf, widthOf, PADRAO, type Skin } from './skins';
 const panoDe = (s: Skin) => s.cabeca && (s.acc === 'faixa' || s.acc === 'bone') ? s.lenco || s.acc === 'faixa' ? 'cachecol' : 'nenhum' : s.acc;
 // Desenha o personagem a partir do esqueleto já resolvido.
 export class Stick {
-  skin: Skin = PADRAO; private cloth: Cloth | null = null; private made = ''; private room = 1; private t = 0; calmo = false;
+  skin: Skin = PADRAO; private cloth: Cloth | null = null; private made = ''; private room = 1; private t = 0; calmo = false; vento = 1.5; estica = 1;
   desloca(d: number) { this.cloth?.desloca(d); }
   reset() { this.cloth = null; this.room = 1; }
   step(r: Rig, lv: Level | null, dt: number) {
@@ -28,7 +28,7 @@ export class Stick {
       if (dt > 0) this.room += (target - this.room) * Math.min(1, dt * 20);
     } else this.room = 1;
     const up = Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y);
-    this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
+    this.cloth.vento = this.vento; this.cloth.estica = this.estica; this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
   }
   // parte: 1 = corpo, 2 = acessório, 3 = os dois
   draw(g: CanvasRenderingContext2D, r: Rig, t: Theme, parte = 3) {

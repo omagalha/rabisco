@@ -28,8 +28,9 @@ const a0 = leg(), a1 = leg(), b0 = leg(), b1 = leg();
 export class Gait {
   cycle = 212; duty = .25; travel = 52; private hf = 2; private dip = 2.6; private f = 0; readonly x0 = 25;
   // v = velocidade real; f = intensidade do Flow (0 a 1)
-  set(v: number, f: number) {
-    this.f = f; this.cycle = clamp(212 + (v - 335) * .5, 118, 290); this.travel = 54 + 4 * f; this.duty = this.travel / this.cycle;
+  // maior = passada mais longa, só na Supercorrida
+  set(v: number, f: number, maior = 0) {
+    this.f = f; this.cycle = clamp(212 + (v - 335) * .5, 118, 290 + maior); this.travel = 54 + 4 * f; this.duty = this.travel / this.cycle;
     // sobe e desce do quadril: parábola na fase aérea emendada com a flexão do apoio
     const half = this.cycle / 2 / Math.max(120, v), ds = this.duty * 2, tf = half * (1 - ds), g = 640; this.hf = g * tf * tf / 8; this.dip = g * tf / 2 * half * ds / Math.PI;
   }

@@ -1,14 +1,15 @@
-import { TIPOS, type Kind, type TipoId } from './obstaculos';
+import { TIPOS, type Kind, type TipoId, type TipoObstaculo } from './obstaculos';
 import { REGRAS, type Borracha } from './regras';
 export type { Kind };
 // Pista escrita em texto, lida da esquerda para a direita:
 //   600 = corre 600   h, k, t, b = peças do catálogo   gN, wN, dN = buraco, parede e queda com a medida N   P = nova página
 //   mN, fN = mola com parede de N, página dobrada com vão de N   j, l = régua móvel que para embaixo ou em cima   p = lápis rolante
+//   sN, aN, cN = Supercorrida: 26 m de pista de impulso e um precipício de N, com o outro lado no mesmo nível, acima ou abaixo
 //   [ 300 h 300 ] = trecho de papel rasgado, que cede atrás de quem passa
 // Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number; papel?: boolean; rampa?: boolean } // papel cede depois do contato; rampa sobe até a borda
-export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
+export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId; pista?: number; fundo?: number }
+export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string }[]; final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number; corrida?: boolean } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
 export interface Marca { x: number; y: number; s: string; recorde: boolean } // aviso de distância no caminho, ou o recorde do jogador
 // O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
 export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; final?: boolean; estilo?: number; fonte?: Fonte; pronta?: () => Level } // pronta: pista finita que outro módulo já montou (a Corrida do Dia)
@@ -36,10 +37,10 @@ export class Montador {
       else if (q === ']') floors.push({ x0: x, x1: x, y: this.y });
       else if ('corre' in q) this.x += q.corre;
       else {
-        const { familia: kind, largura, altura, dica } = q.tipo, w = kind === 'g' ? q.n : largura, h = kind === 'w' || kind === 'd' || kind === 'm' ? q.n : altura; if (q.tipo.id === 'pagina-dobrada') f.rampa = true;
-        const o: Obs = { kind, x0: x, x1: x + w, y: this.y, h, done: false, perfect: false, fino: false, hit: 0, hint: this.seen.has(kind) ? '' : dica, tipo: q.tipo.id }; obs.push(o); if (kind === 'b') bars.push(o); else if (kind === 'h' && o.tipo !== 'lapis-rolante') boxes.push(o); this.seen.add(kind); this.x += w;
+        const { familia: kind, largura, altura, dica, pista = 0, degrau = 0, fundo } = q.tipo as TipoObstaculo & { id: TipoId }; if (pista) { this.x += pista; f.x1 = this.x; this.lv.corrida = true; } const w = kind === 'g' ? q.n : largura, h = kind === 'w' || kind === 'd' || kind === 'm' ? q.n : altura; if (q.tipo.id === 'pagina-dobrada') f.rampa = true;
+        const o: Obs = { kind, x0: x + pista, x1: x + pista + w, y: this.y, h, done: false, perfect: false, fino: false, hit: 0, hint: this.seen.has(kind) ? '' : dica, tipo: q.tipo.id }; if (pista) { o.pista = pista; o.fundo = fundo; } obs.push(o); if (kind === 'b') bars.push(o); else if (kind === 'h' && o.tipo !== 'lapis-rolante') boxes.push(o); this.seen.add(kind); this.x += w;
         if (kind === 'm') f.x1 = this.x;
-        if (kind === 'w' || kind === 'm') this.y += q.n; else if (kind === 'd') this.y -= q.n;
+        if (kind === 'w' || kind === 'm') this.y += q.n; else if (kind === 'd') this.y -= q.n; else this.y += degrau;
         if (kind === 'g' || kind === 'w' || kind === 'd' || kind === 'm') floors.push({ x0: this.x, x1: this.x, y: this.y });
       }
       floors[floors.length - 1].x1 = this.x;

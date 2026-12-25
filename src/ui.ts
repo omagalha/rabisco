@@ -122,6 +122,7 @@ export class UI {
       case 'desafios': void this.abreAgenda(v as Aba || undefined); return;
       case 'correr-dia': this.garanteLivre(); this.que = 'dia'; this.hk.dia(); return;
       case 'nada': return;
+      case 'aba-lab': this.abaLab = i; this.render(); return;
       case 'perfil': void this.abrePerfil(); return;
       case 'acerto-ok': { const e = active()?.economia; if (e?.acerto) { e.acerto.visto = true; persist(); } this.show('home'); return; }
       case 'conta': this.verConta = !this.verConta; this.hk.mudou(this.verConta ? 'caderno' : this.screen); this.render(); return; // com a conta aberta, os papeizinhos esperam
@@ -302,8 +303,10 @@ export class UI {
       ${MUNDOS.map((m, i) => { const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div></div>`;
   }
   // Mesa de testes das mecânicas novas (?lab)
+  private abaLab = 1; // 0 = mecânicas da etapa 15, 1 = Supercorrida
   private labPanel() {
-    return `<div class="mesa"><header><span></span><h2>Laboratório</h2><button data-a="cfg" style="justify-self:end">Ajustes</button></header><div class="ensaios">${this.hk.fases().map(f => `<button class="ensaio" data-a="jogar:${f.id}">${peca(f.id.replace('laboratorio-', ''))}<b>${f.nome}</b><span>${pontas(f.dificuldade)}</span></button>`).join('')}</div><p class="obs">Percursos de teste: nada aqui conta para a campanha.</p></div>`;
+    const l = this.hk.fases(), v = l.filter(f => (f.ordem > 6) === !!this.abaLab);
+    return `<div class="mesa"><header><span class="abas"><button data-a="aba-lab:1" aria-pressed="${this.abaLab === 1}">Supercorrida</button><button data-a="aba-lab:0" aria-pressed="${this.abaLab === 0}">Mecânicas</button></span><h2>Laboratório</h2><button data-a="cfg" style="justify-self:end">Ajustes</button></header><div class="ensaios">${v.map(f => `<button class="ensaio" data-a="jogar:${f.id}">${peca(f.id.replace('laboratorio-', ''))}<b>${f.nome}</b><span>${pontas(f.dificuldade)}</span></button>`).join('')}</div><p class="obs">Percursos de teste: nada aqui conta para a campanha.</p></div>`;
   }
   private mapaPanel() {
     const l = this.lista, m = this.m, q = this.soma(), folhas = Math.ceil(l.length / POR_FOLHA), nos = l.map(f => ({ fase: f, aberta: faseAberta(f, this.p), feita: this.feita(f), estrelas: this.p[f.id]?.estrelas ?? 0, desafios: this.p[f.id]?.desafios.length ?? 0 })), px = proxima(l, this.p), f = l.find(k => k.id === this.sel);

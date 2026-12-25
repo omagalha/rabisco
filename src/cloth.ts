@@ -5,7 +5,7 @@ import { topAt, type Pt, type Rig } from './skeleton';
 interface Node extends Pt { px: number; py: number }
 const STEP = 1 / 120, GRAV = 820;
 export class Cloth {
-  nodes: Node[] = []; show: Pt[] = []; private wind = .8; private time = 0; private ax = 0; private ay = 0; private rest = 0;
+  nodes: Node[] = []; show: Pt[] = []; private wind = .8; private time = 0; private ax = 0; private ay = 0; private rest = 0; vento = 1.5; estica = 1; // quanto o ar pode pesar. Só a Supercorrida passa de 1,5
   constructor(private n: number, private len: number, private drag: number) {}
   desloca(d: number) { for (const q of this.nodes) { q.x -= d; q.px -= d; } for (const q of this.show) q.x -= d; this.ax -= d; }
   update(a: Pt, r: Rig, lv: Level | null, dt: number) {
@@ -19,8 +19,8 @@ export class Cloth {
     const dx = a.x - this.nodes[0].x, dy = a.y - this.nodes[0].y, n = this.nodes.length; for (let i = 0; i < n; i++) { const q = this.nodes[i], p = this.show[i] ??= { x: 0, y: 0 }, w = 1 - i / n * .25; p.x = q.x + dx * w; p.y = q.y + dy * w; }
   }
   private step(ax: number, ay: number, r: Rig, lv: Level | null) {
-    const N = this.nodes; this.time += STEP; const pull = Math.hypot(ax - N[0].x, ay - N[0].y) / STEP;
-    const wind = this.wind += (Math.max(.4, Math.min(1.5, pull / 370)) - this.wind) * .08; // o ar pesa mais quanto maior a velocidade: devagar pende, no Flow estica e chicoteia
+    const N = this.nodes, comp = this.len * this.estica; this.time += STEP; const pull = Math.hypot(ax - N[0].x, ay - N[0].y) / STEP;
+    const wind = this.wind += (Math.max(.4, Math.min(this.vento, pull / 370)) - this.wind) * .08; // o ar pesa mais quanto maior a velocidade: devagar pende, no Flow estica e chicoteia
     N.forEach((q, i) => {
       if (!i) return; const p = N[i - 1], d = Math.hypot(q.x - p.x, q.y - p.y) || 1, tx = (q.x - p.x) / d, ty = (q.y - p.y) / d;
       let vx = (q.x - q.px) / STEP, vy = (q.y - q.py) / STEP; const vn = -vx * ty + vy * tx, vt = vx * tx + vy * ty; // o ar freia muito mais de lado do que ao longo do pano
@@ -29,8 +29,8 @@ export class Cloth {
     });
     for (let it = 0; it < 6; it++) {
       N[0].x = ax; N[0].y = ay;
-      for (let i = 1; i < N.length; i++) { const p = N[i - 1], q = N[i], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, m = (d - this.len) / d, w = i === 1 ? 0 : .5; q.x -= dx * m * (1 - w); q.y -= dy * m * (1 - w); p.x += dx * m * w; p.y += dy * m * w; }
-      for (let i = 2; i < N.length; i++) { const a = N[i - 2], q = N[i], dx = q.x - a.x, dy = q.y - a.y, d = Math.hypot(dx, dy) || 1, min = this.len * 1.5; if (d < min) { const m = (min - d) / d * .5; q.x += dx * m; q.y += dy * m; } } // não dobra em cima de si mesmo
+      for (let i = 1; i < N.length; i++) { const p = N[i - 1], q = N[i], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, m = (d - comp) / d, w = i === 1 ? 0 : .5; q.x -= dx * m * (1 - w); q.y -= dy * m * (1 - w); p.x += dx * m * w; p.y += dy * m * w; }
+      for (let i = 2; i < N.length; i++) { const a = N[i - 2], q = N[i], dx = q.x - a.x, dy = q.y - a.y, d = Math.hypot(dx, dy) || 1, min = comp * 1.5; if (d < min) { const m = (min - d) / d * .5; q.x += dx * m; q.y += dy * m; } } // não dobra em cima de si mesmo
     }
     for (let i = 2; i < N.length; i++) {
       const q = N[i], dx = q.x - r.head.x, dy = q.y - r.head.y, d = Math.hypot(dx, dy); if (d < 13 && d > .1) { q.x = r.head.x + dx / d * 13; q.y = r.head.y + dy / d * 13; }

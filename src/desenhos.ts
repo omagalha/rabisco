@@ -131,6 +131,12 @@ export function paginaGibi() {
 export const selo = (a: string, b: string) => `<g class="selo"><path d="M-104 -42Q0 -48 104 -42Q108 0 104 42Q0 48 -104 42Q-108 0 -104 -42z" fill="rgba(255,253,246,.86)" stroke="${VERM}" stroke-width="6"/><path d="M-95 -33Q0 -38 95 -33Q98 0 95 33Q0 38 -95 33Q-98 0 -95 -33z" fill="none" stroke="${VERM}" stroke-width="2.4"/><text text-anchor="middle" font-family="Caveat Brush" fill="${VERM}"><tspan x="0" y="-5" font-size="31">${a}</tspan><tspan x="0" y="25" font-size="34">${b}</tspan></text></g>`;
 // Ícone de cada mecânica no laboratório
 const PECAS: Record<string, string> = {
+  corrida: t('M8 62H112', TINTA, 4) + t('M18 34l15 13l-15 13M46 30l18 17l-18 17M78 25l22 22l-22 22', VERM, 5.5),
+  vazio: t('M4 50H34V88M116 50H86V88', TINTA, 4) + t('M30 42Q60 0 92 42', VERM, 3.6, 'none', 'stroke-dasharray="7 7"') + t('M82 34L92 43L97 30', VERM, 4),
+  acima: t('M4 70H38V90M116 38H80V90', TINTA, 4) + t('M34 62Q54 4 88 28', VERM, 3.6, 'none', 'stroke-dasharray="7 7"') + t('M78 18L89 29L79 35', VERM, 4),
+  queda: t('M4 30H36V88M116 74H76V90', TINTA, 4) + t('M32 22Q66 0 88 62', VERM, 3.6, 'none', 'stroke-dasharray="7 7"') + t('M77 55L89 64L95 50', VERM, 4),
+  triz: t('M8 26L34 18L44 52L18 60z', TINTA, 3, PAPEL) + t('M12 42L40 34', VERM, 7) + t('M54 28H78M52 42H86M56 56H76', GRAF, 3.4) + t('M92 24l16 16l-16 16', VERM, 5.5) + t('M4 74H116', TINTA, 4),
+  limite: t('M4 72H26V90M116 60H94V90', TINTA, 4) + t('M22 62Q60 -22 100 50', VERM, 4.4) + t('M88 43L101 52L105 37', VERM, 4.4) + t('M60 58l4 9l10 1l-7 7l2 10l-9 -5l-9 5l2 -10l-7 -7l10 -1z', TINTA, 2.6, '#ffd440'),
   papel: t('M6 40H62V50L55 46L48 52L41 46L34 52L27 47L20 53L13 47L6 51z', TINTA, 3, PAPEL) + t('M78 48l12 -4l4 11l-13 3zM98 66l11 2l-3 10l-10 -3zM74 74l9 5l-6 7z', TINTA, 2.6, PAPEL) + t('M10 44H58', VERM, 2, 'none', 'stroke-dasharray="5 5"'),
   mola: t('M34 82L62 75L34 67L62 59L34 51L62 43', TINTA, 7) + t('M34 82L62 75L34 67L62 59L34 51L62 43', VERM, 3) + t('M26 36H70V43H26z', TINTA, 3, PAPEL) + t('M48 26V6M39 14L48 5L57 14', VERM, 4),
   regua: t('M22 4V34M94 4V34', GRAF, 2.4) + t('M12 34H104V54H12z', TINTA, 3, PAPEL) + t('M22 34v7M32 34v7M42 34v11M52 34v7M62 34v7M72 34v11M82 34v7M92 34v7', TINTA, 2) + t('M12 54H104', VERM, 4) + t('M58 62V86M50 79L58 87L66 79M50 69L58 61L66 69', GRAF, 3),

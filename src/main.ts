@@ -183,7 +183,7 @@ function fimDaAula() { const s = active(); if (s && !s.tut) { s.tut = true; pers
 $('pular').onclick = () => { sfx.ui('ui_click'); game.hints = false; tutorial.comeca(false); fimDaAula(); };
 $('pause').onclick = () => { sfx.ui('ui_click'); pause(); };
 const gestos: { d: Dir; hora: number }[] = []; // esperam o próximo quadro, que os encaixa no passo certo da física
-bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.calaConclusao(); sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
+bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], () => mode === 'play' && !game.over && game.p.pedeCorrida, (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && d === 'up' && time - fimT > .6) { sfx.calaConclusao(); sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
 stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell') && game.overT > .4) finish(); }); // toque pula a cena
 addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', pause); addEventListener('blur', pause);
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause' && ui.screen === 'pause') { sfx.ui('ui_confirm'); mode = 'pause'; $('ui').querySelector<HTMLElement>('[data-a="voltar-jogo"]')?.click(); } } });

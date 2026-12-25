@@ -10,8 +10,18 @@ export const REGRAS = {
     g: { otimo: [-1, .15], perfeito: [0, .09] },
     d: { otimo: [0, .26], perfeito: [0, .095] },
     m: { otimo: [0, .22], perfeito: [.03, .125] },                            // mola: o dedo desliza um pouco antes de pisar nela
+    precipicio: { otimo: [-1, .13], perfeito: [-.01, .085] },                 // Long Leap: a janela é a mesma nas três variações
+    'precipicio-alto': { otimo: [-1, .13], perfeito: [-.01, .085] }, 'precipicio-baixo': { otimo: [-1, .13], perfeito: [-.01, .085] },
     'lapis-rolante': { otimo: [.065, .28], perfeito: [.1, .19] },            // salto por cima, sem apoiar a mão
   } as Record<string, { otimo: Faixa; perfeito: Faixa }>,
+  supercorrida: {                                                             // o embalo antes de um precipício. Velocidades em vezes a corrida normal, como no Flow
+    estagios: [{ nome: 'Preparação', vel: .8 }, { nome: 'Primeiro impulso', vel: 1.1 }, { nome: 'Aceleração', vel: 1.4 }, { nome: 'Alta velocidade', vel: 1.75 }, { nome: 'Supercorrida', vel: 2.1 }, { nome: 'Impulso máximo', vel: 2.4 }],
+    pista: 1560,                                                              // tamanho da área de preparação: 26 m
+    ganho: [.185, .075], cadencia: .135, duplicado: .04,                       // quanto cada gesto soma, do primeiro ao último estágio; acima de uns 7 por segundo não rende mais; dois em menos de 40 ms são o mesmo
+    folga: .28, perda: .6,                                                     // parou de deslizar: depois de quanto tempo, e quanto perde por segundo
+    resposta: 11, freio: 5, inercia: 2.1,                                     // quão depressa a velocidade segue o gesto, a freada na entrada e o embalo que sobra depois do pouso
+    salto: { min: 620, mais: 270, fino: 1.02, cedo: .45, compressao: .07 },   // força do pulo sem embalo, quanto o embalo máximo soma, bônus do PERFEITO. Quem desliza para cima mais que isto antes da beirada dá só um pulinho
+  },
   tolerancia: { beirada: .09, rolamento: .07 },                               // gesto um triz depois da beirada ou do chão ainda vale, como BOM
   buffer: { ocupado: .3, parede: .4, ar: .16 },                               // por quanto tempo um gesto adiantado fica guardado
   pontos: [0, 40, 75, 100],                                                   // -, BOM, ÓTIMO, PERFEITO: multiplicados pelo estágio do Flow
@@ -23,7 +33,7 @@ export const REGRAS = {
     longe: 440, minimo: 40, limites: [1e9, 330, 200, 90],                     // folga máxima, menor folga sem derrota, e onde começam Atenção, Perigo e Crítico
     climax: { de: .6, ate: .92, longe: 315 },                                 // na reta final ela acompanha mais de perto: a folga máxima encolhe à vista de todos
     erro: 95, repetido: 45, parede: 60, pressao: 335, folego: 2, aviso: 1.2,  // custo do erro, quanto pesa a mais cada erro em sequência, custo por segundo parado, alívio por segundo, aviso antes de poder perder
-    beirada: 80, escapa: 235, raspa: 50,                                      // onde ela chega quando ele se pendura; para onde vai quando ele escapa com PERFEITO no Crítico; quanto um BOM no Crítico custa
+    beirada: 80, escapa: 235, raspa: 50, corrida: { perto: 175, minimo: 62, chega: 340, ganho: 150, empate: 1.15 },                                      // corrida = na Supercorrida: até onde ela encosta na entrada, menor folga, quão depressa chega, quanto ele abre por segundo acima (ou perde abaixo) da velocidade de empate. Onde ela chega quando ele se pendura; para onde vai quando ele escapa com PERFEITO no Crítico; quanto um BOM no Crítico custa
     recuo: [0, 3, 14, 22], fuga: [1, 1, 1.1, 1.25, 1.5],                     // quanto cada nota afasta, vezes o estágio do Flow
   },
   beirada: { reacao: .24, camera: .36, alcance: 150, segura: 1.15 },           // escorregou: por quanto tempo da queda ainda dá para se jogar, câmera lenta nesse instante, altura que a mão alcança e quanto ele aguenta pendurado

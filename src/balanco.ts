@@ -12,16 +12,16 @@ export const TIPO: Record<string, string> = { h: 'caixa', b: 'régua', g: 'burac
 export const ALVO: Record<string, number> = { h: .142, b: .185, w: .2, g: .05, d: .08, m: .075, 'lapis-rolante': .145 };
 const alvoDe = (o: Obs) => ALVO[o.tipo] ?? ALVO[o.kind];
 
-export interface Perfil { nome: string; ruido: number; vies: number; esquece: number; troca: number; susto: number; reacao: number }
+export interface Perfil { nome: string; ruido: number; vies: number; esquece: number; troca: number; susto: number; reacao: number; taxa?: number }
 // ruido = variação do momento do gesto (desvio, em s); vies = tendência de adiantar; esquece = chance de não fazer o gesto;
-// troca = chance de deslizar para o lado errado; susto = quanto o ruído cresce depois de um erro; reacao = tempo para reagir parado na parede
+// troca = chance de deslizar para o lado errado; susto = quanto o ruído cresce depois de um erro; reacao = tempo para reagir parado na parede; taxa = impulsos por segundo que a mão consegue na Supercorrida
 export const PERFIS: Perfil[] = [
-  { nome: 'Iniciante', ruido: .1, vies: .035, esquece: .05, troca: .03, susto: 1.5, reacao: .6 },
-  { nome: 'Casual', ruido: .07, vies: .02, esquece: .02, troca: .012, susto: 1.35, reacao: .5 },
-  { nome: 'Intermediário', ruido: .048, vies: .01, esquece: .008, troca: .004, susto: 1.2, reacao: .4 },
-  { nome: 'Experiente', ruido: .032, vies: .004, esquece: .002, troca: .001, susto: 1.1, reacao: .32 },
-  { nome: 'Especialista', ruido: .02, vies: 0, esquece: 0, troca: 0, susto: 1, reacao: .27 },
-  { nome: 'Distraído', ruido: .06, vies: .01, esquece: .07, troca: .01, susto: 1.1, reacao: .75 },
+  { nome: 'Iniciante', ruido: .1, vies: .035, esquece: .05, troca: .03, susto: 1.5, reacao: .6, taxa: 3.3 },
+  { nome: 'Casual', ruido: .07, vies: .02, esquece: .02, troca: .012, susto: 1.35, reacao: .5, taxa: 4.4 },
+  { nome: 'Intermediário', ruido: .048, vies: .01, esquece: .008, troca: .004, susto: 1.2, reacao: .4, taxa: 5.4 },
+  { nome: 'Experiente', ruido: .032, vies: .004, esquece: .002, troca: .001, susto: 1.1, reacao: .32, taxa: 6.3 },
+  { nome: 'Especialista', ruido: .02, vies: 0, esquece: 0, troca: 0, susto: 1, reacao: .27, taxa: 7.2 },
+  { nome: 'Distraído', ruido: .06, vies: .01, esquece: .07, troca: .01, susto: 1.1, reacao: .75, taxa: 3.6 },
 ];
 export function dado(semente: number) { let s = (semente * 48271 + 11) % 2147483647 || 1; const u = () => (s = s * 16807 % 2147483647) / 2147483647; return { u, n: () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.283185 * u()) }; }
 
@@ -30,24 +30,30 @@ export interface Corrida { fim: string; causa: string; onde: number; x: number; 
 // Comandos colados pesam: a variação cresce até 50% quando há menos de 1,2 s entre dois gestos, e mais 15% se a direção muda.
 // É uma hipótese de modelo, igual para todos os perfis, e não um dado medido em pessoas.
 const carga = (dt: number, muda: boolean) => { const k = Math.max(0, Math.min(1, (1.2 - dt) / .6)); return 1 + k * (.5 + (muda ? .15 : 0)); };
+const T_ATE = (g: Game, o: Obs) => { const p = g.p, n = g.level.floors.find(f => f.x0 === o.x1), h = p.y - (n?.y ?? o.y), v = p.vy; return (v + Math.sqrt(Math.max(0, v * v + 3400 * h))) / 1700; };
 const T_CHAO = (g: Game, o: Obs) => { const p = g.p, h = p.y - (o.y - o.h), v = p.vy; return (v + Math.sqrt(Math.max(0, v * v + 3400 * h))) / 1700; }; // segundos até tocar o piso de baixo
 
 // Tempo até o chão numa queda; depois de tocar, segue contando para trás (gesto atrasado)
 export const caindo = (g: Game, o: Obs) => { const p = g.p; if (p.x <= o.x0) return 9; return p.st === 'air' ? T_CHAO(g, o) : p.st === 'stick' && p.floor.y < o.y ? -p.t : 9; };
 
 export function jogar(G: Fabrica, pf: Perfil, semente: number, src: Pista | string): Corrida {
-  const g = new G(false, false, src), p = g.p, r = dado(semente), obs = g.level.obs, idx = new Map(obs.map((o, i) => [o, i])); let queda = 0, pend = 0, alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tGesto = -9, dirA = '', errosAntes = 0, ult = -1;
+  const g = new G(false, false, src), p = g.p, r = dado(semente), obs = g.level.obs, idx = new Map(obs.map((o, i) => [o, i])); let vao: Obs | null = null, rolou = false, r1 = 0, r2 = 1, queda = 0, pend = 0, alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tGesto = -9, dirA = '', errosAntes = 0, ult = -1;
   const P: Passagem[] = [], C: Corrida = { fim: '', causa: '', onde: -1, x: 0, tempo: 0, pontos: 0, combo: 0, erros: 0, notas: [], fases: [0, 0, 0, 0], sufocos: 0, escapes: 0, escorregou: 0, agarrou: 0, fugas: 0, passagens: P, ignorados: 0, gestos: 0 }; let faseA = 0, cur: Passagem | null = null;
   const vai = (d: Dir) => { const s = p.serial, b = (p as unknown as { buf: string }).buf, a = p.rollAge; C.gestos++; g.swipe(d); cur?.gestos.push(`${d === 'up' ? '↑' : '↓'}${alvo ? p.timeTo(alvo).toFixed(2) : ''}`); if (s === p.serial && (p as unknown as { buf: string }).buf === b && a === p.rollAge) C.ignorados++; };
+  let prox = 0; // Supercorrida: quando sai o próximo impulso
   for (let k = 0; k < 400 / STEP && !g.over; k++) {
-    const o = p.nextObs(), agora = k * STEP, n = g.notas[1] + g.notas[2] + g.notas[3], e = g.errors, antes = [...g.notas]; if (o !== alvo) { alvo = o; if (o) { const cansa = g.errors > errosAntes ? pf.susto : 1; errosAntes = g.errors; const d = o.kind === 'b' || o.kind === 'd' ? 'down' : 'up'; tira = pf.vies + r.n() * pf.ruido * cansa * carga(agora + Math.min(3, Math.max(0, p.timeTo(o))) - tGesto, d !== dirA); falta = r.u() < pf.esquece; errado = r.u() < pf.troca; feito = false; cur = { i: idx.get(o)!, vel: 0, estagio: g.flow.stage, reacao: 0, gestos: [], res: '' }; P.push(cur); } }
+    const o = p.nextObs(), agora = k * STEP, n = g.notas[1] + g.notas[2] + g.notas[3], e = g.errors, antes = [...g.notas]; if (o !== alvo) { alvo = o; if (o) { const cansa = g.errors > errosAntes ? pf.susto : 1; errosAntes = g.errors; const d = o.kind === 'b' || o.kind === 'd' ? 'down' : 'up'; tira = pf.vies + r.n() * pf.ruido * cansa * carga(agora + Math.min(3, Math.max(0, p.timeTo(o))) - tGesto, d !== dirA); falta = r.u() < pf.esquece; errado = r.u() < pf.troca; if (o.pista) { vao = o; rolou = false; falta = falta && r.u() < .3; errado = false; r1 = r.n(); r2 = r.u(); } feito = false; cur = { i: idx.get(o)!, vel: 0, estagio: g.flow.stage, reacao: 0, gestos: [], res: '' }; P.push(cur); } }
     if (o && cur) {
       const t = p.timeTo(o); if (t > .5) { cur.vel = Math.round(p.speed); cur.estagio = g.flow.stage; } cur.reacao = Math.max(cur.reacao, Math.round(t * 100) / 100);
+      if (o.pista && p.naPista) { // impulso atrás de impulso, no compasso da mão, até a hora de pular; ninguém troca de gesto sem um respiro
+        if (p.imp.t < STEP * 1.5) prox = agora + pf.reacao + .3 + .12 * Math.abs(r.n()); if (!feito && agora >= prox && t > ALVO.g + tira + .11) { g.swipe('right'); C.gestos++; prox = agora + Math.max(.06, (1 + .2 * r.n()) / (pf.taxa ?? 4.5)); }
+      }
       if (!feito && !falta) {
         if (o.kind === 'd') { if (caindo(g, o) < ALVO.d + tira) { feito = true; tGesto = agora; dirA = 'down'; vai(errado ? 'up' : 'down'); } }
         else if (p.st !== 'wall' && p.st !== 'slam' && t < Math.max(.005, alvoDe(o) + tira)) { feito = true; tGesto = agora; dirA = o.kind === 'b' ? 'down' : 'up'; vai((o.kind === 'b') !== errado ? 'down' : 'up'); }
       }
     }
+    if (vao && p.st === 'air' && p.move === 'longleap' && vao.tipo === 'precipicio-baixo' && !rolou && p.vy < 0 && T_ATE(g, vao) < Math.max(.03, .26 + pf.vies + r1 * pf.ruido * 1.4)) { rolou = true; if (r2 >= pf.esquece) vai('down'); }
     if (p.st === 'wall') { if (parado <= 0) parado = Math.max(.15, pf.reacao * (1 + .3 * r.n())); if (p.t > parado) { vai('up'); parado = 0; } }
     // Escorregou ou se pendurou: ninguém reage na hora. O tempo de reação é o mesmo da parede, com o mesmo sorteio.
     if (p.st === 'fall' && p.chance) { if (!queda) { C.escorregou++; queda = Math.max(.15, pf.reacao * (1 + .3 * r.n())); } if ((queda -= STEP) <= 0) { queda = 9; vai('up'); } } else queda = 0;
@@ -65,7 +71,8 @@ export function janela(G: Fabrica, i: number, estagio: number, base: Game | unde
   const passo = 1 / 120, res: [number, number][] = []; let seg = 0; const kind = (base ?? new G(false, false, src)).level.obs[i].kind;
   for (let t = kind === 'g' ? -.12 : kind === 'd' ? -.1 : -.02; t < .56; t += passo) {
     const g = new G(false, false, src), p = g.p, o = g.level.obs[i]; g.era.on = false; travar(g, estagio); partir(g, i); let feito = false;
-    for (let k = 0; k < 900 && !o.done && !g.over; k++) { const d = o.kind === 'd' ? caindo(g, o) : p.timeTo(o); if (!feito && d <= t && p.nextObs() === o) { feito = true; g.swipe(o.kind === 'b' || o.kind === 'd' ? 'down' : 'up'); } g.update(STEP); }
+    for (let k = 0; k < (o.pista ? 1500 : 900) && !o.done && !g.over; k++) { if (o.pista && !feito && k > 40 && k % 20 === 0) g.swipe('right'); if (o.tipo === 'precipicio-baixo' && feito && p.st === 'air' && p.vy < -500) g.swipe('down'); // na Supercorrida, seis impulsos por segundo até a hora de pular; do outro lado mais baixo, rola
+      const d = o.kind === 'd' ? caindo(g, o) : p.timeTo(o); if (!feito && d <= t && p.nextObs() === o) { feito = true; g.swipe(o.kind === 'b' || o.kind === 'd' ? 'down' : 'up'); } g.update(STEP); }
     const nota = g.errors || g.over ? 0 : g.notas[3] ? 3 : g.notas[2] ? 2 : g.notas[1] ? 1 : 0; res.push([t, nota]); if (!nota) seg = 0; else seg++;
   }
   const ok = res.filter(q => q[1]), soma = (n: number) => Math.round(res.filter(q => q[1] >= n).length * passo * 1000); void seg;
@@ -74,7 +81,7 @@ export function janela(G: Fabrica, i: number, estagio: number, base: Game | unde
 export function travar(g: Game, e: number) { const f = g.flow; f.stage = e; f.mult = STAGES[e].vel; f.update = () => { f.stage = e; f.mult = STAGES[e].vel; }; g.p.mult = f.mult; g.p.stage = e; }
 // Coloca o corredor num trecho livre antes do obstáculo, com os anteriores já resolvidos
 export function partir(g: Game, i: number) {
-  const o = g.level.obs[i], p = g.p, F = g.level.floors; for (let k = 0; k < i; k++) g.level.obs[k].done = true; const x = Math.max(o.x0 - 330, i ? g.level.obs[i - 1].x1 + 30 : 0); p.x = x; let fi = 0; F.forEach((f, k) => { if (f.x0 <= x) fi = k; }); p.fi = fi; p.y = F[fi].y; p.st = 'run';
+  const o = g.level.obs[i], p = g.p, F = g.level.floors; for (let k = 0; k < i; k++) g.level.obs[k].done = true; const x = Math.max(o.x0 - 330 - (o.pista ?? 0), i ? g.level.obs[i - 1].x1 + 30 : 0); p.x = x; let fi = 0; F.forEach((f, k) => { if (f.x0 <= x) fi = k; }); p.fi = fi; p.y = F[fi].y; p.st = 'run';
 }
 
 // ——— Relatório: junta muitas partidas e aponta onde a fase pesa ———

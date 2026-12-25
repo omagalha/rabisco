@@ -11,6 +11,8 @@ import { hexOf, type Skin } from './skins';
 import { ALTURA as H, CHAO as GROUND, Camera } from './camera';
 import { ESTILOS, decalque, fundo, graficos } from './cenario';
 import { Stick } from './stick';
+import * as corrida from './supercorrida-desenho';
+import { por } from './cosmeticos/carga';
 
 export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string; f: 0 | 1 | 2 } // f = família: 0 caderno, 1 papel técnico, 2 quadrinhos
 export const THEMES: Theme[] = [
@@ -47,7 +49,7 @@ export class Renderer {
   }
 
   draw(gm: Game, rig: Rig, dt: number, time: number, focus = 0, close = 1) {
-    const g = this.g, p = gm.v, lv = gm.level, fl = gm.flow.level; this.time = time; this.boil = 0; this.menu = close > 1.5; if (this.built !== lv) this.build(lv); else if (this.versao !== lv.versao) this.cresce(lv);
+    const g = this.g, p = gm.v, lv = gm.level, I = gm.p.imp, fl = Math.max(gm.flow.level, I.e * 1.1); this.time = time; this.stick.vento = 1.5 + .9 * I.e; this.stick.estica = 1 + .42 * I.e; this.boil = 0; this.menu = close > 1.5; if (this.built !== lv) this.build(lv); else if (this.versao !== lv.versao) this.cresce(lv);
     this.stick.calmo = this.calmo; if (this.calmo) gm.kick = gm.impX = gm.impY = 0;
     const K = this.cam; K.update(gm, p, this.w / this.h, !focus, dt);
     const s = this.h / H * K.zoom * close, vw = this.w / s, vh = this.h / s, tr = this.tremor && !this.calmo ? 1 : 0, sh = gm.shake * .2 * tr;
@@ -69,8 +71,10 @@ export class Renderer {
 
     const caiu = p.st === 'fall' && gm.p.landed < 0; if (caiu) this.splat(p.x, -p.y, th.ink, gm.cor);
     g.save();
+    if (I.e) corrida.vento(g, gm, hexOf(this.skin), th, time, por(this.carga, 20, 12, 6), this.calmo);
     this.stick.step(rig, lv, dt); if (E.end >= 0) this.vanish(gm, rig, th, s, left, top); else if (!caiu) this.stick.draw(g, rig, th); g.restore();
 
+    if (I.ativo && (I.prep > .05 || I.toques < 2)) corrida.convite(g, gm, th, time, this.calmo);
     if (this.vitoria) this.festa(gm, true);
     const back = (1 - gm.alpha) / 120; for (const q of gm.parts) { if (q.life <= 0 || q.x < left - 10) continue; g.globalAlpha = Math.min(1, q.life / q.max * 1.6); g.fillStyle = q.c; g.beginPath(); g.ellipse(q.x - q.vx * back, -q.y + q.vy * back, q.r * 1.5, q.r * .8, q.r * 3, 0, 7); g.fill(); }
     g.globalAlpha = 1; this.boil = Math.floor(time * 7) % 3; if (E.on && E.danger > .5) this.marks(left, top, vh, th.ink, (E.danger - .5) * 2); this.eraser(gm, left); if (fl > .9 && !this.calmo) this.corners(left, top, vw, vh, th.ink, (fl - .9) * 10);
@@ -188,6 +192,7 @@ export class Renderer {
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) this.risco(c, c.hatch);
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) this.risco(c, c.line);
+    if (lv.corrida) { for (const o of lv.obs) if (o.pista && o.x1 > a - 200 && o.x0 - o.pista < b + 200) { corrida.pista(g, o, t, gm, this.time, a, b, this.nivel > 1 || this.calmo); if (o.x1 < b + 900) corrida.destino(g, o, -(lv.floors.find(f => f.x0 === o.x1)?.y ?? o.y), t, this.time, this.calmo); } corrida.marcas(g, gm, t, a, b); g.strokeStyle = t.ink; }
     for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + (o.tipo === 'lapis-rolante' ? 900 : 200)) {
       const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, q = cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
       if (z || q) g.translate(z, q); this.obstacle(o, t, top, gm); if (z || q) g.translate(-z, -q);
@@ -204,7 +209,7 @@ export class Renderer {
   private festa(gm: Game, frente: boolean) { const v = this.vitoria!, D = pintor.d, F = D?.FESTAS[v.id]; if (!D || !F || !!F.frente !== frente || v.u > 2.6) return; const t = THEMES[gm.pageAt(gm.p.x)]; D.festa(this.g, v.id, { u: this.calmo ? Math.max(.5, v.u) : v.u, x: v.x, y: -v.y, cx: gm.v.x, cy: -gm.v.y, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, carga: this.carga }); }
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
   private inkTrail(gm: Game, rig: Rig, dt: number) {
-    const g = this.g, B = gm.base, fl = gm.flow.level, life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
+    const g = this.g, B = gm.base, fl = Math.max(gm.flow.level, Math.min(1, gm.p.imp.e * 1.15)), life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
     if (dt > 0) { for (const q of T) q.t += dt; if (fl > .04 && gm.v.st !== 'fall') if (T.length > 70) T.shift(); T.push({ x: rig.hip.x, y: rig.hip.y + 8, t: 0 }); }
     while (T.length && T[0].t > life) T.shift();
     const ink = THEMES[gm.pageAt(gm.p.x)].ink, strand = (c: string, w: number, off: number, al: number) => {
@@ -220,7 +225,7 @@ export class Renderer {
   }
   // Traços de lápis passando no fundo, sempre atrás de plataformas e obstáculos
   private speedLines(gm: Game, a: number, b: number, top: number, vh: number, t: Theme) {
-    const g = this.g, fl = gm.flow.level, n = Math.round(fl * (this.calmo ? 4 : this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
+    const g = this.g, fl = Math.max(gm.flow.level, Math.min(1, gm.p.imp.e * 1.15)), n = Math.round(fl * (this.calmo ? 4 : this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
     if (n) {
       g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
@@ -262,10 +267,10 @@ export class Renderer {
 
   // Buraco: escurece em camadas até o fundo, para dar a noção da altura
   private pit(o: Obs, t: Theme, bot: number) {
-    const g = this.g, w = o.x1 - o.x0, y = -o.y, fundo = y + FUNDO; g.fillStyle = t.ink; g.globalAlpha = .085;
-    for (let i = 0; i < 6; i++) { const k = y + 34 + i * 40; if (k < bot) g.fillRect(o.x0, k, w, Math.min(fundo, bot) - k); } g.globalAlpha = 1;
+    const g = this.g, w = o.x1 - o.x0, y = -o.y, F = o.fundo ?? FUNDO, fundo = y + F; g.fillStyle = t.ink; g.globalAlpha = .085;
+    for (let i = 0; i < 6; i++) { const k = y + 34 + i * 40 * F / FUNDO; if (k < bot) g.fillRect(o.x0, k, w, Math.min(fundo, bot) - k); } g.globalAlpha = 1;
     if (fundo < bot) { g.fillStyle = t.fill; g.fillRect(o.x0, fundo, w, bot - fundo); }
-    const P = this.paths(o, a => { this.line(0, FUNDO, w, FUNDO, o.x0, 1.6, a); for (let i = 0; i < 7; i++) { const x = w * (.06 + .14 * i), l = 60 + 120 * hash(o.x0 + i); this.line(x, FUNDO - 12 - l, x + 5, FUNDO - 14, i, 2, a); } });
+    const P = this.paths(o, a => { this.line(0, F, w, F, o.x0, 1.6, a); for (let i = 0; i < 7; i++) { const x = w * (.06 + .14 * i), l = 60 + 120 * hash(o.x0 + i); this.line(x, F - 12 - l, x + 5, F - 14, i, 2, a); } });
     g.globalAlpha = .4; g.strokeStyle = t.ink; g.lineWidth = 2.4; g.stroke(P[0]); g.globalAlpha = 1;
   }
   // No fundo sobra só o borrão de tinta

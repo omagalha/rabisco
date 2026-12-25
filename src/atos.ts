@@ -1,4 +1,4 @@
-import type { Kind } from './obstaculos';
+import type { Kind, TipoId } from './obstaculos';
 import type { Causa } from './physics';
 import type { Nota } from './flow';
 import type { Move } from './parkour';
@@ -11,6 +11,10 @@ export type Ato =
   | { t: 'colisao'; causa: Causa }
   | { t: 'escorregou' } | { t: 'agarrou' } | { t: 'resgate' }   // saiu da borda, segurou, subiu de volta
   | { t: 'critico' } | { t: 'fuga' }                            // a borracha encostou; ele escapou do bote
+  // Supercorrida: entrou na pista de impulso; mudou de estágio (0 a 5, 5 = impulso máximo); saltou; chegou do outro lado; caiu.
+  // Ninguém escuta ainda. Servem para as conquistas planejadas em docs/etapa-22-supercorrida.md
+  | { t: 'supercorrida' } | { t: 'impulso'; estagio: number; toques: number } | { t: 'salto-longo'; nota: Nota; impulso: number; vao: number }
+  | { t: 'travessia'; tipo: TipoId; nota: Nota; impulso: number; perfeita: boolean; beirada: boolean; critico: boolean } | { t: 'sem-travessia'; motivo: 'parado' | 'impulso' | 'cedo' | 'tarde' }
   | { t: 'fim'; fim: 'win' | 'caught' | 'fell'; tempo: number }
   | { t: 'recorde'; fase: string; pontos: number }
   // Só no modo sem fim: passou por um marco (500, 1000, 2000…), entrou numa faixa de dificuldade, bateu o próprio recorde de distância

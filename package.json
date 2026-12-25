@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -15,6 +15,7 @@
     "desafios": "node tools/desafios.mjs",
     "economia": "node tools/economia.mjs",
     "compras": "node tools/compras.mjs",
+    "supercorrida": "node tools/supercorrida.mjs",
     "infinito": "node --expose-gc tools/infinito.mjs",
     "test": "node tools/testes.mjs"
   },

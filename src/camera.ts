@@ -15,7 +15,8 @@ export class Camera {
     const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = 335 * p.ritmo * gm.flow.mult;
     // Enquadramento: quanto mais rápido, mais espaço à frente e mais campo de visão. No perigo chega perto, mas só até onde o caminho permite.
     let foco = .33 - .055 * fl + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
-    if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
+    const I = gm.p.imp, o = I.ativo ? gm.level.obs.find(q => q.pista && q.x1 > p.x) : undefined; if (I.v || I.e) { foco -= .07 * Math.max(I.e, I.prep * .6); z -= .1 * I.prep + .2 * I.e; } // Supercorrida: abre o quadro aos poucos, para caber o vão e o outro lado
+    if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else if (I.v || I.e) { z = Math.min(z, ALTURA * proporcao * (1 - foco) / (Math.max(v, p.speed) * 1.45)); if (o && o.x0 - p.x < p.speed * 1.5) z = Math.min(z, ALTURA * proporcao * (1 - foco) / (o.x1 + 170 - p.x)); z = Math.max(.5, z); } else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
     if (!livre) { z = 1 - .12 * fl; foco = .33; }
     if (this.novo) { this.novo = false; this.zoom = z; this.focus = foco; }
     if (gm.kick) { this.vz += gm.kick; gm.kick = 0; } if (gm.impX || gm.impY) { this.vix += gm.impX; this.viy += gm.impY; gm.impX = gm.impY = 0; }
@@ -31,7 +32,7 @@ export class Camera {
   }
   // Altura: acompanha saltos e escaladas e desce ou sobe antes do degrau, para mostrar onde ele vai pisar
   private alvoY(gm: Game, p: Player, z: number) {
-    const F = gm.level.floors, f = F[p.fi]; if (p.st === 'fall') return p.chance ? f.y - 40 : f.y - 232; if (p.st === 'caught') return f.y; if (p.st === 'salva' || p.st === 'hang') return (F[p.fi + 1] ?? f).y - 40;
+    const F = gm.level.floors, f = F[p.fi]; if (p.st === 'fall') return p.chance ? f.y - 40 : f.y - p.fundo + 98; if (p.st === 'caught') return f.y; if (p.st === 'salva' || p.st === 'hang') return (F[p.fi + 1] ?? f).y - 40;
     // "base" é o piso onde ele está ou está prestes a pisar: assim a vista já se prepara durante a escalada ou o salto
     const sobe = p.st === 'climb', passou = p.x > f.x1 + 2 && !!F[p.fi + 1], base = sobe || passou ? F[p.fi + 1] ?? f : f, nf = F[F.indexOf(base) + 1];
     let y = sobe ? p.y + 8 : passou && base.y < f.y ? base.y + Math.max(0, p.y - base.y) * .3 : base.y + (p.y - base.y) * (p.st === 'air' ? .32 : .25);

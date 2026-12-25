@@ -9,6 +9,8 @@ const MIX = {
   eraser_chase: [1, 0], eraser_rub: [1, .5], eraser_near: [.5, .8], player_erased: [.72, 1], defeat: [.46, 1], victory: [.62, 1],
   achievement: [.42, .4],
   ui_click: [.7, .04], ui_confirm: [.62, .08], ui_back: [.75, .08], page_turn: [.6, .15],
+  // Supercorrida: gravações que ainda vão chegar (docs/etapa-22-supercorrida.md). Até lá, cada uma tem um som feito por código
+  sprint_ready: [.6, .3], sprint_boost: [.5, .04], sprint_max: [.66, .5], long_leap: [.72, .3], long_leap_air: [.4, .3], long_leap_land: [.8, .3], sprint_fail: [.7, .5],
   // Pacote V3: as peças e os mundos dos Cadernos 2 e 3
   mola_comprime: [.32, .1], mola_solta_01: [.4, .1], mola_solta_02: [.42, .1], pagina_dobra_01: [.52, .15], pagina_dobra_02: [.66, .15], regua_desliza: [.32, .1], regua_para: [.55, .1], lapis_rola: [.5, 0],
   impacto_tecnico: [.46, .08], impacto_gibi_01: [.4, .08], impacto_gibi_02: [.39, .08], impacto_gibi_03: [.38, .08], virada_prancha: [.33, .15], virada_quadro: [.44, .15], fim_prancha: [.5, 1], fim_gibi: [.8, 1],
@@ -23,15 +25,17 @@ const PONTAS: Partial<Record<Som, [number, number]>> = {
 const EMENDA = .02; // o laço do lápis: o fim se mistura ao começo. O lápis bate a cada 75,5 ms e o arquivo tem 850: tirando 20, cada volta dá 11 batidas exatas e o ritmo não tropeça
 // Só baixam para quem vai usar. 1 = Caderno 2, 2 = Caderno 3, 0 = os dois (modo sem fim e laboratório)
 const PACOTES: readonly (readonly Som[])[] = [[], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'impacto_tecnico', 'virada_prancha', 'fim_prancha'], ['lapis_rola', 'regua_desliza', 'regua_para', 'impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03', 'virada_quadro', 'fim_gibi']];
+// Os arquivos da Supercorrida que já existem em public/sfx. Chegou um? Escreva o nome aqui, e ele passa a tocar no lugar do som provisório
+const CORRIDA: readonly Som[] = ['sprint_ready', 'sprint_boost', 'sprint_max', 'long_leap', 'long_leap_air', 'long_leap_land', 'sprint_fail'], CORRIDA_PRONTOS: readonly Som[] = [];
 const pedidos = new Set<Som>();
 const buf = new Map<Som, AudioBuffer>(), ultimo = new Map<Som, number>(), VOZES = 14; let vozes = 0, toque = -1e9;
 
 // Baixa e decodifica uma vez só, ainda no carregamento. Se algo falhar, o jogo segue sem aquele som.
 const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
 export function carregar() {
-  const novos = new Set(PACOTES.flat()); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
+  const novos = new Set([...PACOTES.flat(), ...CORRIDA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
 }
-export function trazer(mundo: 0 | 1 | 2) { baixa(mundo ? PACOTES[mundo] : PACOTES.flat()); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazer(mundo: 0 | 1 | 2) { baixa(mundo ? PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
 function baixa(l: readonly Som[]) {
   const nomes = l.filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
   for (const n of nomes) { pedidos.add(n); void fetch(`sfx/${n}.wav`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
@@ -109,6 +113,16 @@ export const sfx = {
   pancada: (f: number) => { grave(150, 38, .26, .3 + .6 * f); chiado(1600, 500, .16, .1 + .3 * f); },
   escapou: () => { chiado(900, 5200, .22, .34); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 5, 12].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .06; o.type = 'triangle'; o.frequency.value = 523 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.16, h + .01); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
   coracao: (f: number) => { grave(78, 44, .13, .5 * f); grave(66, 40, .12, .34 * f, .15); },
+  // Supercorrida. e = esforço, de 0 a 1: os impulsos sobem de tom conforme ele acelera
+  corrida: {
+    pronto: () => { if (varia(['sprint_ready'])) return; chiado(260, 1100, .32, .2); grave(82, 132, .3, .42); },
+    impulso: (e: number) => { if (varia(['sprint_boost'], .8 + .3 * e, .9 + .3 * e)) return; chiado(800 + 1300 * e, 2400 + 2600 * e, .1, .15 + .12 * e); grave(105 + 85 * e, 62 + 30 * e, .085, .26 + .16 * e); },
+    maximo: () => { if (varia(['sprint_max'])) return; chiado(1300, 6400, .34, .26); grave(110, 340, .3, .3); },
+    salto: (e: number) => { if (varia(['long_leap'], .85 + .25 * e)) return; tocar('jump', 1.15, .84); chiado(420, 3200 + 1600 * e, .34, .24 + .14 * e); grave(150, 52, .2, .4); },
+    ar: (dura: number) => { if (varia(['long_leap_air'])) return; chiado(1900, 520, Math.min(1.3, dura), .1); },
+    pouso: (q: number) => { chaoT = agora(); if (varia(['long_leap_land'], .8 + .3 * q)) return; tocar('land_heavy', .9 + .25 * q, .92); grave(130, 34, .3, .3 + .4 * q); chiado(2200, 420, .22, .12 + .14 * q); },
+    falha: () => { if (varia(['sprint_fail'])) return; grave(330, 58, .7, .3); chiado(1500, 260, .5, .12); },
+  },
   comprime: () => { varia(['mola_comprime']); },
   mola: () => { if (varia(SOLTA, 1, .98 + Math.random() * .04)) return; if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), p = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(620, t + .34); v.frequency.value = 27; p.gain.setValueAtTime(70, t); p.gain.linearRampToValueAtTime(8, t + .4); v.connect(p).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g).connect(bus); o.start(t); v.start(t); o.stop(t + .5); v.stop(t + .5); o.onended = () => g.disconnect(); },
   dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },

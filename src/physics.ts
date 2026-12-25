@@ -2,6 +2,7 @@ import type { Dir } from './input';
 import { subida, type Floor, type Level, type Obs } from './level';
 import type { Nota } from './flow';
 import { REGRAS, type Faixa } from './regras';
+import { Impulso, alcance, saida, type Momento } from './supercorrida';
 import { ALTO, CURTA, LARGO, LIVRE, gapMove, vaultMove, wallMove, type Move } from './parkour';
 
 export type State = 'run' | 'prep' | 'air' | 'vault' | 'slide' | 'roll' | 'climb' | 'stick' | 'stumble' | 'slam' | 'wall' | 'fall' | 'salva' | 'hang' | 'caught' | 'idle';
@@ -18,7 +19,7 @@ const GOLPE: Record<Golpe, { dur: number; livre: number; resto: (u: number) => n
 };
 const { corpo: C, janelas: J, buffer: B, tolerancia: { beirada: BEIRA, rolamento: ROLA } } = REGRAS;
 export const FUNDO = 330; // profundidade do buraco, e a folga para pular logo depois de passar da beirada
-export interface Hooks { clean(o: Obs, nota: Nota, move: Move): void; error(why: Causa, cedo: boolean): void; late(): void; fim(): void; act(name: State): void }
+export interface Hooks { clean(o: Obs, nota: Nota, move: Move): void; error(why: Causa, cedo: boolean): void; late(): void; fim(): void; act(name: State): void; salto?(m: Momento): void }
 
 const { reacao: REAGE, alcance: ALCANCE, segura: SEGURA } = REGRAS.beirada;
 export const PENDURA = 118; // com os braços esticados, os pés ficam a esta distância da beirada
@@ -42,9 +43,11 @@ export class Player {
   chance = false; // escorregou e ainda dá para se jogar até a beirada
   golpe: Golpe = 'canela'; private tombo: Golpe | '' = ''; private beira = -1; private aguarda = 0; private pend: Obs | null = null; private pesado = false; private errT = 9; private errD: Dir | '' = ''; private sw: { d: Dir; o: Obs | null } = { d: 'up', o: null };
   private from = { x: 0, y: 0 }; cur: Obs | null = null;
+  // Supercorrida: o embalo dos gestos para a direita, e a conta do último Long Leap (para dizer o que faltou)
+  readonly imp = new Impulso(); fundo = FUNDO; salto = { v: 0, antes: 0, ate: 0, vao: 0, fino: false, voo: 1 };
   constructor(public lv: Level, private hk: Hooks) {}
 
-  get speed() { return TUNE.base * this.ritmo * this.mult * this.slow; }
+  get speed() { return TUNE.base * this.ritmo * (this.imp.v || this.mult) * this.slow; }
   // Quanto do ritmo está perdendo agora, de 0 a 1: é o que a borracha aproveita para chegar
   get perda() { return this.st === 'slam' || this.st === 'wall' || this.st === 'hang' ? .36 : this.st === 'climb' && this.pesado ? .15 : 1 - this.slow + (this.st === 'stumble' ? .3 * (1 - GOLPE[this.golpe].resto(this.t / this.dur)) : 0); }
   get floor(): Floor { return this.lv.floors[this.fi]; }
@@ -60,7 +63,12 @@ export class Player {
   // só levanta depois que a cabeça, que vem atrás, saiu de baixo da régua
   private underBar() { for (const o of this.lv.bars) if (this.x > o.x0 - 14 && this.x < o.x1 + 26) return true; return false; }
 
+  get naPista() { return this.imp.ativo && !this.imp.voando; }
+  // O gesto para a direita já vale um instante antes de a pista começar
+  get pedeCorrida() { if (this.imp.ativo) return true; if (!this.lv.corrida) return false; const o = this.nextObs(); return !!o?.pista && this.x > o.x0 - o.pista - 170; }
   swipe(d: Dir) {
+    if (d === 'right') { const I = this.imp; if (I.ativo ? this.st !== 'air' && this.st !== 'prep' && I.toca() : false) this.hk.salto?.('impulso'); else if (!I.ativo && this.pedeCorrida) I.guarda(); return; }
+    if (this.naPista && this.st !== 'air' && this.st !== 'fall' && this.st !== 'salva' && this.st !== 'hang' && this.st !== 'climb') { if (d === 'up') this.arranca(); return; } // correndo para o vão, para baixo não faz nada: pode ser só o dedo voltando
     if (this.st === 'fall' && this.chance && d === 'up') { this.chance = false; this.from = { x: this.x, y: this.y }; this.set('salva', .26); return; } // uma única tentativa
     if (this.st === 'fall' || this.st === 'caught') return; if (this.st === 'salva') { if (d === 'up') { this.buf = d; this.bufT = B.parede; } return; }
     if (this.st === 'hang') { if (d === 'up') { this.cur = null; this.move = 'climb'; this.pesado = true; this.startClimb(.62); } return; }
@@ -71,9 +79,11 @@ export class Player {
     if (this.busy) { this.buf = d; this.bufT = this.st === 'slam' ? B.parede : B.ocupado; return; }
     if (this.st === 'wall') { if (d === 'up') { this.cur = null; this.move = 'climb'; this.pesado = true; this.startClimb(.6 + Math.max(0, this.lv.floors[this.fi + 1].y - this.y - 200) * .002); } return; } // sair da parede é decisão do jogador
     const o = this.nextObs(), tt = o ? this.timeTo(o) : 9; this.sw.d = d; this.sw.o = o;
+    if (this.st === 'air' && d === 'up' && this.beira >= 0 && o?.pista) { o.perfect = o.fino = false; this.y = this.floor.y; this.trick = false; this.mira(o); this.launch(); return; }
     if (this.st === 'air' && d === 'up' && this.beira >= 0 && o) { o.perfect = false; this.y = this.floor.y; this.trick = false; this.move = this.floor.rampa ? 'dobra' : gapMove(this.lv.floors[this.fi + 1], this.speed, false, 0); this.launch(); return; } // passou um triz da beirada: ainda vale
     if (this.st === 'air') {
-      if (d === 'down') { if (this.rollAge < 0) { this.rollAge = 0; this.vy = Math.min(this.vy, 0) - 120; } }
+      if (d === 'down' && this.move === 'longleap') { if (this.vy < 60 && this.rollAge < 0) this.rollAge = 0; } // só se prepara para rolar: não corta o voo
+      else if (d === 'down') { if (this.rollAge < 0) { this.rollAge = 0; this.vy = Math.min(this.vy, 0) - 120; } }
       else { this.buf = d; this.bufT = B.ar; }
       return;
     }
@@ -94,6 +104,14 @@ export class Player {
       : this.stage >= 3 && tt > LIVRE ? 'flip' : 'jump'; // pista livre no Flow: pulo vira mortal
     this.jump(this.move === 'flip');
   }
+  // Para cima na pista de impulso. Perto da beirada é o Long Leap; longe dela, só um pulinho que custa embalo e nunca cai no vão
+  private arranca() {
+    const o = this.nextObs(); if (!o || this.st === 'prep') return; const tt = this.timeTo(o), L = REGRAS.supercorrida.salto; this.sw.d = 'up'; this.sw.o = o;
+    if (tt > L.cedo) { this.imp.perde(.2); this.move = 'jump'; this.pulinho = Math.min(TUNE.jump * .8, Math.max(240, (tt - .14) * TUNE.gravity / 2)); this.jump(false); return; }
+    avalia(o, tt); this.mira(o); this.trick = false; this.set('prep', L.compressao);
+  }
+  private pulinho = 0;
+  private mira(o: Obs) { this.move = 'longleap'; this.salto.vao = o.x1 - o.x0; this.salto.fino = o.perfect && o.fino; }
   // O salto começa com uma flexão curtinha dos joelhos (50 ms) e só então sai do chão
   private jump(trick: boolean) { this.trick = trick; this.set('prep', .05); }
   salta() { if (this.st === 'fall' || this.st === 'caught') return; this.move = 'flip'; this.trick = true; this.launch(); }
@@ -103,7 +121,10 @@ export class Player {
     // No ar o embalo fica guardado: ganhar ou perder Flow no meio do pulo não muda onde ele cai
     this.airV = this.speed;
     if (this.move === 'barreira') this.vy = 520;
-    if (this.move === 'mola' && n) { // sobe o bastante para passar da quina, e anda só o que dá para não bater nela
+    if (this.pulinho) { this.vy = this.pulinho; this.pulinho = 0; }
+    else if (this.move === 'longleap' && n) { // tudo sai do embalo: ele decide a altura e a distância, e o que falta não é inventado no ar
+      const I = this.imp, S = this.salto; this.vy = saida(I.v, S.fino); S.v = I.v; S.antes = Math.max(0, this.floor.x1 - this.x); S.ate = alcance(I.v, this.ritmo, n.y - this.y, S.fino); S.voo = S.ate / Math.max(1, this.airV); if (S.voo < .2) S.voo = 2 * this.vy / TUNE.gravity; I.voa(); this.hk.salto?.('lancou');
+    } else if (this.move === 'mola' && n) { // sobe o bastante para passar da quina, e anda só o que dá para não bater nela
       const H = n.y - this.y; this.vy = Math.sqrt(2 * TUNE.gravity * (H + MOLA.sobra)); const t1 = (this.vy - Math.sqrt(this.vy ** 2 - 2 * TUNE.gravity * H)) / TUNE.gravity; this.airV = Math.min(this.airV, (n.x0 - 13 - this.x) / (t1 + .025));
     } else if (this.move === 'dobra' && n) { const X = n.x0 + 60 - this.x; this.airV = Math.max(this.airV, clamp(X / .74, 420, 640)); const T = X / this.airV; this.vy = clamp((n.y - this.y) / T + TUNE.gravity * T / 2, 500, 980); }
     else if (this.move === 'precision' && n) { const T = clamp((n.x0 + 48 - this.x) / (this.airV = Math.max(this.airV, 250)), .3, .85); this.vy = clamp((n.y - this.y) / T + TUNE.gravity * T / 2, 340, 760); } // calcula o arco para cair no ponto
@@ -117,7 +138,12 @@ export class Player {
   }
   private cai(g: Golpe) { this.golpe = g; this.set('stumble', GOLPE[g].dur); }
   private ok(o: Obs, move = this.move) { o.done = true; this.hk.clean(o, !o.perfect ? 1 : o.fino ? 3 : 2, move); }
-  private startClimb(dur: number) { this.from = { x: this.x, y: this.y }; this.set('climb', dur); }
+  // Na pista de impulso, o embalo anda junto com a física: mesmo passo, mesmo resultado em qualquer tela
+  private embala(dt: number) {
+    const I = this.imp; if (!I.ativo && this.st !== 'air' && this.st !== 'fall' && this.st !== 'caught') { const o = this.nextObs(); if (o?.pista && this.x >= o.x0 - o.pista && this.x < o.x0) { I.entra(I.v || this.mult); this.hk.salto?.('entrou'); } }
+    const q = I.update(dt, this.mult); if (q) this.hk.salto?.(q);
+  }
+  private startClimb(dur: number) { if (this.imp.v) this.imp.zera(); this.from = { x: this.x, y: this.y }; this.set('climb', dur); }
 
   update(dt: number) {
     this.t += dt; this.errT += dt; if (this.pesado) this.slow = .5; else if (this.brake > 0) { this.brake -= dt; this.slow = Math.max(.58, this.slow - dt * 3.2); } else this.slow = Math.min(1, this.slow + dt * .9);
@@ -126,7 +152,7 @@ export class Player {
       if (this.bufT <= 0) this.buf = '';
       else if (!this.busy && this.st !== 'air' && this.st !== 'salva') { const b = this.buf; this.buf = ''; this.swipe(b); }
     }
-    if (this.lv.papel) this.rasga(dt);
+    if (this.lv.papel) this.rasga(dt); if (this.lv.corrida) this.embala(dt);
     if (this.aguarda > 0 && (this.aguarda -= dt) <= 0) { this.err('duro', this.pend); this.cai('duro'); }
     const { floors, obs } = this.lv, nf = floors[this.fi + 1], v = this.speed;
     switch (this.st) {
@@ -183,7 +209,7 @@ export class Player {
         }
         let i = -1; for (let k = Math.max(0, this.fi - 1); k < floors.length && floors[k].x0 <= this.x; k++) if (this.x < floors[k].x1) i = k;
         if (i >= 0 && this.vy <= 0 && this.y <= floors[i].y) this.land(i);
-        else if (this.y < Math.min(this.floor.y, nf?.y ?? 0) - 70) this.fallIn();
+        else if (this.y < Math.min(this.floor.y, nf?.y ?? 0) - (this.move === 'longleap' ? 130 : 70)) this.fallIn();
         break;
       }
       case 'vault': {
@@ -211,7 +237,7 @@ export class Player {
         if (this.chance && this.t > REAGE) { this.chance = false; this.hk.fim(); }
         if (this.landed < 0) break; this.vy -= 900 * dt; this.y += this.vy * dt; this.x += this.airV * dt; this.airV *= Math.exp(-dt * 1.6);
         const solto = this.floor.papel, vao = 15 + 33 * clamp((this.t - .1) * 3.4); if (nf && this.x > nf.x0 - vao) { this.x = nf.x0 - vao; this.airV = -45; } if (!solto) this.x = Math.max(this.x, this.floor.x1 + Math.min(vao, 36)); // raspa nas bordas; girando, o corpo ocupa mais espaço
-        if (this.y < this.floor.y - FUNDO) { this.y = this.floor.y - FUNDO; this.landed = -1; this.hk.act('fall'); }
+        if (this.y < this.floor.y - this.fundo) { this.y = this.floor.y - this.fundo; this.landed = -1; this.hk.act('fall'); }
         break;
       case 'caught': if (this.x > this.floor.x1) break; // apagado ainda pendurado
         this.x = Math.max(this.x, Math.min(this.floor.x1 - 12, this.x + 150 * Math.exp(-3.4 * this.t) * dt)); // ainda tenta correr
@@ -227,13 +253,18 @@ export class Player {
   }
   private fallIn() {
     const o = this.lv.obs.find(k => k.kind === 'g' && k.x1 === this.lv.floors[this.fi + 1].x0);
-    this.vy = Math.max(this.vy, -120); this.rollAge = -1; this.trick = false; this.chance = this.lv.floors[this.fi + 1].x0 - this.x < 235; this.err('buraco', o); this.set('fall'); if (!this.chance) this.hk.fim(); // longe demais da beirada: não há o que agarrar
+    this.fundo = o?.fundo ?? FUNDO; if (o?.pista) { this.hk.salto?.('faltou'); this.imp.zera(); }
+    this.vy = Math.max(this.vy, -120); this.rollAge = -1; this.trick = false; this.chance = this.lv.floors[this.fi + 1].x0 - this.x < (this.move === 'longleap' ? 160 : 235); this.err('buraco', o); this.set('fall'); if (!this.chance) this.hk.fim(); // longe demais da beirada: não há o que agarrar
   }
-  private pendura(o?: Obs | null) { this.vy = 0; this.rollAge = -1; this.trick = false; if (o !== null) this.err('beirada', o); this.set('hang'); }
+  private pendura(o?: Obs | null) { if (this.lv.corrida) { this.imp.zera(); this.hk.salto?.('beirada'); } this.vy = 0; this.rollAge = -1; this.trick = false; if (o !== null) this.err('beirada', o); this.set('hang'); }
   private land(i: number) {
     const fell = this.apex - this.lv.floors[i].y, armed = this.rollAge >= 0, age = this.rollAge;
     this.fi = i; this.y = this.floor.y; this.impact = -this.vy; this.landed++; this.vy = 0; this.rollAge = -1; this.trick = false;
     const o = this.lv.obs.find(k => !k.done && (k.kind === 'g' || k.kind === 'd' || k.kind === 'm') && k.x1 <= this.x);
+    if (this.move === 'longleap' && o?.pista) { // depois do voo o embalo continua no chão. Do outro lado mais baixo, sem rolar, dói
+      this.imp.solta(); this.hk.salto?.('cruzou'); if (o.tipo !== 'precipicio-baixo') { this.ok(o); if (armed) this.set('roll', .42); else this.set('run'); return; }
+      if (armed) { this.ok(o); this.set('roll', .5); return; }
+    }
     if (fell > TUNE.hardFall && this.move !== 'dobra') { // a dobra lança para a frente, não para baixo: não pede rolamento
       if (!armed) { this.pend = o ?? null; this.aguarda = ROLA; this.set('stick', .2); return; } // agacha com o impacto; só vira erro se o gesto não vier logo
       if (o) { if (o.kind === 'd') avalia(o, age); this.ok(o, 'roll'); }

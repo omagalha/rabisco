@@ -41,6 +41,10 @@ const LAZY: Key[] = [ // passa sentado: primeiro a mão de trás, depois a da fr
 const VAULTS: Partial<Record<Move, [Key[], number]>> = { speed: [SPEEDV, 22], kong: [KONG, 21], lazy: [LAZY, 16], dash: [DASH, 13] };
 const PRECISION: Key[] = [
   [0, AIR[0][1]], [.32, pose(24, 128, 28, 108, 30, 86, 92, 62, 100, 48, 4)], [.7, pose(14, 88, 26, 76, 30, 78, 52, 68, 60, 47, 4)], [1, pose(6, 58, 34, 46, 34, 40, 24, 32, 28, 47, 2)]];
+// Long Leap, como no salto em distância: explode com um joelho alto, estica o corpo inteiro no ar, junta as pernas à frente para alcançar o chão
+const LEAP: Key[] = [
+  [0, pose(26, 148, 36, -72, 30, 104, 92, -52, 6, 50, -3)], [.16, pose(14, 158, 16, -96, 14, 92, 52, -58, 24, 51, -5)], [.4, pose(-4, 172, 10, 140, 18, 18, 58, -34, 66, 50, -7)], [.62, pose(12, 138, 14, 112, 20, 72, 60, 38, 82, 49, -1)],
+  [.86, pose(40, 84, 12, 66, 18, 96, 30, 84, 40, 47, 6)], [1, pose(24, 34, 40, -30, 44, 58, 26, 16, 44, 46, 4)]];
 // Mola: corpo esticado para cima, depois recolhe para pousar. Dobra: salto aberto, longo. Barreira: uma perna na frente, sem mãos
 const MOLA: Key[] = [[0, pose(4, 172, 12, 160, 16, 14, 18, -8, 26, 50, -2)], [.34, pose(2, 158, 26, 140, 30, 20, 30, 0, 44, 50, -1)], [.66, pose(16, 96, 40, 70, 44, 66, 70, 34, 86, 48, 3)], [1, pose(10, 56, 48, 40, 46, 42, 26, 14, 36, 48, 1)]];
 const DOBRA: Key[] = [[0, pose(22, 128, 30, -58, 34, 82, 60, -44, 16, 49, -3)], [.3, pose(26, 122, 14, -84, 18, 88, 14, -66, 22, 50, -4)], [.62, pose(20, 104, 22, -70, 26, 78, 20, -48, 40, 50, -1)], [1, pose(9, 54, 52, 48, 46, 42, 24, 10, 38, 48, 1)]];
@@ -89,14 +93,14 @@ export class Animator {
   private residual = 0; private resT = 1; private hipX = 0; private hx = 0; private hv = 0;
   private lock = [0, 0]; private lift = [0, 0]; private stance = [false, false]; private swap = false; private pushT = 1; private pe = true; private y0 = 0; private low = [0, 0];
   private c = 0; private cv = 0; private lean = 12; private lv2 = 0; // molas: flexão das pernas e tronco
-  private medo = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
+  private medo = 0; private esforco = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
 
   desloca(d: number) { this.px -= d; this.hipX -= d; this.lock[0] -= d; this.lock[1] -= d; }
   // p é o jogador já interpolado entre dois passos da física; medo vai de 0 a 1 conforme a borracha chega perto
   update(p: Player, dt: number, medo = 0): Rig {
     if (Number.isNaN(this.px)) { this.px = p.x; this.v0 = p.speed; this.hipX = p.x; }
     const dx = clamp(p.x - this.px, 0, 60), ground = !!GROUND[p.st] && (p.st !== 'stumble' || p.golpe === 'canela'), was = this.pe, changed = p.serial !== this.serial, prev = this.st, T = this.T, Q = this.Q; this.px = p.x; this.pushT += dt;
-    this.pe = ground; const fast = clamp((p.speed - 330) / 122); this.gait.set(p.speed, fast);
+    this.pe = ground; const fast = clamp((p.speed - 330) / 122); const I = p.imp, es = I.e; this.gait.set(p.speed, fast + .8 * es, 120 * es);
 
     if (changed) {
       if (was && !ground) { this.swap = p.st === 'air' && this.out[7] < this.out[9]; this.pushT = p.st === 'air' && prev === 'prep' && this.stance[this.swap ? 0 : 1] ? 0 : 1; }
@@ -111,15 +115,16 @@ export class Animator {
     if (ground) this.phase += dx / this.gait.cycle;
 
     if (dt > 0) { const a = clamp((p.speed - this.v0) / dt, -900, 900); this.acc += (a - this.acc) * (1 - Math.exp(-dt * 14)); } this.v0 = p.speed;
-    const prep = p.st === 'prep', leanT = 18 + 12 * fast + this.acc * .02 + this.c * .7 + (prep ? 9 : 0), n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    const prep = p.st === 'prep', leanT = 18 + 12 * fast + this.acc * .02 + this.c * .7 + (prep ? 9 : 0) + 17 * es + 19 * I.prep, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
     for (let i = 0; i < n; i++) {
-      this.cv += ((prep ? 13 - this.c : -this.c) * (prep ? 1500 : 330) - this.cv * (prep ? 60 : 27)) * h; this.c = clamp(this.c + this.cv * h, -2, 24);
+      this.cv += ((prep ? (p.move === 'longleap' ? 21 : 13) - this.c : 11 * I.prep - this.c) * (prep ? 1500 : 330) - this.cv * (prep ? 60 : 27)) * h; this.c = clamp(this.c + this.cv * h, -2, 24);
       this.lv2 += ((leanT - this.lean) * 150 - this.lv2 * 20) * h; this.lean += this.lv2 * h;
     }
     if (p.st === 'air' || p.st === 'vault' || p.st === 'climb') { this.c *= Math.exp(-dt * 18); this.cv = 0; }
 
-    this.medo = medo; this.target(p, fast); let rot = 0;
-    if (medo > .01 && ground) { const olha = ramp(Math.sin((p.x + p.base) * .0085), .55, .85) * medo; T[2] -= 30 * olha; T[1] += 5 * medo; T[4] += 9 * medo; T[6] += 9 * medo; } // corre mais fechado e dá olhadas para trás
+    this.medo = medo; this.esforco = es; this.target(p, fast); let rot = 0;
+    if (es > .01 && ground) { const q = Math.sin(this.phase * 4 * Math.PI); T[2] -= (13 + 4 * q) * es; T[3] += 6 * es; T[4] += 4 * es; T[6] += 4 * es; } if (I.prep > .01 && ground) { T[2] -= 30 * I.prep; T[4] += 16 * I.prep; T[6] += 16 * I.prep; } // no limite, o queixo sobe e a cabeça sacode
+    if (medo > .01 && ground && !es) { const olha = ramp(Math.sin((p.x + p.base) * .0085), .55, .85) * medo; T[2] -= 30 * olha; T[1] += 5 * medo; T[4] += 9 * medo; T[6] += 9 * medo; } // corre mais fechado e dá olhadas para trás
     if (p.st === 'air' && p.trick) rot = 360 * ease(clamp((p.t - .04) / .56));
     if (p.st === 'fall') rot = 205 * ease(clamp((p.t - .1) / .75));
     if (p.st === 'roll') { const f = clamp(p.t / p.dur); rot = 360 * (f * 1.35 - .35 * f * f * f); }
@@ -140,7 +145,7 @@ export class Animator {
     const g = this.gait, ph = this.phase, l = this.lg, c = this.c; o[0] = g.hip(ph) - c;
     g.leg(ph, 0, l); o[7] = l.thigh; o[8] = l.knee; o[11] = l.foot; g.leg(ph, .5, l); o[9] = l.thigh; o[10] = l.knee; o[12] = l.foot;
     // braços: opostos às pernas, cotovelo fecha na frente e abre atrás; ao pousar, abrem e descem para equilibrar
-    const s = Math.cos((ph - .84) * 2 * Math.PI), amp = 42 + 15 * fast;
+    const s = Math.cos((ph - .84) * 2 * Math.PI), amp = 42 + 15 * fast + 20 * this.esforco;
     o[3] = -3 - amp * s + c * .8; o[4] = 90 - 17 * s - c * 1.2; o[5] = -3 + amp * s - c * .8; o[6] = 90 + 17 * s - c * 1.2;
     o[1] = this.lean + 1.4 * Math.sin(ph * 4 * Math.PI - 1); o[2] = this.lean * .4 + c * .4; o[13] = 1.5 + c * .3 - this.acc * .004;
   }
@@ -158,8 +163,8 @@ export class Animator {
         o[3] = lerp(o[3], 70 + 62 * Math.sin(q), k); o[4] = lerp(o[4], 34, k); o[5] = lerp(o[5], -52 + 58 * Math.sin(q + 2), k); o[6] = lerp(o[6], 34, k); return;
       }
       case 'air': {
-        keys(o, p.move === 'precision' ? PRECISION : p.move === 'mola' ? MOLA : p.move === 'dobra' ? DOBRA : p.move === 'barreira' ? BARREIRA : AIR, clamp((p.v0 - p.vy) / (2 * p.v0))); if (this.swap) swapSides(o);
-        const k = ramp(-p.vy, 480, 860); o[3] += 44 * k; o[5] += 62 * k; o[1] -= 5 * k; // queda longa levanta os braços
+        keys(o, p.move === 'longleap' ? LEAP : p.move === 'precision' ? PRECISION : p.move === 'mola' ? MOLA : p.move === 'dobra' ? DOBRA : p.move === 'barreira' ? BARREIRA : AIR, p.move === 'longleap' ? clamp(p.t / p.salto.voo) : clamp((p.v0 - p.vy) / (2 * p.v0))); if (this.swap) swapSides(o);
+        const k = p.move === 'longleap' ? 0 : ramp(-p.vy, 480, 860); o[3] += 44 * k; o[5] += 62 * k; o[1] -= 5 * k; // queda longa levanta os braços
         const wl = p.lv.floors[p.fi + 1]; if (wl && wl.x0 === p.floor.x1 && wl.y > p.y && p.move !== 'mola') mix(o, o, POSES.wall, ramp(p.x, wl.x0 - 105, wl.x0 - 22)); // prepara pernas e braços para receber a parede
         const tuck = p.trick ? Math.sin(Math.PI * clamp((p.t - .04) / .56)) ** .8 : p.rollAge >= 0 ? ramp(p.rollAge, 0, .24) * .62 : 0; if (tuck) mix(o, o, TUCK, tuck); return;
       }
