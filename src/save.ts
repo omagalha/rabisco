@@ -1,20 +1,19 @@
 import { PADRAO, type Skin } from './skins';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[] }
+import { migra, ESQUEMA, type Dados } from './migra';
+import { novoTotal, type Progresso, type Total } from './progresso';
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total }
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean }
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
 function write(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada: segue sem salvar */ } }
 
 export const PONTUACAO = 3; // sobe quando a conta dos pontos muda; recordes de versões anteriores são guardados à parte
-const data = read<{ v?: number; active: number; slots: (Save | null)[] }>('rabisco.saves') ?? { v: PONTUACAO, active: -1, slots: [null, null, null] };
+const data = read<Dados>('rabisco.saves') ?? { v: PONTUACAO, esquema: ESQUEMA, active: -1, slots: [null, null, null] };
 export const cfg: Config = { musica: 3, efeitos: 4, swipe: 1, tremor: true, vibrar: true, graficos: 0, ...read<Partial<Config>>('rabisco.cfg') };
 
 const old = read<number>('rabisco.rec'); // recorde da primeira versão vira o Jogo 1
-if (old && !data.slots.some(Boolean)) { data.slots[0] = { skin: { ...PADRAO }, record: old, pct: 0, combo: 0, runs: 1, tut: !!read('rabisco.tut') }; data.active = 0; data.v = 1; }
-if ((data.v ?? 1) < PONTUACAO) {
-  for (const s of data.slots) if (s?.record) { (s.antigos ??= []).push({ v: data.v ?? 1, record: s.record }); s.record = 0; }
-  data.v = PONTUACAO; persist();
-}
+if (old && !data.slots.some(Boolean)) { data.slots[0] = { skin: { ...PADRAO }, record: old, pct: 0, combo: 0, runs: 1, tut: !!read('rabisco.tut'), fases: {}, total: novoTotal() }; data.active = 0; data.v = 1; }
+if (migra(data, PONTUACAO)) persist();
 
 export function persist() { write('rabisco.saves', data); }
 export function persistCfg() { write('rabisco.cfg', cfg); }
@@ -23,5 +22,5 @@ export const calmo = () => cfg.menos ?? matchMedia('(prefers-reduced-motion: red
 export const slots = () => data.slots;
 export const active = (): Save | null => data.slots[data.active] ?? null;
 export function choose(i: number) { data.active = i; persist(); }
-export function create(i: number, skin: Skin) { data.slots[i] = { skin, record: 0, pct: 0, combo: 0, runs: 0, tut: false }; choose(i); }
+export function create(i: number, skin: Skin) { data.slots[i] = { skin, record: 0, pct: 0, combo: 0, runs: 0, tut: false, fases: {}, total: novoTotal() }; choose(i); }
 export function erase(i: number) { data.slots[i] = null; if (data.active === i) data.active = data.slots.findIndex(Boolean); persist(); }

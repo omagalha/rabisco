@@ -1,42 +1,38 @@
-// Fases escritas em texto. Para criar uma nova, basta editar as linhas:
-//   600 = corre 600   h = caixa baixa   k = caixa larga   t = caixa alta   b = régua (deslize)   gN = buraco de N
-//   Dois buracos com menos de 260 entre eles formam uma plataforma curta (Precision Jump)
-//   wN = parede de altura N (escalada)    dN = queda de altura N (rolamento)   P = nova página
-export type Kind = 'h' | 'b' | 'g' | 'w' | 'd';
+import { TIPOS, type Kind } from './obstaculos';
+import type { Borracha } from './regras';
+export type { Kind };
+// Pista escrita em texto, lida da esquerda para a direita:
+//   600 = corre 600   h, k, t, b = peças do catálogo   gN, wN, dN = buraco, parede e queda com a medida N   P = nova página
+// Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number }
 export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; end: number }
+export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number }
+// O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
+export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false }
 
-const HINT: Record<Kind, string> = {
-  h: '↑ passa por cima', b: '↓ escorrega', g: '↑ pula na beirada', w: '↑ escala', d: '↓ rola ao cair',
-};
+const POR_SINAL = new Map(TIPOS.map(t => [t.sinal, t]));
+export const pecas = (percurso: string) => percurso.trim().split(/\s+/);
+// Uma peça do texto: obstáculo, distância livre ou virada de página. null = não reconhecida
+export function le(tk: string): { tipo: (typeof TIPOS)[number]; n: number } | { corre: number } | 'pagina' | null {
+  if (tk === 'P') return 'pagina'; if (/^\d+(\.\d+)?$/.test(tk)) return { corre: +tk };
+  const t = POR_SINAL.get(tk[0]), n = tk.slice(1); if (!t || (t.medida ? !/^\d+(\.\d+)?$/.test(n) : n !== '')) return null; return { tipo: t, n: +n };
+}
 
-export const FASE_1 = `
-750 h 680 b 690 g150 690 w120 740 d180 720 k 540 b 520 g160 550 h 480 w160 580 t 500 d190 650 b 440 g160 510
-P 390 b 400 k 440 w130 440 b 420 d190 520 g190 440 h 400 t 430 w180 400 g170 450 d220 550 b 400 g160 190 g160 190 g150 500 w140 430 k 410 d200 530
-P 340 h 360 b 360 g200 400 t 370 w190 380 d190 580 k 380 g200 400 b 360 h 360 w140 370 w150 390 g150 190 g160 420 d250 620 t 340 b 340 k 370 g170 190 g190 320`;
-
-export function buildLevel(src = FASE_1): Level {
+export function buildLevel(pista: Pista): Level {
   let x = 0, y = 0;
   const floors: Floor[] = [{ x0: -1200, x1: 0, y: 0 }], obs: Obs[] = [], pages = [-1200], seen = new Set<Kind>();
-  const add = (kind: Kind, w: number, h: number) => {
-    obs.push({ kind, x0: x, x1: x + w, y, h, done: false, perfect: false, fino: false, hit: 0, hint: seen.has(kind) ? '' : HINT[kind] });
-    seen.add(kind); x += w;
-  };
-  const next = () => floors.push({ x0: x, x1: x, y });
-  for (const tk of src.trim().split(/\s+/)) {
-    const n = +tk.slice(1);
-    if (tk === 'P') pages.push(x);
-    else if (tk === 'h') add('h', 46, 46);
-    else if (tk === 'k') add('h', 124, 42);
-    else if (tk === 't') add('h', 40, 64);
-    else if (tk === 'b') add('b', 84, 62);
-    else if (tk[0] === 'g') { add('g', n, 0); next(); }
-    else if (tk[0] === 'w') { add('w', 0, n); y += n; next(); }
-    else if (tk[0] === 'd') { add('d', 0, n); y -= n; next(); }
-    else x += +tk;
+  for (const tk of pecas(pista.percurso)) {
+    const q = le(tk); if (!q) throw new Error(`peça desconhecida na pista: "${tk}"`);
+    if (q === 'pagina') pages.push(x);
+    else if ('corre' in q) x += q.corre;
+    else {
+      const { familia: kind, largura, altura, dica } = q.tipo, w = kind === 'g' ? q.n : largura, h = kind === 'w' || kind === 'd' ? q.n : altura;
+      obs.push({ kind, x0: x, x1: x + w, y, h, done: false, perfect: false, fino: false, hit: 0, hint: seen.has(kind) ? '' : dica }); seen.add(kind); x += w;
+      if (kind === 'w') y += q.n; else if (kind === 'd') y -= q.n;
+      if (kind === 'g' || kind === 'w' || kind === 'd') floors.push({ x0: x, x1: x, y });
+    }
     floors[floors.length - 1].x1 = x;
   }
   floors[floors.length - 1].x1 = x + 3000;
-  return { floors, obs, boxes: obs.filter(o => o.kind === 'h'), bars: obs.filter(o => o.kind === 'b'), pages, end: x };
+  return { floors, obs, boxes: obs.filter(o => o.kind === 'h'), bars: obs.filter(o => o.kind === 'b'), pages, temas: pages.map((_, i) => pista.temas?.[i] ?? pista.temas?.[pista.temas.length - 1] ?? Math.min(i, 2)), end: x };
 }

@@ -27,3 +27,4 @@ export const REGRAS = {
   beirada: { reacao: .24, camera: .36, alcance: 150, segura: 1.15 },           // escorregou: por quanto tempo da queda ainda dá para se jogar, câmera lenta nesse instante, altura que a mão alcança e quanto ele aguenta pendurado
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };
+export type Borracha = typeof REGRAS.borracha; // o que uma fase pode mudar

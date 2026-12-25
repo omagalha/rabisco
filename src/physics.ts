@@ -30,7 +30,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export class Player {
   x = 0; y = 0; vy = 0; st: State = 'run'; t = 0; dur = 0; serial = 0;
-  fi = 0; mult = 1; stage = 0; slow = 1; airV = 335; private brake = 0; // mult e stage vêm do Flow
+  fi = 0; ritmo = 1; mult = 1; stage = 0; slow = 1; airV = 335; private brake = 0; // mult e stage vêm do Flow
   apex = 0; rollAge = -1; trick = false; u = 0; impact = 0; landed = 0; move: Move = 'jump'; v0 = 620;
   private buf: Dir | '' = ''; private bufT = 0;
   chance = false; // escorregou e ainda dá para se jogar até a beirada
@@ -38,7 +38,7 @@ export class Player {
   private from = { x: 0, y: 0 }; cur: Obs | null = null;
   constructor(public lv: Level, private hk: Hooks) {}
 
-  get speed() { return TUNE.base * this.mult * this.slow; }
+  get speed() { return TUNE.base * this.ritmo * this.mult * this.slow; }
   // Quanto do ritmo está perdendo agora, de 0 a 1: é o que a borracha aproveita para chegar
   get perda() { return this.st === 'slam' || this.st === 'wall' || this.st === 'hang' ? .36 : this.st === 'climb' && this.pesado ? .15 : 1 - this.slow + (this.st === 'stumble' ? .3 * (1 - GOLPE[this.golpe].resto(this.t / this.dur)) : 0); }
   get floor(): Floor { return this.lv.floors[this.fi]; }

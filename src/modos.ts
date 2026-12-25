@@ -1,0 +1,21 @@
+import type { Fase } from './conteudo/tipos';
+import { pista } from './conteudo';
+import type { Game } from './game';
+import type { Pista } from './level';
+import { registra, type Registro } from './progresso';
+import type { ResultadoCorrida } from './resultado';
+import type { Save } from './save';
+// Um modo decide de onde vem a pista, quando a corrida acaba e o que é guardado. O motor é o mesmo para todos.
+export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean }
+export interface Pedido { fase?: Fase; data?: string; semente?: number }   // o que quem chama já sabe; cada modo usa o que precisa
+export interface Modo {
+  id: string; nome: string;
+  prepara(p: Pedido, s: Save | null): Partida;                            // carrega ou gera o percurso
+  encerra?(g: Game): boolean;                                             // vitória por outra regra além de chegar ao fim da pista
+  registra(partida: Partida, r: ResultadoCorrida, s: Save | null): Registro | null; // pontuação, progresso e recompensas
+}
+export const CAMPANHA: Modo = {
+  id: 'campanha', nome: 'Campanha',
+  prepara(p, s) { if (!p.fase) throw new Error('a campanha precisa de uma fase'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: !!p.fase.tutorial && !s?.tut }; },
+  registra: (p, r, s) => s && p.fase ? registra(s.fases, s.total, p.fase, r) : null,
+};

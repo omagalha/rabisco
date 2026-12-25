@@ -1,8 +1,6 @@
-// npm run balanco [partidas] [perfil]   — relatório de dificuldade no terminal, com a física de verdade do jogo
-import { build } from 'vite'; import { mkdtempSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-const w = globalThis, nada = () => {}; w.window = w; w.addEventListener = nada; w.location = { search: '' }; w.matchMedia = () => ({ matches: false }); w.document = { addEventListener: nada, hidden: false, createElement: () => ({}) }; w.Image = class {};
-const raiz = resolve(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'rabisco-')), ent = join(d, 'e.ts'); writeFileSync(ent, `export { Game } from ${JSON.stringify(join(raiz, 'src/game'))}; export * from ${JSON.stringify(join(raiz, 'src/balanco'))};`);
-await build({ root: raiz, configFile: false, logLevel: 'error', build: { ssr: ent, outDir: join(d, 'out'), minify: false } }); const M = await import(pathToFileURL(join(d, 'out/e.js')).href);
-const n = +(process.argv[2] ?? 300), so = process.argv[3], p = v => (v * 100).toFixed(0).padStart(3) + '%';
-for (const pf of M.PERFIS.filter(q => !so || q.nome.toLowerCase().startsWith(so.toLowerCase()))) { const R = Array.from({ length: n }, (_, i) => M.jogar(M.Game, pf, i + 1)), r = M.resume(M.Game, pf.nome, R);
+// npm run balanco [partidas] [perfil] [fase ou @trecho]   — relatório de dificuldade no terminal, com a física de verdade do jogo
+import { carrega } from './carrega.mjs';
+const M = await carrega(), A = process.argv.slice(2), n = +(A.find(a => /^\d+$/.test(a)) ?? 300), alvo = A.find(a => a[0] === '@' || a.includes('-')), so = A.find(a => !/^\d+$/.test(a) && a !== alvo), p = v => (v * 100).toFixed(0).padStart(3) + '%';
+const fase = alvo?.[0] === '@' ? null : alvo ? await M.buscaFase(alvo) : M.PRIMEIRA; if (alvo && alvo[0] !== '@' && !fase) { console.error('fase não encontrada:', alvo); process.exit(1); } const pista = fase ? M.pista(fase) : M.expande(`600 ${alvo} 600`); console.log(fase ? `${fase.id}: ${fase.nome}` : alvo);
+for (const pf of M.PERFIS.filter(q => !so || q.nome.toLowerCase().startsWith(so.toLowerCase()))) { const R = Array.from({ length: n }, (_, i) => M.jogar(M.Game, pf, i + 1, pista)), r = M.resume(M.Game, pf.nome, R, pista);
   console.log(`${r.nome.padEnd(14)} conclui ${p(r.vence)}  buraco ${p(r.buraco)}  borracha ${p(r.borracha)}  distância ${p(r.dist)}  ${r.tempo.toFixed(0)} s  ${r.pontos.toFixed(0)} pts  combo ${r.combo.toFixed(0)}  erros ${r.erros.toFixed(2)}`); if (so) { for (const a of r.alertas) console.log('  !', a); console.log(M.csv(r)); } }

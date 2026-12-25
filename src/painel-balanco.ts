@@ -1,5 +1,8 @@
 import { Game } from './game';
-import { FASE_1 } from './level';
+import { pista, todasAsFases } from './conteudo';
+import { TRECHOS, expande } from './conteudo/trechos';
+import { validaPercurso } from './conteudo/valida';
+import type { Pista } from './level';
 import { PERFIS, TIPO, csv, jogar, resume, type Corrida, type Resumo } from './balanco';
 // Tela do relatório de dificuldade: ?dev=balanco. Dá para colar outra fase no campo de texto e medir antes de colocar no jogo.
 const CSS = `#bal{position:fixed;inset:0;z-index:99;overflow:auto;touch-action:auto;-webkit-user-select:text;user-select:text;background:#fffdf6;color:#1c1c22;font:14px/1.35 system-ui,sans-serif;padding:14px max(14px,env(safe-area-inset-left)) 40px}
@@ -8,16 +11,19 @@ const CSS = `#bal{position:fixed;inset:0;z-index:99;overflow:auto;touch-action:a
 #bal table{border-collapse:collapse;font-size:12.5px;white-space:nowrap}#bal th,#bal td{padding:4px 8px;text-align:right;border-bottom:1px solid #ddd6c4}#bal th{position:sticky;top:0;background:#ece5d2;font-weight:600}#bal td:nth-child(2),#bal th:nth-child(2),#bal td:last-child,#bal th:last-child{text-align:left}#bal .t{overflow:auto;max-height:70vh;border:1px solid #ddd6c4}#bal tr.p{background:#fbe3df}#bal .b{display:inline-block;height:9px;background:#d6322c;vertical-align:middle;margin-left:6px}
 #bal ul{padding-left:18px;list-style:disc}#bal .g{display:flex;align-items:end;gap:2px;height:96px;overflow-x:auto;border-bottom:2px solid #1c1c22}#bal .g i{flex:1 0 8px;background:#1c1c22;min-height:1px}#bal .g i.p{background:#d6322c}`;
 const pc = (v: number, d = 0) => (v * 100).toFixed(d).replace('.', ',') + '%';
-export function abre() {
+export async function abre() {
+  const fases = await todasAsFases();
   const st = document.createElement('style'); st.textContent = CSS; const el = document.createElement('div'); el.id = 'bal'; document.head.append(st); document.body.append(el); document.addEventListener('touchmove', e => e.stopImmediatePropagation(), { capture: true });
   el.innerHTML = `<h1>Relatório de dificuldade</h1><p>Jogadores simulados na física real do jogo. A mesma semente dá sempre o mesmo resultado. Nada sai deste aparelho.</p>
-    <div class="c"><label>Perfil<select id="bp"><option value="-1">Todos (só o resumo)</option>${PERFIS.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${p.nome}</option>`).join('')}</select></label><label>Partidas<input id="bn" type="number" value="300" min="10" max="5000" style="width:90px"></label><label>Semente<input id="bs" type="number" value="1" style="width:80px"></label><button id="br">Simular</button><button id="bc" hidden>Baixar CSV</button></div>
-    <details><summary>Fase em texto (edite para testar outra)</summary><textarea id="bf" spellcheck="false">${FASE_1.trim()}</textarea></details><div id="bo"></div>`;
+    <div class="c"><label>Perfil<select id="bp"><option value="-1">Todos (só o resumo)</option>${PERFIS.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${p.nome}</option>`).join('')}</select></label><label>Pista<select id="bq">${fases.map(f => `<option value="${f.id}">${f.nome}</option>`).join('')}${Object.entries(TRECHOS).map(([k, t]) => `<option value="@${k}">Trecho: ${t.nome}</option>`).join('')}</select></label><label>Partidas<input id="bn" type="number" value="300" min="10" max="5000" style="width:90px"></label><label>Semente<input id="bs" type="number" value="1" style="width:80px"></label><button id="br">Simular</button><button id="bv">Conferir</button><button id="bc" hidden>Baixar CSV</button></div>
+    <details><summary>Fase em texto (edite para testar outra)</summary><textarea id="bf" spellcheck="false">${fases[0].percurso.trim()}</textarea></details><div id="bo"></div>`;
   const $ = <T extends HTMLElement>(i: string) => el.querySelector<T>('#' + i)!; let ultimo: Resumo | null = null;
+  $<HTMLSelectElement>('bq').onchange = e => { const v = (e.target as HTMLSelectElement).value; $<HTMLTextAreaElement>('bf').value = v[0] === '@' ? `600 ${v} 600` : fases.find(f => f.id === v)!.percurso.trim(); };
+  $('bv').onclick = () => { const l = validaPercurso('percurso', $<HTMLTextAreaElement>('bf').value).problemas; $('bo').innerHTML = l.length ? `<h2>Conferência</h2><ul>${l.map(p => `<li><b>${p.nivel}</b>: ${p.texto.replace(/[<&]/g, ' ')}</li>`).join('')}</ul>` : '<h2>Conferência</h2><p>Estrutura sem problemas. Falta medir a dificuldade e jogar.</p>'; };
   $('bc').onclick = () => { if (!ultimo) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv(ultimo)], { type: 'text/csv' })); a.download = `rabisco-dificuldade-${ultimo.nome.toLowerCase()}.csv`; a.click(); };
   $('br').onclick = async () => {
-    const qual = +$<HTMLSelectElement>('bp').value, n = Math.max(10, Math.min(5000, +$<HTMLInputElement>('bn').value || 300)), s0 = +$<HTMLInputElement>('bs').value || 1, src = $<HTMLTextAreaElement>('bf').value, L: Resumo[] = [], b = $<HTMLButtonElement>('br'); b.disabled = true;
-    try { for (const pf of qual < 0 ? PERFIS : [PERFIS[qual]]) { const R: Corrida[] = []; for (let i = 0; i < n; i++) { R.push(jogar(Game, pf, s0 + i, src)); if (i % 8 === 7) { $('bo').textContent = `${pf.nome}: ${i + 1} de ${n}`; await new Promise(r => setTimeout(r)); } } L.push(resume(Game, pf.nome, R, src)); } ultimo = L.length === 1 ? L[0] : null; $('bc').hidden = !ultimo; $('bo').innerHTML = tabela(L) + (ultimo ? detalhe(ultimo) : ''); }
+    const qual = +$<HTMLSelectElement>('bp').value, n = Math.max(10, Math.min(5000, +$<HTMLInputElement>('bn').value || 300)), s0 = +$<HTMLInputElement>('bs').value || 1, texto = $<HTMLTextAreaElement>('bf').value, f = fases.find(q => q.id === $<HTMLSelectElement>('bq').value), L: Resumo[] = [], b = $<HTMLButtonElement>('br'); b.disabled = true;
+    try { const src: Pista = { ...(f ? pista(f) : {}), percurso: expande(texto) }; for (const pf of qual < 0 ? PERFIS : [PERFIS[qual]]) { const R: Corrida[] = []; for (let i = 0; i < n; i++) { R.push(jogar(Game, pf, s0 + i, src)); if (i % 8 === 7) { $('bo').textContent = `${pf.nome}: ${i + 1} de ${n}`; await new Promise(r => setTimeout(r)); } } L.push(resume(Game, pf.nome, R, src)); } ultimo = L.length === 1 ? L[0] : null; $('bc').hidden = !ultimo; $('bo').innerHTML = tabela(L) + (ultimo ? detalhe(ultimo) : ''); }
     catch (e) { $('bo').textContent = 'Não deu para simular esta fase: ' + String(e); } b.disabled = false;
   };
 }

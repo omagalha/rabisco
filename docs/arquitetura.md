@@ -1,0 +1,129 @@
+# RABISCO: como criar conteúdo sem mexer no motor (v0.13.0)
+
+O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
+
+```
+conteudo/  →  modos.ts  →  motor (game, physics, eraser, flow, camera, render…)
+fases, mundos,   escolhe a pista,        │ avisa cada Ato (atos.ts)
+trechos, metas   registra o resultado ←──┘ resultado.ts → progresso.ts → save.ts
+```
+
+| Quero mudar… | Arquivo |
+|---|---|
+| Fases e mundos | `src/conteudo/index.ts` e uma pasta por mundo |
+| Trechos prontos | `src/conteudo/trechos.ts` |
+| Condições de objetivo, estrela e desafio | `src/conteudo/objetivos.ts` |
+| Temas e trilhas existentes | `src/conteudo/temas.ts` |
+| Obstáculos | `src/obstaculos.ts` |
+| Dificuldade geral | `src/regras.ts` |
+| Modos de jogo | `src/modos.ts` |
+| Progresso e migração | `src/progresso.ts`, `src/migra.ts` |
+
+## Cadastrar uma fase
+1. Crie `src/conteudo/caderno-1/fase-02.ts`:
+
+```ts
+import type { Fase } from '../tipos';
+export const FASE_02: Fase = {
+  id: 'caderno-1-fase-02',       // mundo + "-" + nome. Permanente: é a chave do progresso salvo
+  revisao: 1,                    // suba ao mudar percurso ou metas; o recorde antigo é arquivado
+  nome: 'Lápis Apontado', mundo: 'caderno-1', ordem: 2, dificuldade: 2,
+  distancia: 107,                // em metros. Errou? O validador diz o valor certo
+  temas: ['escolar'],            // um por página
+  percurso: '700 h 600 @vaults 200 b 500 g160 400 @deslize 400',
+  objetivos: [{ tipo: 'concluir' }],
+  estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 75 }], [{ tipo: 'sem-erros' }]],
+  desafios: [{ id: 'triz', nome: 'Por um triz', condicoes: [{ tipo: 'fugas', min: 1 }] }],
+  desbloqueio: [{ fase: 'caderno-1-fase-01' }],
+};
+```
+
+2. Acrescente `FASE_02` em `src/conteudo/caderno-1/index.ts`.
+3. `npm run validar`, depois `npm run balanco 300 caderno-1-fase-02`, e jogue em `?dev=play`.
+
+Ainda não há tela de seleção de fases: a campanha abre sempre a Fase 1. No console com `?test=1`, `rab.escolheFase('id')` troca a fase.
+
+### A linguagem do percurso
+Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a corrida normal faz 335 por segundo.
+
+| Peça | Significado |
+|---|---|
+| `600` | corre 600 |
+| `h` `k` `t` `b` | caixa baixa, caixa larga, caixa alta, régua |
+| `g160` `w140` `d190` | buraco (100 a 230), parede (60 a 220), queda (140 a 500) |
+| `P` | nova página, com o próximo tema |
+| `@vaults` `@vaults*2` | um trecho, uma ou mais vezes |
+
+Dois buracos com menos de 260 entre eles formam uma plataforma curta. Uma parede deixa o chão mais alto até a próxima queda. O jogo é sempre um caminho só, então obstáculos não se sobrepõem.
+
+### Opcionais
+- `velocidade`: 0,85 a 1,15. Em ritmos diferentes de 1, confira as janelas com `npm run validar`: as medidas do catálogo foram tiradas no ritmo 1.
+- `borracha`: só o que muda em `regras.ts`, por exemplo `{ longe: 360 }`; `false` tira a perseguição. Mexer nos limites pede cuidado: Crítico < Perigo < Atenção < longe.
+
+## Adicionar um mundo
+Crie `src/conteudo/caderno-2/index.ts` exportando `FASES` e uma linha em `MUNDOS`:
+
+```ts
+{ id: 'caderno-2', nome: 'Fora das Linhas', ordem: 2, tema: 'planta', desbloqueio: [{ mundo: 'caderno-1', estrelas: 2 }],
+  fases: () => import('./caderno-2').then(m => m.FASES) }
+```
+
+O `import()` faz as fases baixarem só quando o mundo abre. Só cadastre mundos com fases prontas. A direção dos sete mundos (O Primeiro Rabisco, Fora das Linhas, Entre Quadros, Mancha de Tinta, Página Rasgada, Prova Final, Caderno Perdido) está no documento da etapa 13.
+
+**Tema novo:** `temas.ts` (índice), `THEMES` em `render.ts` (cores), `CAMADAS`, `ARTE` e `URLS` em `cenario.ts` (fundo) e `solo()` em `render.ts` (textura do chão). Onomatopeias e retícula são exclusivas do tema 2.
+
+## Trechos
+Uma entrada em `TRECHOS`. Começa e termina com corrida livre, para encostar em qualquer outro. É a base prevista para o modo infinito. Teste com `npm run balanco 300 @misto` ou em `?dev=play`.
+
+## Objetivos, estrelas e desafios
+Todos usam a mesma `Condicao`: `concluir`, `sem-erros`, `pontos`, `precisao`, `combo`, `perfeitos`, `fugas`, `resgates` (`min`), `flow-maximo` (`segundos`), `tempo` (`max`) e `manobra` (`manobra`, `min`).
+
+- **objetivos**: obrigatórios. Sem todos, a corrida não conta como concluída.
+- **estrelas**: três listas independentes, próprias de cada fase.
+- **desafios**: opcionais, guardados um a um.
+
+Condição nova: uma linha em `Condicao` e outra em `REGRA`. Se precisar de um dado novo, conte em `game.ts` e exponha em `resultado.ts`. As metas de estrela da Fase 1 são provisórias e não aparecem para o jogador.
+
+## Obstáculos
+- **Dentro de uma família existente** (caixa, régua, buraco, parede, queda): uma linha em `OBSTACULOS`, com um sinal de uma letra. Colisão, desenho e simulador já funcionam. O desenho de caixa se adapta à largura e altura.
+- **Família nova**: também `Kind`, `REGRAS.janelas`, colisão em `physics.ts`, desenho em `render.ts` (`obsPath`), alvo em `balanco.ts` (`ALVO`) e espaços em `APOS`.
+- `folgaMinima` e `RECUPERA` foram medidos na física real. Se mudar a física, rode `npm run folga`.
+
+## Modos
+Um modo é um objeto `Modo`: `prepara` (carrega ou gera a pista), `encerra` (fim diferente de chegar ao fim da pista) e `registra` (pontuação, progresso, recompensa). Veja `CAMPANHA` e o modo de mentira em `tools/testes.mjs`. Em `main.ts`, `play()` usa `CAMPANHA`; é ali que a escolha de modo entrará.
+
+O infinito ainda vai precisar que `Level` cresça durante a corrida (hoje a pista é montada inteira) e que o desenho do chão acompanhe.
+
+## Conquistas (preparado, não implementado)
+O motor chama `avisa(ato)` e quem quiser usa `ouvir(fn)`:
+
+| Ato | Quando |
+|---|---|
+| `inicio`, `fim`, `recorde` | começa, termina (`win`, `caught`, `fell`), bate recorde |
+| `manobra` | cada obstáculo superado, com manobra, nota (3 = PERFEITO) e combo |
+| `flow` | sobe de estágio (4 = Flow Máximo) |
+| `colisao`, `escorregou`, `agarrou`, `resgate` | batida, saiu da borda, segurou, subiu de volta |
+| `critico`, `fuga` | borracha encostou, escapou do bote |
+
+Um catálogo de conquistas pode ser uma lista de `{ id, nome, oculta, quando }` avaliada num único `ouvir()`, mais os totais em `Save.total`. Nenhum sistema da corrida precisa mudar. "Noob", por exemplo, é um `fim` que não seja `win` com `tempo` baixo.
+
+## Salvamento
+`localStorage`, chaves `rabisco.saves` (três jogos) e `rabisco.cfg` (ajustes). Cada jogo tem:
+- `record`, `pct`, `combo`, `runs`, `tut`, `skin`: o formato antigo, ainda usado nos cartões. Manter estes campos permite voltar à v0.12 sem perder nada.
+- `fases[id]`: melhor pontuação, precisão e tempo, estrelas, desafios, partidas, vitórias.
+- `total`: estatísticas globais. Contam a partir da v0.13; antes só existia o número de partidas.
+
+Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quando a conta dos pontos muda; `esquema`, quando o formato muda. As duas migrações estão em `migra.ts`, que arquiva recordes e nunca apaga.
+
+## Validar e testar
+| Comando | O que faz |
+|---|---|
+| `npm run validar` | dados, arquivos e uma partida automática por fase. Sai com erro se algo estiver errado |
+| `npm test` | contrato, validador, salvamento, atos, modos e a referência da Fase 1 |
+| `npm test -- grava` | aceita um equilíbrio novo como referência. Só quando a mudança for de propósito |
+| `npm run balanco [n] [perfil] [fase ou @trecho]` | dificuldade por perfil |
+| `npm run folga` | remede espaços mínimos |
+| `?dev=play` | manobras, trechos e fases, com colisões e janelas de precisão |
+| `?dev=balanco` | relatório no navegador, com CSV |
+
+Uma fase válida ainda pode ser injusta ou sem graça. O simulador estima; quem decide é uma pessoa jogando.

@@ -7,7 +7,7 @@ import { LOGO, logotipo } from './traco';
 export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end';
 export type Pose = 'correr' | 'saltar' | 'parar';
 export interface Resultado { tipo: 'win' | 'caught' | 'fell'; motivo: string; pontos: number; recorde: number; novo: boolean; combo: number; notas: number[]; erros: number; dist: number; total: number; tempo: number; pct: number }
-interface Hooks { play(): void; resume(): void; quit(): void; changed(): void; pose(p: Pose): void; nivel(): number }
+interface Hooks { play(): void; resume(): void; quit(): void; changed(): void; pose(p: Pose): void; nivel(): number; fase(): string }
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
 const presetId = (s: Skin) => s.preset ?? (mesma(s, PADRAO) ? 'rabisco' : '');
 export const nomeDe = (s: Skin) => PRESETS.find(p => p.id === presetId(s))?.nome ?? 'Seu rabisco';
@@ -112,7 +112,7 @@ export class UI {
     const s = active(), n = slots().filter(Boolean).length;
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
-        ${s ? `<button class="tinta" data-a="jogar"><b>Continuar</b><small>${s.record ? `Recorde ${pontos(s.record)}` : 'Fase 1'}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>Fase 1</small></button>`}
+        ${s ? `<button class="tinta" data-a="jogar"><b>Continuar</b><small>${s.record ? `Recorde ${pontos(s.record)}` : this.hk.fase()}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>${this.hk.fase()}</small></button>`}
         <button class="linha" data-a="novo">Novo jogo</button>
         <button class="linha" data-a="skin">Personalizar<small>${nomeDe(this.skin)}</small></button>
         <button class="linha" data-a="carregar" ${n ? '' : 'disabled'}>Carregar partida<small>${n ? `${n} de 3` : 'nenhuma'}</small></button>

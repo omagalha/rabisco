@@ -1,13 +1,16 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "balanco": "node tools/balanco.mjs"
+    "balanco": "node tools/balanco.mjs",
+    "validar": "node tools/validar.mjs",
+    "folga": "node tools/folga.mjs",
+    "test": "node tools/testes.mjs"
   },
   "dependencies": {
     "@fontsource/caveat-brush": "5.3.1",

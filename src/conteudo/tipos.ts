@@ -1,0 +1,24 @@
+import type { Borracha } from '../regras';
+import type { Condicao } from './objetivos';
+import type { TemaId, TrilhaId } from './temas';
+// Contrato do conteúdo. Uma fase é só dado: nada aqui importa o motor.
+export type Requisito = { fase: string; estrelas?: number } | { mundo: string; estrelas: number }; // concluir (ou somar estrelas em) algo antes
+export interface Fase {
+  id: string;                          // permanente: é a chave do progresso salvo. Nunca renomeie nem reaproveite
+  revisao: number;                     // suba quando percurso, regras ou metas mudarem: o recorde antigo é arquivado
+  nome: string; mundo: string; ordem: number;
+  dificuldade: 1 | 2 | 3 | 4 | 5;
+  distancia: number;                   // em metros; o validador confere com o percurso
+  percurso: string;                    // veja level.ts; @nome insere um trecho
+  temas: readonly TemaId[];            // um por página do percurso
+  velocidade?: number;                 // multiplica a corrida: de 0,85 a 1,15. Sem ela, 1
+  borracha?: Partial<Borracha> | false; // só o que muda em relação a regras.ts; false = sem perseguição
+  trilha?: TrilhaId;
+  objetivos: readonly Condicao[];      // obrigatórios: sem todos, a fase não conta como concluída
+  estrelas: readonly [Condicao[], Condicao[], Condicao[]]; // cada estrela tem as próprias condições
+  desafios: readonly Desafio[];        // opcionais, cumpridos um a um
+  desbloqueio: readonly Requisito[];
+  tutorial?: boolean;                  // ensina os gestos na primeira vez
+}
+export interface Desafio { id: string; nome: string; condicoes: readonly Condicao[] }
+export interface Mundo { id: string; nome: string; ordem: number; tema: TemaId; desbloqueio: readonly Requisito[]; fases: () => Promise<readonly Fase[]> } // as fases chegam só quando o mundo é aberto

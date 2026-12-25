@@ -1,8 +1,11 @@
 import { ALTURA } from './camera';
 import urlCaderno from './kit/caderno.webp'; import urlPlanta from './kit/planta.webp'; import urlQuadrinhos from './kit/quadrinhos.webp'; import urlEfeitos from './kit/efeitos.webp';
 // Kit visual do Thales: desenhos escolhidos entram nas mesmas faixas, tingidos com a cor da camada. Depois de pronta, a faixa custa o mesmo por quadro.
-const KIT: Record<string, HTMLImageElement> = {}; let kitPend = 4;
-for (const [n, u] of [['c', urlCaderno], ['p', urlPlanta], ['q', urlQuadrinhos], ['e', urlEfeitos]]) { const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = u; } // se a imagem falhar, a página fica só com o desenho por código
+const KIT: Record<string, HTMLImageElement> = {}, URLS: Record<string, string> = { c: urlCaderno, p: urlPlanta, q: urlQuadrinhos, e: urlEfeitos }, ARTE = ['c', 'p', 'q']; let kitPend = 0; const pedidos = new Set<string>();
+function busca(n: string) { if (pedidos.has(n)) return; pedidos.add(n); kitPend++; const i = new Image(); i.onload = () => { KIT[n] = i; kitPend--; }; i.onerror = () => { kitPend--; }; i.src = URLS[n]; } // se a imagem falhar, a página fica só com o desenho por código
+let temas: number[] = [];
+// Diz quais temas a próxima corrida usa: só a arte deles é baixada e desenhada, e as faixas dos outros são soltas da memória
+export function usarTemas(l: readonly number[]) { const n = [...new Set(l)]; if (n.join() === temas.join()) return; temas = n; busca('e'); for (const t of n) busca(ARTE[t]); feitas = 0; for (let i = 0; i < FAIXAS.length; i++) if (!n.includes(Math.floor(i / 3))) delete FAIXAS[i]; }
 export const kitPronto = () => kitPend <= 0;
 // Efeitos do kit, tingidos uma vez por cor e reaproveitados
 const TINTAS = new Map<string, HTMLCanvasElement>();
@@ -178,17 +181,17 @@ const CAMADAS: Camada[][] = [
 ];
 
 // As faixas são pintadas uma por quadro na tela de carregamento e servem a todas as corridas
-let FAIXAS: HTMLCanvasElement[] = [], nivel = 0, feitas = 0; const TOTAL = 9;
+let FAIXAS: HTMLCanvasElement[] = [], nivel = 0, feitas = 0;
 // Níveis de gráficos: 0 alto (três camadas), 1 médio (sem a mais distante), 2 baixo (só a do meio, em faixas menores)
 const usa = (c: number) => nivel === 0 || (nivel === 1 ? c > 0 : c === 1);
-export function graficos(n: number) { if (n === nivel) return; if ((n === 2) !== (nivel === 2)) FAIXAS = []; nivel = n; feitas = 0; for (let i = 0; i < TOTAL; i++) if (!usa(i % 3)) delete FAIXAS[i]; }
+export function graficos(n: number) { if (n === nivel) return; if ((n === 2) !== (nivel === 2)) FAIXAS = []; nivel = n; feitas = 0; for (let i = 0; i < FAIXAS.length; i++) if (!usa(i % 3)) delete FAIXAS[i]; }
 function faixa(i: number, c: number) {
   const n = i * 3 + c; if (FAIXAS[n]) return FAIXAS[n]; const K = CAMADAS[i][c], Q = K.q * (nivel === 2 ? .6 : 1), cv = document.createElement('canvas'); cv.width = Math.round(K.w * Q); cv.height = Math.round(K.h * Q); const g = cv.getContext('2d')!, l = new Lapis(g, K.cor, K.fill, K.larg);
   for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, Q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
   g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
 }
 export const paginaPronta = (i: number) => [0, 1, 2].every(c => !usa(c) || FAIXAS[i * 3 + c]);
-export const preparar = () => { while (feitas < TOTAL && !usa(feitas % 3)) feitas++; if (feitas < TOTAL) { faixa(Math.floor(feitas / 3), feitas % 3); feitas++; } return feitas / TOTAL; };
+export const preparar = () => { const T = temas.length * 3; while (feitas < T && !usa(feitas % 3)) feitas++; if (feitas < T && kitPronto()) { faixa(temas[Math.floor(feitas / 3)], feitas % 3); feitas++; } return T ? feitas / T : 1; };
 
 // s = pixels por unidade; x, y = centro da câmera. Longe quase não anda; perto anda metade do chão. O zoom da câmera não afeta o fundo.
 export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: number, x: number, y: number, tempo: number, menu: boolean, corte: number) {

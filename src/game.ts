@@ -1,4 +1,5 @@
-import { buildLevel, type Level, type Obs } from './level';
+import { buildLevel, type Level, type Obs, type Pista } from './level';
+import type { Ato } from './atos';
 import { FUNDO, Player, type Causa, type State } from './physics';
 import type { Dir } from './input';
 import { Flow, MAX, NOTAS, type Nota } from './flow';
@@ -24,12 +25,12 @@ export const STEP = 1 / 120; // a física anda sempre em passos iguais, em qualq
 export class Game {
   level: Level; tutDone = false; parts: Part[] = Array.from({ length: MAXP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, life: 0, max: 1, c: '' })); private nextPart = 0; pops: { x: number; y: number; s: string; sub: string; life: number; big: boolean; bad: boolean; nota: number }[] = [];
   p: Player; v: Player; private acc = 0; private was = { x: 0, y: 0, t: 0, u: 0, vy: 0, serial: 0 }; alpha = 1;
-  era = new Eraser(); er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
+  era: Eraser; er: Pose = { x: -320, y: 60, tilt: 9, squash: 0, wiped: -400 }; private erWas: Pose = { ...this.er }; // borracha: a de verdade e a interpolada para desenhar
   botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; notas = [0, 0, 0, 0]; tatil: number[] | null = null; tempo = 0; espera: '' | 'up' | 'down' = ''; errors = 0; score = 0; shake = 0; scale = 1;
   cor = '#e0322c'; over: '' | 'caught' | 'fell' | 'win' = ''; motivo = ''; overT = 0;
-  constructor(public demo: boolean, public hints: boolean, src?: string) {
-    this.level = buildLevel(src);
-    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s) }); this.v = Object.create(this.p) as Player; this.blend(1);
+  constructor(public demo: boolean, public hints: boolean, pista: Pista | string, private avisa?: (a: Ato) => void, private encerra?: (g: Game) => boolean) {
+    if (typeof pista === 'string') pista = { percurso: pista }; this.level = buildLevel(pista); this.era = new Eraser(pista.borracha ? { ...REGRAS.borracha, ...pista.borracha } : undefined); this.era.on = pista.borracha !== false;
+    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
     this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a); this.era.onBote = () => this.escapou(); this.era.onArma = () => { if (!this.demo) sfx.arma(); }; this.era.onPancada = f => this.pancada(f);
   }
   // Avança o tempo real em passos fixos e devolve o jogador interpolado entre os dois últimos
@@ -51,7 +52,8 @@ export class Game {
   private emit(x: number, y: number, vx: number, vy: number, r: number, life: number, c: string) { const q = this.parts[this.nextPart]; this.nextPart = (this.nextPart + 1) % MAXP; q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.r = r; q.life = q.max = life; q.c = c; }
   get alive() { let n = 0; for (const q of this.parts) if (q.life > 0) n++; return n; }
   get combo() { return this.flow.combo; } get best() { return this.flow.best; }
-  pageAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return Math.min(i, THEMES.length - 1); }
+  folhaAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return i; }
+  pageAt(x: number) { return this.level.temas[this.folhaAt(x)]; } // o tema da página, não o número dela
   swipe(d: Dir) { if (!this.over) this.p.swipe(d); }
   private pop(s: string, big = false, bad = false, sub = '', nota = 0) { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad, nota }); }
   private burst(n: number, up: number, c = THEMES[this.pageAt(this.p.x)].ink, x = this.p.x) {
@@ -83,14 +85,16 @@ export class Game {
   private apice = -1;
   kick = 0; alarm = false; // pedidos para a câmera e para a vibração do aparelho
   private fase(n: number, a: number) {
-    if (n === 3 && a < 3) { this.alarm = true; if (!this.demo) sfx.perto(); }
+    if (n === 3 && a < 3) { this.alarm = true; this.ato({ t: 'critico' }); if (!this.demo) sfx.perto(); }
     if (a === 3 && n < 3 && !this.over && this.era.modo !== 'golpe') { this.pop('Por pouco!', true); this.kick = -.22; }
     else if (a === 2 && n < 2 && this.era.streak > 1) this.kick = -.12;
   }
-  fugas = 0; private pulsa = 0;
+  fugas = 0; resgates = 0; flowMaximo = 0; manobras: Partial<Record<Move, number>> = {}; private subindo = false; // conta para objetivos, estrelas e conquistas
+  private ato(a: Ato) { if (!this.demo) this.avisa?.(a); }
+  private pulsa = 0;
   // PERFEITO no Crítico: ela dá o bote e erra. O tempo prende por um instante, se o próximo obstáculo deixar
   private escapou() {
-    this.fugas++; this.pop('Escapou por um triz!', true); this.pops[this.pops.length - 1].y += 48; this.kick = -.34; this.tatil = [18, 40, 70]; if (!this.demo) sfx.escapou(); this.fx(FX.anel, 0, 66, 210, .55, this.cor);
+    this.fugas++; this.ato({ t: 'fuga' }); this.pop('Escapou por um triz!', true); this.pops[this.pops.length - 1].y += 48; this.kick = -.34; this.tatil = [18, 40, 70]; if (!this.demo) sfx.escapou(); this.fx(FX.anel, 0, 66, 210, .55, this.cor);
     const p = this.p, o = this.level.obs.find(q => !q.done && q !== p.cur && q.x0 > p.x + 30); if (!this.hints && (!o || p.timeTo(o) > .8)) { this.lento = .3; this.lentoT = 0; }
   }
   // Ela bate na página: o papel treme, a poeira de grafite levanta e sobra farelo
@@ -127,17 +131,17 @@ export class Game {
   private act(s: State) {
     if (s === 'fall') { if (this.p.landed < 0) { this.shake = 8; this.impY = -430; this.burst(34, 330); this.burst(12, 260, this.cor); } return; } // bateu no fundo
     if (s === 'salva') { if (!this.demo) sfx.mover('wall_run'); this.burst(8, 160); return; }
-    if (s === 'hang') { this.agarrou = this.errors; this.shake = 5; this.impX += 150; this.era.miss(false, true); if (!this.demo) sfx.batida('parede'); this.burst(10, 120); if (!this.era.doomed) { this.pop('agarrou!', false, true); const q = this.pops[this.pops.length - 1]; q.x -= 150; q.y += 10; } return; }
+    if (s === 'hang') { this.agarrou = this.errors; this.subindo = true; this.ato({ t: 'agarrou' }); this.shake = 5; this.impX += 150; this.era.miss(false, true); if (!this.demo) sfx.batida('parede'); this.burst(10, 120); if (!this.era.doomed) { this.pop('agarrou!', false, true); const q = this.pops[this.pops.length - 1]; q.x -= 150; q.y += 10; } return; }
     const novo = this.p.landed !== this.lands;
     if (!this.demo) this.som(s, novo);
     if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.poeira(this.p.impact); if (this.p.impact > 650) this.tatil = [16]; }
     if (s === 'slide' || s === 'roll') this.ono(ONO[s], false); else if (s === 'vault' || s === 'climb' || (s === 'air' && this.p.vy > 0 && this.p.nextObs()?.kind !== 'd')) this.ono(ONO[this.p.move], (q => !!q && q.perfect && q.fino)(this.p.cur ?? this.p.nextObs()));
     this.efeito(s, novo);
-    if (s === 'run') this.burst(4, 70);
+    if (s === 'run') { this.burst(4, 70); if (this.subindo) { this.subindo = false; if (!this.era.doomed) { this.resgates++; this.ato({ t: 'resgate' }); } } }
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
   private clean(o: Obs, nota: Nota, move: Move) {
-    const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++;
+    const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++; this.manobras[move] = (this.manobras[move] ?? 0) + 1; this.ato({ t: 'manobra', manobra: move, nota, obstaculo: o.kind, combo: this.combo }); if (r.subiu) this.ato({ t: 'flow', estagio: this.flow.stage });
     this.score += r.pontos; this.era.hit(nota, r.recuo, this.flow.stage);
     if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
     if (nota === 3) this.tatil = [11]; if (top) this.maximo();
@@ -152,6 +156,7 @@ export class Game {
   // Troca de personagem no catálogo: um respingo da cor nova
   troca(cor: string) { for (let i = 0; i < 16; i++) { const a = i * .39; this.emit(this.p.x, this.p.y + 55, this.p.speed * .9 + Math.cos(a) * 190, Math.sin(a) * 190 + 60, 1.4 + 2.4 * Math.random(), .45, cor); } }
   private error(why: Causa, cedo: boolean) {
+    this.ato(why === 'buraco' ? { t: 'escorregou' } : { t: 'colisao', causa: why });
     if (!this.demo) { if (why !== 'buraco' && why !== 'beirada') sfx.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) sfx.perdeu(); }
     if (why !== 'buraco' && why !== 'beirada') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
     this.ono(ONO_ERRO[why], true, true); this.flow.fail(); this.errors++; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
@@ -183,13 +188,14 @@ export class Game {
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
     if (!this.over) {
       if (this.era.doomed && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb' && p.st !== 'salva') this.lose();
-      else if (p.x > this.level.end) { this.over = 'win'; if (!this.demo) sfx.vitoria(); }
-    } else this.overT += dt;
+      else if (p.x > this.level.end || this.encerra?.(this)) { this.over = 'win'; if (!this.demo) sfx.vitoria(); }
+      else if (this.flow.stage === MAX) this.flowMaximo += dt; if (this.over) this.ato({ t: 'fim', fim: this.over, tempo: this.tempo });
+    } else { if (!this.overT && this.over === 'fell') this.ato({ t: 'fim', fim: 'fell', tempo: this.tempo }); this.overT += dt; }
     // Momento do realce: ponto mais alto do mortal, meio do dash, topo da corrida na parede
     if (!this.over && this.apice !== p.serial && (!p.cur || (p.cur.perfect && p.cur.fino)) && ((p.st === 'air' && p.move === 'flip' && p.vy < 60 && p.nextObs()?.perfect && p.nextObs()?.fino) || (p.st === 'vault' && p.move === 'dash' && p.u > .42) || (p.st === 'climb' && p.move === 'wallrun' && p.u > .5))) { this.apice = p.serial; this.realce(); }
     if (!this.fallSom && p.t > .02) { const v = -p.vy, h = p.y - p.floor.y + FUNDO; if ((Math.sqrt(v * v + 1800 * h) - v) / 900 <= .61) { this.fallSom = true; if (!this.demo) sfx.batida('buraco'); } } // o baque do áudio cai junto com o corpo no fundo
     this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
-    const pg = this.pageAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
+    const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) sfx.pagina(); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;

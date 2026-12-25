@@ -1,9 +1,8 @@
-import { REGRAS } from './regras';
+import { REGRAS, type Borracha } from './regras';
 import type { Player } from './physics';
 // A borracha: decide a distância real da perseguição e move o corpo com peso. Todo o equilíbrio fica aqui.
 export const FASES = ['Seguro', 'Atenção', 'Perigo', 'Crítico'] as const;
 export type Modo = 'segue' | 'apaga' | 'bote' | 'recua' | 'cerca' | 'arma' | 'golpe' | 'hesita' | 'bate' | 'fim';
-const { longe: LONGE, minimo: MINIMO, limites: LIMITE, erro: ERRO, repetido: REPETIDO, beirada: BEIRADA, escapa: ESCAPA, raspa: RASPA, parede: PAREDE, pressao: PRESSAO, folego: FOLEGO, aviso: AVISO, fuga: FUGA, climax: CLIMAX } = REGRAS.borracha;
 export const DERROTA = 2.1;                    // duração da cena final
 // Jeito de esfregar por fase: vezes por segundo, altura, largura e inclinação
 const RUB = [[1.2, 46, 9, 9], [1.75, 58, 14, 12], [2.6, 74, 22, 15], [3.3, 66, 17, 18]];
@@ -13,7 +12,7 @@ const clamp = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export interface Pose { x: number; y: number; tilt: number; squash: number; wiped: number }
 
 export class Eraser implements Pose {
-  on = true; hold = -1; gap = LONGE; dist = LONGE; fase = 0; tFase = 0; danger = 0; modo: Modo = 'segue'; tModo = 9; doomed = false; end = -1; streak = 0;
+  on = true; hold = -1; gap: number; dist: number; fase = 0; tFase = 0; danger = 0; modo: Modo = 'segue'; tModo = 9; doomed = false; end = -1; streak = 0;
   room = 330;                                  // espaço visível atrás do jogador: muda com a tela, só afeta o desenho
   x = -320; y = 60; tilt = 9; squash = 0; wiped = -400; private vx = 0; private vy = 0; private vt = 0; private vd = 0;
   private lag = 0; private px = 0; private base = 62; private ph = 0; private f = 1.2; private ay = 46; private ax = 9; private lean = 9; private off = 0; private ov = 0;
@@ -21,26 +20,27 @@ export class Eraser implements Pose {
   onBote: (certeiro: boolean) => void = () => {}; onArma: () => void = () => {}; onPancada: (forca: number) => void = () => {};
   onRub: (força: number) => void = () => {}; onFase: (nova: number, antes: number) => void = () => {};
 
+  constructor(private R: Borracha = REGRAS.borracha) { this.gap = this.dist = this.teto = R.longe; }
   // Distância na tela: longe, só a ponta aparece na borda; perto, quase encosta. Vale para qualquer tamanho de tela.
-  private seen(d: number) { return 30 + Math.max(60, this.room - 88) * clamp(d / LONGE) ** .85; }
+  private seen(d: number) { return 30 + Math.max(60, this.room - 88) * clamp(d / this.R.longe) ** .85; }
   private mode(m: Modo) { this.modo = m; this.tModo = 0; }
 
-  teto = LONGE; // folga máxima neste ponto da fase
-  progresso(k: number) { this.teto = LONGE + (CLIMAX.longe - LONGE) * clamp((k - CLIMAX.de) / (CLIMAX.ate - CLIMAX.de)); }
+  teto: number; // folga máxima neste ponto da fase
+  progresso(k: number) { this.teto = this.R.longe + (this.R.climax.longe - this.R.longe) * clamp((k - this.R.climax.de) / (this.R.climax.ate - this.R.climax.de)); }
   // nota: 1 BOM, 2 ÓTIMO, 3 PERFEITO
   hit(nota: number, recuo: number, stage: number) {
     const perfeito = nota > 1; this.streak = perfeito ? this.streak + 1 : 0; if (perfeito) this.seguidos = 0;
     if (this.on && this.fase === 3 && !this.doomed) { // no Crítico, só um PERFEITO abre distância de verdade: ela dá o bote e acerta o papel
-      if (nota === 3) { this.gap = Math.min(this.teto, Math.max(this.gap, ESCAPA)); this.mode('golpe'); this.gx = this.px - 6; this.bateu = false; this.onBote(false); return; }
-      if (nota === 1) { this.gap -= RASPA; if (this.gap <= 0 && this.tFase >= AVISO) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : MINIMO); return; } // de raspão: o primeiro BOM ainda passa, o segundo não
-    } let r = recuo * FUGA[stage];
+      if (nota === 3) { this.gap = Math.min(this.teto, Math.max(this.gap, this.R.escapa)); this.mode('golpe'); this.gx = this.px - 6; this.bateu = false; this.onBote(false); return; }
+      if (nota === 1) { this.gap -= this.R.raspa; if (this.gap <= 0 && this.tFase >= this.R.aviso) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : this.R.minimo); return; } // de raspão: o primeiro BOM ainda passa, o segundo não
+    } let r = recuo * this.R.fuga[stage];
     if (this.fase >= 2 && perfeito) r += 9 * Math.min(4, this.streak); // sequência perfeita tira do sufoco
     this.gap = Math.min(this.teto, this.gap + r); if (perfeito && this.fase > 0) { if (this.fase < 2 && this.streak > 0 && this.streak % 6 === 0) this.mode('hesita'); else if (this.modo !== 'hesita' && this.modo !== 'golpe') { this.mode('recua'); this.ov -= 70; } }
   }
   // Um erro só derrota quem já estava no Crítico e teve tempo de ver o aviso
   miss(parede = false, beirada = false) {
-    const avisado = this.fase === 3 && this.tFase >= AVISO; this.streak = 0; this.gap -= (parede ? PAREDE : ERRO) + REPETIDO * Math.min(2, this.seguidos++); if (beirada) this.gap = Math.min(this.gap, BEIRADA);
-    if (this.gap <= 0 && avisado) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : MINIMO); this.mode('bote'); this.ov -= 150;
+    const avisado = this.fase === 3 && this.tFase >= this.R.aviso; this.streak = 0; this.gap -= (parede ? this.R.parede : this.R.erro) + this.R.repetido * Math.min(2, this.seguidos++); if (beirada) this.gap = Math.min(this.gap, this.R.beirada);
+    if (this.gap <= 0 && avisado) this.doomed = true; this.gap = Math.max(this.gap, this.doomed ? 0 : this.R.minimo); this.mode('bote'); this.ov -= 150;
   }
   catch() { this.end = 0; this.ph = 2.35; this.f = 2.7; /* mesmo compasso sempre: as passadas abrem espaço para ver o corpo e o acessório sumirem */ this.mode('fim'); this.lag = 0; }
 
@@ -50,20 +50,20 @@ export class Eraser implements Pose {
     if (this.end < 0) {
       if (this.hold >= 0) this.gap = this.hold;
       else {
-        const preso = (p.st === 'wall' || p.st === 'hang') && this.fase === 3 && this.tFase >= AVISO; // parado na parede, ela chega: mas só depois do aviso
-        if (!this.doomed && p.st !== 'fall') { const min = preso ? 0 : MINIMO; if (this.gap > min) this.gap = Math.max(min, this.gap - p.perda * PRESSAO * dt); if (preso && this.gap <= 0) this.doomed = true; }
-        if (!this.doomed && p.st !== 'wall' && p.st !== 'hang' && this.fase < 3) this.gap = this.gap > this.teto ? Math.max(this.teto, this.gap - 14 * dt) : Math.min(this.teto, this.gap + FOLEGO * dt); // encosta devagar, nunca num salto
+        const preso = (p.st === 'wall' || p.st === 'hang') && this.fase === 3 && this.tFase >= this.R.aviso; // parado na parede, ela chega: mas só depois do aviso
+        if (!this.doomed && p.st !== 'fall') { const min = preso ? 0 : this.R.minimo; if (this.gap > min) this.gap = Math.max(min, this.gap - p.perda * this.R.pressao * dt); if (preso && this.gap <= 0) this.doomed = true; }
+        if (!this.doomed && p.st !== 'wall' && p.st !== 'hang' && this.fase < 3) this.gap = this.gap > this.teto ? Math.max(this.teto, this.gap - 14 * dt) : Math.min(this.teto, this.gap + this.R.folego * dt); // encosta devagar, nunca num salto
       }
-      let n = 0; while (n < 3 && this.gap <= LIMITE[n + 1] + (this.fase > n ? 14 : 0)) n++;
+      let n = 0; while (n < 3 && this.gap <= this.R.limites[n + 1] + (this.fase > n ? 14 : 0)) n++;
       if (n !== this.fase) { const a = this.fase; this.fase = n; this.tFase = 0; this.onFase(n, a); }
       const D = DURA[this.modo]; if (!D || this.tModo > D) {
-        this.folga -= D ? 0 : dt; let m: Modo = n === 3 ? this.tFase > AVISO ? 'arma' : 'cerca' : n === 2 ? 'apaga' : 'segue';
+        this.folga -= D ? 0 : dt; let m: Modo = n === 3 ? this.tFase > this.R.aviso ? 'arma' : 'cerca' : n === 2 ? 'apaga' : 'segue';
         if (this.modo === 'golpe') m = 'recua'; else if (n === 2 && this.modo === 'apaga' && this.folga <= 0) { m = 'bate'; this.bateu = false; this.folga = 1.5 + 1.1 * ((Math.sin(this.ph * 7.3) + 1) / 2); } // no Perigo ela esmurra a página de vez em quando
         if (m !== this.modo) { this.mode(m); if (m === 'arma') this.onArma(); }
       }
     } else this.end += dt;
     this.vd += ((this.gap - this.dist) * 20 - this.vd * 9) * dt; this.dist += this.vd * dt;
-    this.danger += (clamp((LIMITE[1] - this.dist) / (LIMITE[1] - 60)) - this.danger) * (1 - Math.exp(-dt * 5));
+    this.danger += (clamp((this.R.limites[1] - this.dist) / (this.R.limites[1] - 60)) - this.danger) * (1 - Math.exp(-dt * 5));
 
     // Alvo do movimento: vai e volta na diagonal, como uma mão apagando o papel
     const r = RUB[this.fase], fim = this.end >= 0, k = 1 - Math.exp(-dt * 5), bote = this.modo === 'bote', recua = this.modo === 'recua', arma = !fim && this.modo === 'arma', golpe = !fim && this.modo === 'golpe', hes = !fim && this.modo === 'hesita', bate = !fim && this.modo === 'bate', T = this.tModo;

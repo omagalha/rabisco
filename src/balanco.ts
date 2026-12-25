@@ -1,12 +1,12 @@
 import { STEP } from './game';
 import { metros } from './medidas';
 import { STAGES } from './flow';
-import type { Obs } from './level';
+import type { Obs, Pista } from './level';
 import type { Game } from './game';
 import type { Dir } from './input';
 // Laboratório de dificuldade. Joga a fase com a física de verdade, sem tela, com jogadores simulados e sorteio reproduzível.
 // Só carrega no modo de desenvolvimento (?dev=balanco) e no terminal (npm run balanco). Nada sai do aparelho.
-export type Fabrica = new (demo: boolean, hints: boolean, src?: string) => Game;
+export type Fabrica = new (demo: boolean, hints: boolean, pista: Pista | string) => Game;
 export const TIPO: Record<string, string> = { h: 'caixa', b: 'régua', g: 'buraco', w: 'parede', d: 'queda' };
 // Momento em que um bom jogador mira o gesto, em segundos antes do obstáculo (na queda, antes do chão)
 export const ALVO: Record<string, number> = { h: .142, b: .185, w: .2, g: .05, d: .08 };
@@ -34,7 +34,7 @@ const T_CHAO = (g: Game, o: Obs) => { const p = g.p, h = p.y - (o.y - o.h), v = 
 // Tempo até o chão numa queda; depois de tocar, segue contando para trás (gesto atrasado)
 export const caindo = (g: Game, o: Obs) => { const p = g.p; if (p.x <= o.x0) return 9; return p.st === 'air' ? T_CHAO(g, o) : p.st === 'stick' && p.floor.y < o.y ? -p.t : 9; };
 
-export function jogar(G: Fabrica, pf: Perfil, semente: number, src?: string): Corrida {
+export function jogar(G: Fabrica, pf: Perfil, semente: number, src: Pista | string): Corrida {
   const g = new G(false, false, src), p = g.p, r = dado(semente), obs = g.level.obs, idx = new Map(obs.map((o, i) => [o, i])); let queda = 0, pend = 0, alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tGesto = -9, dirA = '', errosAntes = 0, ult = -1;
   const P: Passagem[] = [], C: Corrida = { fim: '', causa: '', onde: -1, x: 0, tempo: 0, pontos: 0, combo: 0, erros: 0, notas: [], fases: [0, 0, 0, 0], sufocos: 0, escapes: 0, escorregou: 0, agarrou: 0, fugas: 0, passagens: P, ignorados: 0, gestos: 0 }; let faseA = 0, cur: Passagem | null = null;
   const vai = (d: Dir) => { const s = p.serial, b = (p as unknown as { buf: string }).buf, a = p.rollAge; C.gestos++; g.swipe(d); cur?.gestos.push(`${d === 'up' ? '↑' : '↓'}${alvo ? p.timeTo(alvo).toFixed(2) : ''}`); if (s === p.serial && (p as unknown as { buf: string }).buf === b && a === p.rollAge) C.ignorados++; };
@@ -60,7 +60,7 @@ export function jogar(G: Fabrica, pf: Perfil, semente: number, src?: string): Co
 
 // Varre o momento do gesto num obstáculo, com o Flow travado num estágio, e devolve a faixa que passa e a nota de cada instante
 export interface Janela { i: number; tipo: string; estagio: number; passa: number; otimo: number; perfeito: number; de: number; ate: number; vizinho: string }
-export function janela(G: Fabrica, i: number, estagio: number, base?: Game, src?: string): Janela {
+export function janela(G: Fabrica, i: number, estagio: number, base: Game | undefined, src: Pista | string): Janela {
   const passo = 1 / 120, res: [number, number][] = []; let seg = 0; const kind = (base ?? new G(false, false, src)).level.obs[i].kind;
   for (let t = kind === 'g' ? -.12 : kind === 'd' ? -.1 : -.02; t < .56; t += passo) {
     const g = new G(false, false, src), p = g.p, o = g.level.obs[i]; g.era.on = false; travar(g, estagio); partir(g, i); let feito = false;
@@ -79,7 +79,7 @@ export function partir(g: Game, i: number) {
 // ——— Relatório: junta muitas partidas e aponta onde a fase pesa ———
 export interface LinhaObs { i: number; tipo: string; pct: number; metro: number; folga: number; vel: number; reacao: number; passa: number; perfeito: number; chegadas: number; falhas: number; derrotas: number; notas: number[]; gestos: string }
 export interface Resumo { nome: string; n: number; vence: number; buraco: number; borracha: number; dist: number; tempo: number; pontos: number; combo: number; erros: number; escapes: number; sufocos: number; fases: number[]; notas: number[]; obs: LinhaObs[]; alertas: string[] }
-export function resume(G: Fabrica, nome: string, R: Corrida[], src?: string): Resumo {
+export function resume(G: Fabrica, nome: string, R: Corrida[], src: Pista | string): Resumo {
   const g = new G(false, false, src), O = g.level.obs, fim = g.level.end, n = Math.max(1, R.length), m = (f: (c: Corrida) => number) => R.reduce((a, c) => a + f(c), 0) / n;
   const obs = O.map((o, i): LinhaObs => {
     const P = R.flatMap(c => c.passagens.filter(q => q.i === i && q.res)), j = janela(G, i, 2, g, src), med = (f: (q: Passagem) => number) => P.length ? P.reduce((a, q) => a + f(q), 0) / P.length : 0;

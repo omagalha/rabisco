@@ -49,12 +49,12 @@ export class Renderer {
     const E = gm.era; if (E.on && dt > 0 && gm.over !== 'caught') E.room += (Math.max(170, Math.min(460, p.x - left)) - E.room) * Math.min(1, dt * 4);
     lv.pages.forEach((x0, i) => {
       const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
-      g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.page(gm, i, a, b, top, vh, left); g.restore();
+      g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.page(gm, lv.temas[i], a, b, top, vh, left); g.restore();
     });
     g.save(); if (E.on) { g.beginPath(); g.rect(Math.max(left, gm.er.wiped - 40), top, right + 20, vh); g.clip(); } this.inkTrail(gm, rig, dt); g.restore();
     lv.pages.forEach((x0, i) => {
       const a = Math.max(left - 5, i ? x0 : left - 5), b = Math.min(right + 5, lv.pages[i + 1] ?? right + 5); if (a >= b) return;
-      if (E.on && a < gm.er.wiped + 24) { g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.wipe(gm, i, a, b, top, vh); g.restore(); }
+      if (E.on && a < gm.er.wiped + 24) { g.save(); g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); this.wipe(gm, lv.temas[i], a, b, top, vh); g.restore(); }
       if (i && x0 > left - 90 && x0 < right + 90) this.dobra(x0, top, vh);
     });
     const th = THEMES[gm.pageAt(p.x)];
@@ -97,7 +97,7 @@ export class Renderer {
   }
   // Textura do chão: grafite no caderno, corte técnico na planta, tijolo e sombra nos quadrinhos
   private solo(lv: Level, x: number, y: number, x0: number, x1: number, h: Path2D) {
-    const pg = lv.pages.length < 2 || x < lv.pages[1] ? 0 : x < (lv.pages[2] ?? 1e9) ? 1 : 2, r = hash(x);
+    let n = lv.pages.length - 1; while (n > 0 && x < lv.pages[n]) n--; const pg = lv.temas[n], r = hash(x);
     if (pg === 0) { const l = 16 + r * 26; this.line(x, y + 7, Math.max(x0, x - l * .6), y + 7 + l, x, 1, h); }
     else if (pg === 1) { this.line(x, y + 20, Math.max(x0, x - 13), y + 4, x, .5, h); if (x + 22 <= x1) this.line(x, y + 20, x + 22, y + 20, x + 1, .5, h); const px = x + 4, py = y + 34 + r * 30; if (r > .55 && px + 10 < x1) { h.moveTo(px, py); h.lineTo(px + 9, py); h.lineTo(px + 4, py - 8); h.closePath(); } else if (r > .25) { h.moveTo(px + 1.5, py); h.arc(px, py, 1.5, 0, 7); } }
     else { for (let i = 0; i < 3; i++) this.line(x, y + 5, Math.max(x0, x - 6 - 7 * r), y + 12 + 9 * r, x + i, 1.4, h); if (r > .62 && x + 34 < x1 && x > x0 + 4) { const by = y + 32 + r * 26; this.line(x, by, x + 30, by, x, .7, h); this.line(x, by + 11, x + 30, by + 11, x + 1, .7, h); this.line(x + 15, by, x + 15, by + 11, x + 2, .5, h); this.line(x + 6, by + 11, x + 6, by + 21, x + 3, .5, h); } }

@@ -11,7 +11,7 @@ export class Camera {
   // proporcao = largura / altura da tela
   update(gm: Game, p: Player, proporcao: number, livre: boolean, dt: number) {
     if (dt <= 0) return; const dx = p.x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = p.x; return; }
-    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = 335 * gm.flow.mult;
+    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = 335 * p.ritmo * gm.flow.mult;
     // Enquadramento: quanto mais rápido, mais espaço à frente e mais campo de visão. No perigo chega perto, mas só até onde o caminho permite.
     let foco = .33 - .055 * fl + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
     if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
