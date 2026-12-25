@@ -9,6 +9,8 @@ export const REGRAS = {
     w: { otimo: [.08, .32], perfeito: [.15, .25] },
     g: { otimo: [-1, .15], perfeito: [0, .09] },
     d: { otimo: [0, .26], perfeito: [0, .095] },
+    m: { otimo: [0, .22], perfeito: [.03, .125] },                            // mola: o dedo desliza um pouco antes de pisar nela
+    'lapis-rolante': { otimo: [.065, .28], perfeito: [.1, .19] },            // salto por cima, sem apoiar a mão
   } as Record<string, { otimo: Faixa; perfeito: Faixa }>,
   tolerancia: { beirada: .09, rolamento: .07 },                               // gesto um triz depois da beirada ou do chão ainda vale, como BOM
   buffer: { ocupado: .3, parede: .4, ar: .16 },                               // por quanto tempo um gesto adiantado fica guardado
@@ -25,6 +27,13 @@ export const REGRAS = {
     recuo: [0, 3, 14, 22], fuga: [1, 1, 1.1, 1.25, 1.5],                     // quanto cada nota afasta, vezes o estágio do Flow
   },
   beirada: { reacao: .24, camera: .36, alcance: 150, segura: 1.15 },           // escorregou: por quanto tempo da queda ainda dá para se jogar, câmera lenta nesse instante, altura que a mão alcança e quanto ele aguenta pendurado
+  ambiente: {
+    papel: { espera: .16, avanco: .97 },                                      // papel rasgado: quanto demora a ceder e a que fração da corrida normal o rasgo persegue
+    rampa: { largura: 130, altura: 46 },                                      // página dobrada
+    regua: { firme: 330, muda: 150, ciclo: 960 },                             // régua móvel: nos últimos 330 já está parada na posição final; antes, troca de altura em 150 e repete a cada 960
+    lapis: .45,                                                               // o lápis vem ao encontro a esta fração da velocidade do corredor
+    mola: { antes: 150, sobra: 46 },                                          // a mola fica 150 antes da parede e joga 46 acima do topo
+  },
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };
 export type Borracha = typeof REGRAS.borracha; // o que uma fase pode mudar

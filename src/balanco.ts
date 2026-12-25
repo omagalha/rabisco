@@ -7,9 +7,10 @@ import type { Dir } from './input';
 // Laboratório de dificuldade. Joga a fase com a física de verdade, sem tela, com jogadores simulados e sorteio reproduzível.
 // Só carrega no modo de desenvolvimento (?dev=balanco) e no terminal (npm run balanco). Nada sai do aparelho.
 export type Fabrica = new (demo: boolean, hints: boolean, pista: Pista | string) => Game;
-export const TIPO: Record<string, string> = { h: 'caixa', b: 'régua', g: 'buraco', w: 'parede', d: 'queda' };
+export const TIPO: Record<string, string> = { h: 'caixa', b: 'régua', g: 'buraco', w: 'parede', d: 'queda', m: 'mola' };
 // Momento em que um bom jogador mira o gesto, em segundos antes do obstáculo (na queda, antes do chão)
-export const ALVO: Record<string, number> = { h: .142, b: .185, w: .2, g: .05, d: .08 };
+export const ALVO: Record<string, number> = { h: .142, b: .185, w: .2, g: .05, d: .08, m: .075, 'lapis-rolante': .145 };
+const alvoDe = (o: Obs) => ALVO[o.tipo] ?? ALVO[o.kind];
 
 export interface Perfil { nome: string; ruido: number; vies: number; esquece: number; troca: number; susto: number; reacao: number }
 // ruido = variação do momento do gesto (desvio, em s); vies = tendência de adiantar; esquece = chance de não fazer o gesto;
@@ -44,7 +45,7 @@ export function jogar(G: Fabrica, pf: Perfil, semente: number, src: Pista | stri
       const t = p.timeTo(o); if (t > .5) { cur.vel = Math.round(p.speed); cur.estagio = g.flow.stage; } cur.reacao = Math.max(cur.reacao, Math.round(t * 100) / 100);
       if (!feito && !falta) {
         if (o.kind === 'd') { if (caindo(g, o) < ALVO.d + tira) { feito = true; tGesto = agora; dirA = 'down'; vai(errado ? 'up' : 'down'); } }
-        else if (p.st !== 'wall' && p.st !== 'slam' && t < Math.max(.005, ALVO[o.kind] + tira)) { feito = true; tGesto = agora; dirA = o.kind === 'b' ? 'down' : 'up'; vai((o.kind === 'b') !== errado ? 'down' : 'up'); }
+        else if (p.st !== 'wall' && p.st !== 'slam' && t < Math.max(.005, alvoDe(o) + tira)) { feito = true; tGesto = agora; dirA = o.kind === 'b' ? 'down' : 'up'; vai((o.kind === 'b') !== errado ? 'down' : 'up'); }
       }
     }
     if (p.st === 'wall') { if (parado <= 0) parado = Math.max(.15, pf.reacao * (1 + .3 * r.n())); if (p.t > parado) { vai('up'); parado = 0; } }

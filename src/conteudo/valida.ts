@@ -1,6 +1,6 @@
 import { buildLevel, le, pecas, type Level } from '../level';
 import { metros } from '../medidas';
-import { CONFORTO, TIPOS, folgaMinima } from '../obstaculos';
+import { CONFORTO, TIPOS, folgaMinima, grupoDe } from '../obstaculos';
 import { NOME } from '../parkour';
 import { REGRAS } from '../regras';
 import { CONDICOES, type Condicao } from './objetivos';
@@ -18,15 +18,18 @@ export function validaPercurso(onde: string, percurso: string): { problemas: Pro
   if (!txt.trim()) { erro('percurso vazio'); return { problemas: L, level: null }; }
   let ruim = false; for (const [i, tk] of pecas(txt).entries()) {
     const q = le(tk); if (!q) { erro(`peça ${i + 1} desconhecida: "${tk}"`); ruim = true; continue; }
-    if (q !== 'pagina' && 'tipo' in q && q.tipo.medida) { const [a, b] = q.tipo.medida; if (!(q.n > 0)) { erro(`"${tk}": medida precisa ser maior que zero`); ruim = true; } else if (q.n < a || q.n > b) erro(`"${tk}": ${q.tipo.nome.toLowerCase()} vai de ${a} a ${b}`); }
+    if (typeof q === 'object' && 'tipo' in q && q.tipo.medida) { const [a, b] = q.tipo.medida; if (!(q.n > 0)) { erro(`"${tk}": medida precisa ser maior que zero`); ruim = true; } else if (q.n < a || q.n > b) erro(`"${tk}": ${q.tipo.nome.toLowerCase()} vai de ${a} a ${b}`); }
   }
-  if (ruim) return { problemas: L, level: null };
+  { let dentro = false, livre = 1e9; for (const tk of pecas(txt)) { // papel rasgado: colchetes em par, sem vãos nem degraus dentro, e chão firme depois
+    const q = le(tk); if (tk === '[') { if (dentro) erro('"[" dentro de outro "["'); dentro = true; } else if (tk === ']') { if (!dentro) erro('"]" sem "["'); dentro = false; livre = 0; } else if (typeof q === 'object' && q && 'corre' in q) livre += q.corre;
+    else if (typeof q === 'object' && q && 'tipo' in q) { if (dentro && 'gwdm'.includes(q.tipo.familia)) erro(`"${tk}" dentro do papel rasgado: só cabem peças de chão plano`); if (!dentro && livre < 200) erro(`"${tk}": precisa de 200 de chão firme depois do papel rasgado`); livre = 1e9; } } if (dentro) erro('faltou fechar "]"'); }
+  if (ruim || L.some(p => p.nivel === 'erro' && /papel|"\["|"\]"/.test(p.texto))) return { problemas: L, level: null };
   const lv = buildLevel({ percurso: txt }), O = lv.obs;
   for (let i = 1; i < lv.floors.length; i++) { const a = lv.floors[i - 1], b = lv.floors[i]; if (b.x0 < a.x1 || (b.x0 > a.x1 && !O.some(o => o.kind === 'g' && o.x0 === a.x1 && o.x1 === b.x0))) erro(`plataformas desconectadas no metro ${metros(a.x1)}`); }
   for (const [i, o] of O.entries()) {
     const id = `#${i} ${o.kind} no metro ${metros(o.x0)}`; if (!i) { if (o.x0 < 500) erro(`${id}: precisa de 500 livres antes do primeiro obstáculo`); continue; }
-    const a = O[i - 1], d = o.x0 - a.x1, min = folgaMinima(a.kind, o.kind); if (d < 0) erro(`${id}: sobreposto ao anterior`);
-    else if (d < min) erro(`${id}: só ${d} de espaço depois de ${a.kind}; o mínimo medido é ${min}`); else if (d < CONFORTO && !(a.kind === 'g' && o.kind === 'g')) aviso(`${id}: ${d} de espaço, menos de 1 s para reagir`);
+    const a = O[i - 1], d = o.x0 - a.x1, min = folgaMinima(grupoDe(a.tipo), grupoDe(o.tipo)); if (d < 0) erro(`${id}: sobreposto ao anterior`);
+    else if (d < min) erro(`${id}: só ${d} de espaço depois de ${a.kind}; o mínimo medido é ${min}`); else if (o.tipo === 'pagina-dobrada' && d < 200) erro(`${id}: a dobra precisa de 200 livres antes da borda`); else if (d < CONFORTO && !(a.kind === 'g' && o.kind === 'g')) aviso(`${id}: ${d} de espaço, menos de 1 s para reagir`);
   }
   if (O.length && lv.end - O[O.length - 1].x1 < 250) erro('precisa de 250 livres depois do último obstáculo');
   if (!O.length) aviso('nenhum obstáculo'); for (const p of lv.pages.slice(1)) if (O.some(o => p > o.x0 - 60 && p < o.x1 + 60)) erro(`virada de página em cima de um obstáculo no metro ${metros(p)}`);
@@ -63,5 +66,5 @@ export function valida(fases: readonly Fase[], mundos: readonly Mundo_[]): Probl
   if (fases.length && !fases.some(f => !f.desbloqueio.length && !M.get(f.mundo)?.desbloqueio.length)) P('erro', 'campanha', 'nenhuma fase começa aberta');
   return L;
 }
-export const validaTrechos = () => Object.entries(TRECHOS).flatMap(([id, t]) => { const r = validaPercurso(`trecho ${id}`, `500 ${t.percurso} 600`).problemas, i = le(pecas(t.percurso)[0]), f = le(pecas(t.percurso).at(-1)!); if (!i || i === 'pagina' || !('corre' in i) || !f || f === 'pagina' || !('corre' in f)) r.push({ nivel: 'erro', onde: `trecho ${id}`, texto: 'precisa começar e terminar com corrida livre' }); return r.filter(p => p.texto !== 'nenhum obstáculo'); });
-export const validaCatalogo = (): Problema[] => { const s = TIPOS.map(t => t.sinal), L: Problema[] = []; if (new Set(s).size !== s.length) L.push({ nivel: 'erro', onde: 'catálogo', texto: 'dois obstáculos com o mesmo sinal' }); for (const t of TIPOS) if (t.sinal.length !== 1 || /[\dP@]/.test(t.sinal)) L.push({ nivel: 'erro', onde: t.id, texto: 'o sinal precisa ser uma letra, diferente de P' }); return L; };
+export const validaTrechos = () => Object.entries(TRECHOS).flatMap(([id, t]) => { const r = validaPercurso(`trecho ${id}`, `500 ${t.percurso} 600`).problemas, i = le(pecas(t.percurso)[0]), f = le(pecas(t.percurso).at(-1)!); if (!i || typeof i === 'string' || !('corre' in i) || !f || typeof f === 'string' || !('corre' in f)) r.push({ nivel: 'erro', onde: `trecho ${id}`, texto: 'precisa começar e terminar com corrida livre' }); return r.filter(p => p.texto !== 'nenhum obstáculo'); });
+export const validaCatalogo = (): Problema[] => { const s = TIPOS.map(t => t.sinal), L: Problema[] = []; if (new Set(s).size !== s.length) L.push({ nivel: 'erro', onde: 'catálogo', texto: 'dois obstáculos com o mesmo sinal' }); for (const t of TIPOS) if (t.sinal.length !== 1 || /[\dP@[\]]/.test(t.sinal)) L.push({ nivel: 'erro', onde: t.id, texto: 'o sinal precisa ser uma letra, diferente de P' }); return L; };

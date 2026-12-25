@@ -16,7 +16,7 @@ import { Tutorial } from './tutorial';
 import { avisa } from './atos';
 import { ABERTAS, PRIMEIRA, aberta, buscaFase, pista, proxima } from './conteudo';
 import type { Fase } from './conteudo/tipos';
-import { CAMPANHA, type Partida } from './modos';
+import { CAMPANHA, LABORATORIO, type Partida } from './modos';
 import { resultado } from './resultado';
 import type { Skin } from './skins';
 
@@ -32,7 +32,8 @@ function fit() {
   stage.style.width = (rotated ? h : w) + 'px'; stage.style.height = (rotated ? w : h) + 'px';
   stage.style.transform = rotated ? `translateX(${w}px) rotate(90deg)` : 'none'; view.resize(rotated ? h : w, rotated ? w : h);
 }
-let fase = PRIMEIRA, partida: Partida | null = null; // a fase escolhida e a corrida em andamento
+const lab = new URLSearchParams(location.search).has('lab');
+let fase = lab ? ABERTAS.laboratorio[0] : PRIMEIRA, partida: Partida | null = null; // a fase escolhida e a corrida em andamento
 async function escolheFase(id: string) { const f = await buscaFase(id); if (f) { fase = f; usarTemas(pista(f).temas!); } return !!f; }
 function start(g: Game, chase = true) { game = g; if (!chase) g.era.on = false; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
 const meter = new Hud(), tutorial = new Tutorial($('bilhete'), $('gesto'));
@@ -42,9 +43,9 @@ const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.t
 // Uma folha passa por cima e revela a cena nova já em andamento
 function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
 const ui = new UI($('ui'), {
-  play(f) { if (f) fase = f; sfx.recomeca(); passaFolha(); const P = partida = CAMPANHA.prepara({ fase }, active()), aula = P.aula; usarTemas(P.pista.temas ?? [0]); start(new Game(false, aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
+  play(f) { if (f) fase = f; sfx.recomeca(); passaFolha(); const P = partida = (lab ? LABORATORIO : CAMPANHA).prepara({ fase }, active()), aula = P.aula; usarTemas(P.pista.temas ?? [0]); start(new Game(false, aula, P.pista, avisa, P.modo.encerra)); avisa({ t: 'inicio', fase: P.fase?.id ?? '', modo: P.modo.id }); errors = 0; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end); tutorial.comeca(aula); },
   resume() { ui.show(''); hud.hidden = false; mode = 'volta'; voltaT = 0; voltaN = 0; },
-  quit(s = 'home') { passaFolha(); lobby(s); },
+  quit(s = 'home') { passaFolha(); lobby(lab ? 'lab' : s); },
   fases: () => ABERTAS[fase.mundo], atual: () => fase, borracha: () => view.borracha(),
   prepara(f) { usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && ui.screen === 'skin') game.troca(hexOf(ui.skin)); },
@@ -90,7 +91,7 @@ function idleMoves() {
 function pause() { if (mode === 'volta') { $('retoma').innerHTML = ''; mode = 'play'; } if (mode === 'play' && !game.over) { mode = 'pause'; game.esquece(); hud.hidden = true; ui.show('pause'); } }
 function finish() {
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = active(), r = resultado(g), f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => aberta(q.desbloqueio, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => aberta(q.desbloqueio, prog))[antes] ?? null;
-  if (s) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
+  if (s && reg) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
   if (g.tutDone) fimDaAula(); const prox = reg?.concluiu ? lista[lista.indexOf(f) + 1] : null; if (prox) usarTemas([...g.level.temas, ...pista(prox).temas!]); // já vai preparando a próxima
   ui.end({ r, reg, fase: f, liberou });
 }
@@ -132,7 +133,7 @@ function abre(dt: number) {
   }
   if (u >= 1 && cena) {
     try { localStorage.setItem('rabisco.visto', '1'); } catch { /* sem armazenamento: só repete a abertura completa */ }
-    mode = 'menu'; ui.show('home'); abertura.hidden = true; espia.remove();
+    mode = 'menu'; ui.show(lab ? 'lab' : 'home'); abertura.hidden = true; espia.remove();
   }
 }
 
@@ -151,7 +152,7 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
   if (mode !== 'boot' && ++quadro % (mode === 'play' ? 30 : 5) === 0) preparar(); // as outras páginas, ou um nível novo, são desenhadas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1);
   if (mode === 'boot') { abre(dt); return; }
-  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(); if (ui.screen === 'mapa' || ui.screen === 'mundos') return; view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
+  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') lobby(lab ? 'lab' : 'home'); if (ui.screen === 'mapa' || ui.screen === 'mundos' || ui.screen === 'lab') return; view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots') pintaMinis(); return; }
   if (mode === 'play') {
     if (tutorial.update(game, dt) || (game.tutDone && game.over === 'win')) fimDaAula();
     if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo
@@ -183,7 +184,7 @@ function adapt() {
   if (before) { if (med > before * .93 && med < .095) { alvo = --auto; slowFor = -1; } before = 0; if (slowFor < 0) return; }
   slowFor = med > .03 ? 2 : med > .0195 ? slowFor + 1 : 0; if (slowFor > 1 && auto < 2) { before = med; slowFor = 0; alvo = ++auto; }
 }
-{ const f = proxima(ABERTAS[fase.mundo], active()?.fases ?? {}); if (f) fase = f; usarTemas([0, ...pista(fase).temas!]); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
+{ const f = lab ? null : proxima(ABERTAS[fase.mundo], active()?.fases ?? {}); if (f) fase = f; usarTemas([0, ...pista(fase).temas!]); } carregar(); applyCfg(); fit(); start(new Game(true, false, '400000'), false);
 const q = new URLSearchParams(location.search), api = { tick, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });

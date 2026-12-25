@@ -1,6 +1,6 @@
 // npm run campanha [partidas] [fase]   — as fases lado a lado: conclusão, causas de derrota, estrelas e desafios por perfil
 import { carrega } from './carrega.mjs';
-const M = await carrega(), n = +(process.argv[2] ?? 200), so = process.argv[3], F = (await M.todasAsFases()).filter(f => !so || f.id.endsWith(so)), pc = v => (v * 100).toFixed(0).padStart(3);
+const M = await carrega(), n = +(process.argv[2] ?? 200), so = process.argv[3], F = (so?.startsWith('lab') ? M.EXPERIMENTOS : await M.todasAsFases()).filter(f => !so || so === 'lab' || f.id.endsWith(so)), pc = v => (v * 100).toFixed(0).padStart(3);
 for (const f of F) {
   const pista = M.pista(f); console.log(`\n${f.ordem}. ${f.nome} (${f.distancia} m)   desafios: ${f.desafios.map(d => d.id).join(', ')}`);
   for (const pf of M.PERFIS) { let g; class G extends M.Game { constructor(...a) { super(...a); g = this; } } const R = []; for (let s = 1; s <= n; s++) { const c = M.jogar(G, pf, s, pista), r = M.resultado(g); R.push({ c, r, e: r.fim === 'win' ? f.estrelas.map(l => M.cumpreTudo(l, r)) : [0, 0, 0], d: f.desafios.map(d => M.cumpreTudo(d.condicoes, r)) }); }

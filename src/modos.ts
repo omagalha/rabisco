@@ -14,6 +14,12 @@ export interface Modo {
   encerra?(g: Game): boolean;                                             // vitória por outra regra além de chegar ao fim da pista
   registra(partida: Partida, r: ResultadoCorrida, s: Save | null): Registro | null; // pontuação, progresso e recompensas
 }
+// Laboratório: mesma corrida, sem tutorial e sem guardar nada. Abre com ?lab
+export const LABORATORIO: Modo = {
+  id: 'laboratorio', nome: 'Laboratório',
+  prepara(p) { if (!p.fase) throw new Error('o laboratório precisa de um percurso'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: false }; },
+  registra: () => null,
+};
 export const CAMPANHA: Modo = {
   id: 'campanha', nome: 'Campanha',
   prepara(p, s) { if (!p.fase) throw new Error('a campanha precisa de uma fase'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: !!p.fase.tutorial && !s?.tut }; },

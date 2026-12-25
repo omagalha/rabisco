@@ -320,3 +320,8 @@ footer{display:flex;gap:calc(12px*var(--u));align-items:center;justify-content:f
 @keyframes chega{from{transform:translate(30%,-50%);opacity:0}}
 .saldo:before{content:'';position:absolute;inset:-6px 0;z-index:-1;background:var(--papel) 0 0/calc(156px*var(--u)) auto,var(--branco);clip-path:var(--rasgo-cb)}
 .saldo .quatro{margin:calc(12px*var(--u)) 0 calc(8px*var(--u))}.saldo p{color:var(--grafite)}.saldo .fio{color:var(--verm);margin-bottom:calc(10px*var(--u))}.saldo .tinta{width:100%;justify-content:center}
+
+/* Laboratório */
+.ensaios{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:calc(12px*var(--u)) calc(18px*var(--u));padding:calc(12px*var(--u)) 0;max-width:calc(760px*var(--u));width:100%;margin:0 auto}
+.ensaio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}.ensaio>svg{height:calc(62px*var(--u));max-width:80%}.ensaio b{font:400 calc(23px*var(--u))/1 'Caveat Brush',cursive;white-space:nowrap}.ensaio .pontas svg{width:calc(12px*var(--u));height:calc(18px*var(--u))}
+.obs{text-align:center;color:var(--grafite);font-size:calc(16px*var(--u))}

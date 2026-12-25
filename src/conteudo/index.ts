@@ -1,6 +1,7 @@
 import type { Pista } from '../level';
 import type { Progresso } from '../progresso';
 import { FASES as CADERNO_1 } from './caderno-1';
+import { EXPERIMENTOS } from './laboratorio';
 import { TEMAS } from './temas';
 import type { Fase, Mundo, Requisito } from './tipos';
 import { expande } from './trechos';
@@ -9,7 +10,7 @@ import { expande } from './trechos';
 export const MUNDOS: readonly Mundo[] = [
   { id: 'caderno-1', nome: 'O Primeiro Rabisco', ordem: 1, tema: 'escolar', desbloqueio: [], fases: () => Promise.resolve(CADERNO_1) },
 ];
-export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1 }; // mundos já baixados, para a interface não esperar
+export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1, laboratorio: EXPERIMENTOS }; // mundos já baixados, para a interface não esperar
 export async function abreMundo(id: string) { return ABERTAS[id] ??= (await MUNDOS.find(m => m.id === id)?.fases()) ?? []; }
 export const PRIMEIRA: Fase = CADERNO_1[0];
 export async function buscaFase(id: string): Promise<Fase | null> { for (const m of MUNDOS) if (id.startsWith(m.id + '-')) { const f = (await abreMundo(m.id)).find(q => q.id === id); if (f) return f; } return null; }

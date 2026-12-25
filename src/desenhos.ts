@@ -64,3 +64,13 @@ export function capa(m: Pick<Mundo, 'nome' | 'ordem'> | null, concluido = false)
     ${t('M58 284Q120 278 216 284', TINTA, 3)}${boneco}${t('M186 318Q184 338 190 352L178 346L168 354Q172 336 170 318z', TINTA, 2.6, VERM)}${concluido ? `<g transform="translate(140 178) rotate(-14) scale(.92)">${selo('CADERNO', 'CONCLUÍDO')}</g>` : ''}</svg>`;
 }
 export const selo = (a: string, b: string) => `<g class="selo"><path d="M-104 -42Q0 -48 104 -42Q108 0 104 42Q0 48 -104 42Q-108 0 -104 -42z" fill="rgba(255,253,246,.86)" stroke="${VERM}" stroke-width="6"/><path d="M-95 -33Q0 -38 95 -33Q98 0 95 33Q0 38 -95 33Q-98 0 -95 -33z" fill="none" stroke="${VERM}" stroke-width="2.4"/><text text-anchor="middle" font-family="Caveat Brush" fill="${VERM}"><tspan x="0" y="-5" font-size="31">${a}</tspan><tspan x="0" y="25" font-size="34">${b}</tspan></text></g>`;
+// Ícone de cada mecânica no laboratório
+const PECAS: Record<string, string> = {
+  papel: t('M6 40H62V50L55 46L48 52L41 46L34 52L27 47L20 53L13 47L6 51z', TINTA, 3, PAPEL) + t('M78 48l12 -4l4 11l-13 3zM98 66l11 2l-3 10l-10 -3zM74 74l9 5l-6 7z', TINTA, 2.6, PAPEL) + t('M10 44H58', VERM, 2, 'none', 'stroke-dasharray="5 5"'),
+  mola: t('M34 82L62 75L34 67L62 59L34 51L62 43', TINTA, 7) + t('M34 82L62 75L34 67L62 59L34 51L62 43', VERM, 3) + t('M26 36H70V43H26z', TINTA, 3, PAPEL) + t('M48 26V6M39 14L48 5L57 14', VERM, 4),
+  regua: t('M22 4V34M94 4V34', GRAF, 2.4) + t('M12 34H104V54H12z', TINTA, 3, PAPEL) + t('M22 34v7M32 34v7M42 34v11M52 34v7M62 34v7M72 34v11M82 34v7M92 34v7', TINTA, 2) + t('M12 54H104', VERM, 4) + t('M58 62V86M50 79L58 87L66 79M50 69L58 61L66 69', GRAF, 3),
+  lapis: t('M28 58L62 36L84 40L88 58L54 82L32 78z', TINTA, 3, '#ffd440') + t('M54 82L88 58', TINTA, 2.4) + `<circle cx="42" cy="68" r="17" fill="#f3dcb8" stroke="${TINTA}" stroke-width="3"/><circle cx="42" cy="68" r="5" fill="${TINTA}"/>` + t('M98 40h14M100 52h12M96 64h12', GRAF, 2.6),
+  dobra: t('M4 74H52Q82 70 92 40V74z', TINTA, 3, PAPEL) + t('M62 72L90 48V73z', GRAF, 0, '#cfc9b9') + t('M52 34Q92 -6 116 30M108 24L117 32L117 19', VERM, 3, 'none', ''),
+  misto: t('M8 78H112', TINTA, 3) + t('M18 78V58H40V78M18 58L40 78M40 58L18 78', TINTA, 2.6) + t('M52 78L66 73L52 68L66 63L52 58', VERM, 3.4) + t('M78 78Q100 74 106 50V78z', TINTA, 2.6, PAPEL) + t('M14 40Q34 12 58 44Q80 2 110 34', VERM, 2.6, 'none', 'stroke-dasharray="4 8"'),
+};
+export const peca = (id: string) => `<svg viewBox="0 0 120 92" aria-hidden="true">${PECAS[id] ?? ''}</svg>`;

@@ -1,0 +1,15 @@
+import type { Fase } from './tipos';
+// Percursos experimentais das mecânicas novas. Ficam fora da campanha: abrem só por ?lab, não salvam nada e não abrem nada.
+// Cada um segue a mesma ideia: apresenta a peça sozinha, repete com menos espaço, mistura com o que já existe.
+const exp = (n: number, id: string, nome: string, tema: Fase['temas'][0] | Fase['temas'], dificuldade: Fase['dificuldade'], distancia: number, percurso: string, bilhetes?: Fase['bilhetes']): Fase => ({
+  id: `laboratorio-${id}`, revisao: 1, nome, mundo: 'laboratorio', ordem: n, dificuldade, distancia, percurso, temas: typeof tema === 'string' ? [tema] : tema, bilhetes,
+  objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'sem-erros' }]], desafios: [], desbloqueio: [],
+});
+export const EXPERIMENTOS: readonly Fase[] = [
+  exp(1, 'papel', 'Papel rasgado', 'escolar', 3, 170, '700 [ 640 ] 460 [ 420 h 420 ] 500 g150 [ 460 ] 440 [ 380 b 400 h 380 ] 520 g160 [ 360 k 420 b 360 ] 460 [ 340 h 380 t 380 b 340 ] 600', [[5, 'não para em cima']]),
+  exp(2, 'mola', 'Mola desenhada', 'planta', 2, 162, '700 m240 760 m280 700 d240 760 m320 520 h 480 d300 700 m260 460 m300 520 b 460 g160 520 d350 700 m400 700 d260 600', [[5, 'pisa e sobe']]),
+  exp(3, 'regua', 'Régua móvel', 'escolar', 3, 177, '1100 j 900 l 900 j 760 l 760 l 700 h 620 j 640 j 620 l 560 g150 700 l 620 j 640', [[6, 'olha o ritmo dela']]),
+  exp(4, 'lapis', 'Lápis rolante', 'quadrinhos', 2, 166, '1000 p 820 p 760 h 620 p 700 b 560 p 640 p 700 g160 640 p 600 k 560 p 520 b 480 p 640', [[6, 'vem vindo…']]),
+  exp(5, 'dobra', 'Página dobrada', 'planta', 3, 163, '760 f240 700 f300 680 h 560 f300 640 b 520 f340 700 d190 640 f300 520 f300 560 w120 520 f380 700', [[5, 'corre até a ponta']]),
+  exp(6, 'misto', 'Tudo junto', ['escolar', 'quadrinhos', 'planta'], 5, 323, '800 p 640 [ 420 h 420 ] 560 m300 620 f300 640 l 600 d260 640 P 500 j 640 p 560 g160 [ 380 b 400 h 360 ] 520 m340 560 f340 620 d320 660 P 420 [ 400 k 420 ] 480 f360 [ 420 ] 460 m280 480 l 520 p 560 d240 640 j 560 f380 760'),
+];

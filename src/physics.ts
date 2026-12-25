@@ -1,5 +1,5 @@
 import type { Dir } from './input';
-import type { Floor, Level, Obs } from './level';
+import { subida, type Floor, type Level, type Obs } from './level';
 import type { Nota } from './flow';
 import { REGRAS, type Faixa } from './regras';
 import { ALTO, CURTA, LARGO, LIVRE, gapMove, vaultMove, wallMove, type Move } from './parkour';
@@ -25,7 +25,8 @@ export const PENDURA = 118; // com os braços esticados, os pés ficam a esta di
 export const TUNE = { base: C.base, gravity: C.gravidade, jump: C.pulo, hardFall: C.quedaDura };
 const dentro = (t: number, f: Faixa) => t > f[0] && t < f[1];
 // A precisão nasce aqui, no instante do gesto, e em nenhum outro lugar
-const avalia = (o: Obs, t: number) => { o.perfect = dentro(t, J[o.kind].otimo); o.fino = t >= J[o.kind].perfeito[0] && t <= J[o.kind].perfeito[1]; };
+const avalia = (o: Obs, t: number) => { const j = J[o.tipo] ?? J[o.kind]; o.perfect = dentro(t, j.otimo); o.fino = t >= j.perfeito[0] && t <= j.perfeito[1]; };
+const { papel: PAPEL, mola: MOLA } = REGRAS.ambiente;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export class Player {
@@ -33,6 +34,8 @@ export class Player {
   fi = 0; ritmo = 1; mult = 1; stage = 0; slow = 1; airV = 335; private brake = 0; // mult e stage vêm do Flow
   apex = 0; rollAge = -1; trick = false; u = 0; impact = 0; landed = 0; move: Move = 'jump'; v0 = 620;
   private buf: Dir | '' = ''; private bufT = 0;
+  rasgo = -1e9; rasgoFi = -1; private rasgoT = 0; cedeu = false; // papel rasgado: até onde já cedeu, em que piso e há quanto tempo
+  private armada: Obs | null = null; pulso = -1e9; // mola com o gesto já feito; onde ele foi lançado, para o desenho
   chance = false; // escorregou e ainda dá para se jogar até a beirada
   golpe: Golpe = 'canela'; private tombo: Golpe | '' = ''; private beira = -1; private aguarda = 0; private pend: Obs | null = null; private pesado = false; private errT = 9; private errD: Dir | '' = ''; private sw: { d: Dir; o: Obs | null } = { d: 'up', o: null };
   private from = { x: 0, y: 0 }; cur: Obs | null = null;
@@ -63,9 +66,9 @@ export class Player {
       if (d === 'down') { this.aguarda = 0; const o = this.pend; if (o) { o.perfect = false; this.ok(o, 'roll'); } this.set('roll', .42); } else { this.buf = d; this.bufT = B.ocupado; } return;
     }
     if (this.busy) { this.buf = d; this.bufT = this.st === 'slam' ? B.parede : B.ocupado; return; }
-    if (this.st === 'wall') { if (d === 'up') { this.cur = null; this.move = 'climb'; this.pesado = true; this.startClimb(.6); } return; } // sair da parede é decisão do jogador
+    if (this.st === 'wall') { if (d === 'up') { this.cur = null; this.move = 'climb'; this.pesado = true; this.startClimb(.6 + Math.max(0, this.lv.floors[this.fi + 1].y - this.y - 200) * .002); } return; } // sair da parede é decisão do jogador
     const o = this.nextObs(), tt = o ? this.timeTo(o) : 9; this.sw.d = d; this.sw.o = o;
-    if (this.st === 'air' && d === 'up' && this.beira >= 0 && o) { o.perfect = false; this.y = this.floor.y; this.trick = false; this.move = gapMove(this.lv.floors[this.fi + 1], this.speed, false, 0); this.launch(); return; } // passou um triz da beirada: ainda vale
+    if (this.st === 'air' && d === 'up' && this.beira >= 0 && o) { o.perfect = false; this.y = this.floor.y; this.trick = false; this.move = this.floor.rampa ? 'dobra' : gapMove(this.lv.floors[this.fi + 1], this.speed, false, 0); this.launch(); return; } // passou um triz da beirada: ainda vale
     if (this.st === 'air') {
       if (d === 'down') { if (this.rollAge < 0) { this.rollAge = 0; this.vy = Math.min(this.vy, 0) - 120; } }
       else { this.buf = d; this.bufT = B.ar; }
@@ -75,12 +78,16 @@ export class Player {
       if (o?.kind === 'b') { if (this.st === 'slide') o.perfect = false; else avalia(o, tt); } // emendar um deslize no outro salva, mas não refaz a nota
       this.set('slide', .55); return;
     }
+    if (o?.kind === 'm' && tt < .4) { // o salto sai da mola, não do dedo: o gesto arma, a mola dispara
+      if (tt > -.12) { avalia(o, tt); if (tt <= 0) o.perfect = false; this.armada = o; } return;
+    }
+    if (o?.tipo === 'lapis-rolante' && tt < .6 && tt > 0) { avalia(o, tt); this.move = 'barreira'; this.trick = false; this.launch(); return; }
     if (o?.kind === 'h' && tt < .36 && tt > 0) {
       avalia(o, tt); this.cur = o; this.from = { x: this.x, y: this.y }; this.move = vaultMove(o, this.speed, o.perfect, tt, this.stage);
       this.set('vault'); return;
     }
     if (o?.kind === 'g' || o?.kind === 'w') avalia(o, tt);
-    this.move = o?.kind === 'g' ? gapMove(this.lv.floors[this.fi + 1], this.speed, o.perfect, this.stage) : o?.kind === 'w' && tt < .5 ? wallMove(this.speed, o.perfect, tt, this.stage)
+    this.move = o?.tipo === 'pagina-dobrada' && tt < .45 ? 'dobra' : o?.kind === 'g' ? gapMove(this.lv.floors[this.fi + 1], this.speed, o.perfect, this.stage) : o?.kind === 'w' && tt < .5 ? wallMove(this.speed, o.perfect, tt, this.stage)
       : this.stage >= 3 && tt > LIVRE ? 'flip' : 'jump'; // pista livre no Flow: pulo vira mortal
     this.jump(this.move === 'flip');
   }
@@ -92,7 +99,11 @@ export class Player {
     const n = this.lv.floors[this.fi + 1];
     // No ar o embalo fica guardado: ganhar ou perder Flow no meio do pulo não muda onde ele cai
     this.airV = this.speed;
-    if (this.move === 'precision' && n) { const T = clamp((n.x0 + 48 - this.x) / (this.airV = Math.max(this.airV, 250)), .3, .85); this.vy = clamp((n.y - this.y) / T + TUNE.gravity * T / 2, 340, 760); } // calcula o arco para cair no ponto
+    if (this.move === 'barreira') this.vy = 520;
+    if (this.move === 'mola' && n) { // sobe o bastante para passar da quina, e anda só o que dá para não bater nela
+      const H = n.y - this.y; this.vy = Math.sqrt(2 * TUNE.gravity * (H + MOLA.sobra)); const t1 = (this.vy - Math.sqrt(this.vy ** 2 - 2 * TUNE.gravity * H)) / TUNE.gravity; this.airV = Math.min(this.airV, (n.x0 - 13 - this.x) / (t1 + .025));
+    } else if (this.move === 'dobra' && n) { const X = n.x0 + 60 - this.x; this.airV = Math.max(this.airV, clamp(X / .74, 420, 640)); const T = X / this.airV; this.vy = clamp((n.y - this.y) / T + TUNE.gravity * T / 2, 500, 980); }
+    else if (this.move === 'precision' && n) { const T = clamp((n.x0 + 48 - this.x) / (this.airV = Math.max(this.airV, 250)), .3, .85); this.vy = clamp((n.y - this.y) / T + TUNE.gravity * T / 2, 340, 760); } // calcula o arco para cair no ponto
     else if (n && n.x0 > this.floor.x1) this.airV = Math.max(this.airV, Math.min(TUNE.base, (n.x0 + 24 - this.x) / (2 * this.vy / TUNE.gravity))); // logo após um erro, ainda dá para atravessar
     this.v0 = this.vy; this.apex = this.y; this.rollAge = -1; this.beira = -1; this.tombo = ''; this.set('air');
   }
@@ -112,11 +123,14 @@ export class Player {
       if (this.bufT <= 0) this.buf = '';
       else if (!this.busy && this.st !== 'air' && this.st !== 'salva') { const b = this.buf; this.buf = ''; this.swipe(b); }
     }
+    if (this.lv.papel) this.rasga(dt);
     if (this.aguarda > 0 && (this.aguarda -= dt) <= 0) { this.err('duro', this.pend); this.cai('duro'); }
     const { floors, obs } = this.lv, nf = floors[this.fi + 1], v = this.speed;
     switch (this.st) {
       case 'run': case 'prep': case 'stick': case 'stumble': case 'slide': case 'roll': {
+        if (this.armada && this.x >= this.armada.x0) { const o = this.armada; this.armada = null; this.pulso = this.x; this.move = 'mola'; this.cur = null; this.launch(); void o; break; }
         this.x += v * dt * (this.st === 'stick' ? 1 - .5 * Math.sin(Math.PI * Math.min(1, this.t / this.dur)) : this.st === 'stumble' ? GOLPE[this.golpe].resto(Math.min(1, this.t / this.dur)) : 1); // crava os pés sem parar de repente
+        if (this.floor.rampa) this.y = this.floor.y + subida(this.floor, this.x);
         if (this.st === 'prep') { if (this.t > this.dur || this.x > this.floor.x1 - 8) { this.launch(); break; } }
         else if (this.st !== 'run' && this.t > this.dur && !(this.st === 'slide' && this.underBar())) this.set('run');
         for (const o of obs) {
@@ -129,8 +143,10 @@ export class Player {
           }
         }
         if (nf && this.x >= this.floor.x1) {
-          if (nf.x0 === this.floor.x1 && nf.y > this.y) {
-            this.x = nf.x0 - 14; this.err('parede', obs.find(o => o.kind === 'w' && o.x0 === nf.x0)); this.set('slam', .34);
+          if (nf.x0 === this.floor.x1 && nf.y === this.floor.y) this.fi++;
+          else if (nf.x0 === this.floor.x1 && nf.y > this.y) {
+            this.armada = null;
+            this.x = nf.x0 - 14; this.err('parede', obs.find(o => (o.kind === 'w' && o.x0 === nf.x0) || (o.kind === 'm' && o.x1 === nf.x0))); this.set('slam', .34);
           } else {
             const slid = this.st === 'slide' || this.st === 'roll';
             this.vy = 0; this.apex = this.y; this.trick = false; this.rollAge = slid ? 0 : -1; this.move = 'jump'; this.v0 = TUNE.jump; this.airV = v; this.tombo = ''; this.beira = nf.x0 > this.floor.x1 ? 0 : -1; this.set('air');
@@ -146,7 +162,7 @@ export class Player {
         if (this.beira >= 0 && (this.beira += dt) > BEIRA) { this.fallIn(); break; } // pisou no vazio: perde o equilíbrio
         for (const o of obs) {
           if (o.done || o.x0 > this.x || (o.kind !== 'h' && o.kind !== 'b')) continue;
-          if (o.x1 < this.x) { if (o.kind === 'h') { o.perfect = false; this.ok(o, 'jump'); } continue; }
+          if (o.x1 < this.x) { if (o.kind === 'h') { if (this.move !== 'barreira' || o.tipo !== 'lapis-rolante') o.perfect = false; this.ok(o, o.tipo === 'lapis-rolante' ? 'barreira' : 'jump'); } continue; }
           if (o.kind === 'h' && this.y < o.y + o.h) { this.err('canela', o); this.tombo = 'barriga'; this.vy = Math.max(this.vy, 120); }
           if (o.kind === 'b' && this.y + 92 > o.y + o.h) { this.err('testa', o); this.tombo = 'testa'; this.trick = false; this.vy = Math.min(this.vy, -200); }
         }
@@ -159,6 +175,7 @@ export class Player {
             this.cur = o ?? null; if (!wall || this.move !== 'wallrun') this.move = 'climb';
             this.startClimb(this.move === 'wallrun' ? .17 + up * .0019 : .22 + up * .0024); break;
           }
+          if (wall) { this.x = nf.x0 - 14.5; this.airV = 0; break; } // alto demais para agarrar: escorrega até o pé da parede
           this.x = nf.x0 - 13; if (!wall && up < ALCANCE) { this.pendura(obs.find(k => k.kind === 'g' && k.x1 === nf.x0)); break; } this.fallIn(); break;
         }
         let i = -1; for (let k = Math.max(0, this.fi - 1); k < floors.length && floors[k].x0 <= this.x; k++) if (this.x < floors[k].x1) i = k;
@@ -190,7 +207,7 @@ export class Player {
       case 'fall':
         if (this.chance && this.t > REAGE) { this.chance = false; this.hk.fim(); }
         if (this.landed < 0) break; this.vy -= 900 * dt; this.y += this.vy * dt; this.x += this.airV * dt; this.airV *= Math.exp(-dt * 1.6);
-        const vao = 15 + 33 * clamp((this.t - .1) * 3.4); if (nf && this.x > nf.x0 - vao) { this.x = nf.x0 - vao; this.airV = -45; } this.x = Math.max(this.x, this.floor.x1 + Math.min(vao, 36)); // raspa nas bordas; girando, o corpo ocupa mais espaço
+        const solto = this.floor.papel, vao = 15 + 33 * clamp((this.t - .1) * 3.4); if (nf && this.x > nf.x0 - vao) { this.x = nf.x0 - vao; this.airV = -45; } if (!solto) this.x = Math.max(this.x, this.floor.x1 + Math.min(vao, 36)); // raspa nas bordas; girando, o corpo ocupa mais espaço
         if (this.y < this.floor.y - FUNDO) { this.y = this.floor.y - FUNDO; this.landed = -1; this.hk.act('fall'); }
         break;
       case 'caught': if (this.x > this.floor.x1) break; // apagado ainda pendurado
@@ -198,16 +215,23 @@ export class Player {
         this.y += (this.floor.y - this.y) * Math.min(1, dt * 10); break;
     }
   }
+  // O rasgo começa pouco depois do primeiro contato e vem quase na velocidade da corrida: quem não erra nunca é alcançado
+  private rasga(dt: number) {
+    const f = this.floor, pisa = this.st !== 'air' && this.st !== 'vault' && this.st !== 'climb' && this.st !== 'fall' && this.st !== 'salva' && this.st !== 'hang' && this.st !== 'caught';
+    if (f.papel && pisa && this.rasgoFi !== this.fi) { this.rasgoFi = this.fi; this.rasgoT = 0; this.rasgo = Math.max(f.x0, this.x - 30); }
+    if (this.rasgoFi < 0) return; if ((this.rasgoT += dt) > PAPEL.espera) this.rasgo = Math.min(this.lv.floors[this.rasgoFi].x1, this.rasgo + TUNE.base * this.ritmo * PAPEL.avanco * dt);
+    if (pisa && this.fi === this.rasgoFi && f.papel && this.x < this.rasgo) { this.cedeu = true; this.vy = 0; this.airV = this.speed; this.fallIn(); }
+  }
   private fallIn() {
     const o = this.lv.obs.find(k => k.kind === 'g' && k.x1 === this.lv.floors[this.fi + 1].x0);
-    this.vy = Math.max(this.vy, -120); this.rollAge = -1; this.trick = false; this.chance = true; this.err('buraco', o); this.set('fall');
+    this.vy = Math.max(this.vy, -120); this.rollAge = -1; this.trick = false; this.chance = this.lv.floors[this.fi + 1].x0 - this.x < 235; this.err('buraco', o); this.set('fall'); if (!this.chance) this.hk.fim(); // longe demais da beirada: não há o que agarrar
   }
   private pendura(o?: Obs | null) { this.vy = 0; this.rollAge = -1; this.trick = false; if (o !== null) this.err('beirada', o); this.set('hang'); }
   private land(i: number) {
     const fell = this.apex - this.lv.floors[i].y, armed = this.rollAge >= 0, age = this.rollAge;
     this.fi = i; this.y = this.floor.y; this.impact = -this.vy; this.landed++; this.vy = 0; this.rollAge = -1; this.trick = false;
-    const o = this.lv.obs.find(k => !k.done && (k.kind === 'g' || k.kind === 'd') && k.x1 <= this.x);
-    if (fell > TUNE.hardFall) {
+    const o = this.lv.obs.find(k => !k.done && (k.kind === 'g' || k.kind === 'd' || k.kind === 'm') && k.x1 <= this.x);
+    if (fell > TUNE.hardFall && this.move !== 'dobra') { // a dobra lança para a frente, não para baixo: não pede rolamento
       if (!armed) { this.pend = o ?? null; this.aguarda = ROLA; this.set('stick', .2); return; } // agacha com o impacto; só vira erro se o gesto não vier logo
       if (o) { if (o.kind === 'd') avalia(o, age); this.ok(o, 'roll'); }
       this.set('roll', .42);

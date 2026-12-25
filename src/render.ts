@@ -1,6 +1,7 @@
+import { REGRAS } from './regras';
 import { MAX } from './flow';
 import type { Game } from './game';
-import type { Level, Obs } from './level';
+import { alturaRegua, subida, type Floor, type Level, type Obs } from './level';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { hexOf, type Skin } from './skins';
@@ -101,7 +102,7 @@ export class Renderer {
 
   private build(lv: Level) {
     this.built = lv; this.chunks = []; this.obsPath.clear(); const W = 420;
-    for (const f of lv.floors) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
+    for (const f of lv.floors) if (!f.papel) for (let x0 = f.x0; x0 < f.x1; x0 += W) {
       if (this.chunks.length > 400) break; const x1 = Math.min(f.x1, x0 + W), line = new Path2D(), hatch = new Path2D(), y = -f.y;
       for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) this.solo(lv, x, y, f.x0, x1, hatch);
       for (let x = x0; x < x1; x += 140) this.line(x, y, Math.min(x + 140, x1), y, x, 1.1, line);
@@ -142,16 +143,20 @@ export class Renderer {
     // O que já virou papel limpo não é redesenhado: apagar deixa o quadro mais leve
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
-    let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
+    let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = f.papel ? top + vh : Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
     fundo(g, i, this.w, this.h, this.cam.x, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.nivel < 2) this.fx(gm, t, a, b); if (i === 2) this.onoma(gm, a, b);
     for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
-    g.fillStyle = t.fill; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
+    if (lv.papel) for (const f of lv.floors) if (f.papel && f.x1 > a - 200 && f.x0 < b) this.papelRasgado(f, t, bot, gm);
+    g.fillStyle = t.fill; for (const f of lv.floors) if (!f.papel && f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) g.stroke(c.hatch);
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) g.stroke(c.line);
-    for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + 200) { const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0; if (z) g.translate(z, 0); this.obstacle(o, t, top, gm); if (z) g.translate(-z, 0); }
+    for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + (o.tipo === 'lapis-rolante' ? 900 : 200)) {
+      const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, q = cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
+      if (z || q) g.translate(z, q); this.obstacle(o, t, top, gm); if (z || q) g.translate(-z, -q);
+    }
     if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(lv, t, top, bot);
   }
 
@@ -225,9 +230,53 @@ export class Renderer {
     const g = this.g; for (const [c, n, r0] of [[ink, 13, 15], [cor, 6, 7]] as const) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n; i++) { const h = hash(i * 3 + r0), dx = (i / (n - 1) - .5) * 2 * (r0 * 4.4) * (.6 + .4 * h), r = r0 * (.35 + .65 * h) * (1 - Math.abs(dx) / (r0 * 7)); g.moveTo(x + dx + r * 1.6, y - r * .4); g.ellipse(x + dx, y - r * .4, r * 1.6, r * .62, 0, 0, 7); } g.fill(); }
   }
   private paths(o: Obs, make: (ink: Path2D, accent: Path2D) => void) { let p = this.obsPath.get(o); if (!p) { p = [new Path2D(), new Path2D()]; make(p[0], p[1]); this.obsPath.set(o, p); } return p; }
+  // ——— Mecânicas ambientais ———
+  // Folha fina sobre o vazio. O que o rasgo já alcançou cai em pedaços; a posição de cada um sai só da distância, sem guardar nada
+  private papelRasgado(f: Floor, t: Theme, bot: number, gm: Game) {
+    const g = this.g, p = gm.p, i = gm.level.floors.indexOf(f), y = -f.y, r = p.rasgoFi === i ? Math.min(f.x1, p.rasgo) : p.rasgoFi > i ? f.x1 : f.x0, C = 26; this.pit({ x0: f.x0, x1: f.x1, y: f.y } as Obs, t, bot);
+    g.strokeStyle = t.ink; g.lineWidth = 2.6; g.fillStyle = t.fill;
+    if (r < f.x1) {
+      const treme = r > f.x0 && !this.calmo ? 1.6 * Math.sin(this.time * 70) : 0; g.beginPath(); g.moveTo(r, y); for (let k = 0; k < 4; k++) g.lineTo(r + (k & 1 ? 7 : -3) + treme, y + 5 + k * 5); // borda rasgada
+      for (let x = Math.ceil(r / 17) * 17; x < f.x1; x += 17) g.lineTo(x, y + 17 + 8 * hash(x * .31)); g.lineTo(f.x1, y + 15); g.lineTo(f.x1, y); g.closePath(); g.fill(); g.stroke();
+      g.lineWidth = 4.5; g.beginPath(); for (let x = r; x < f.x1; x += 140) { const e = Math.min(f.x1, x + 140); g.moveTo(x, y); g.quadraticCurveTo((x + e) / 2, y + 2.5, e, y); } g.stroke();
+      g.strokeStyle = t.accent; g.lineWidth = 2; g.setLineDash([9, 8]); g.beginPath(); g.moveTo(Math.max(r, f.x0 + 4), y + 9); g.lineTo(f.x1 - 4, y + 9); g.stroke(); g.setLineDash([]); // picote: avisa de longe
+      g.strokeStyle = t.ink; g.lineWidth = 1.8; g.beginPath(); for (let x = Math.ceil(r / 74) * 74 + 20; x < f.x1 - 10; x += 74) { const h = hash(x); g.moveTo(x, y + 1); g.lineTo(x + 5 - 9 * h, y + 6); g.lineTo(x + 4 * h, y + 12); } g.stroke();
+    }
+    g.lineWidth = 2.4; g.strokeStyle = t.ink; g.fillStyle = t.fill;
+    if (r > f.x0) for (let x = Math.max(f.x0, Math.floor((r - 340) / C) * C); x < r - 4; x += C) { const u = (r - x) / 325, h = hash(x * .7); if (u > 1) continue; g.save(); g.globalAlpha = 1 - u * u; g.translate(x + C / 2 - 40 * u * h, y + 8 + 620 * u * u); g.rotate((h - .5) * 9 * u); g.beginPath(); g.moveTo(-C / 2, -8); g.lineTo(C / 2, -8 + 4 * h); g.lineTo(C / 2 - 5, 6 + 6 * h); g.lineTo(-2, 9); g.lineTo(-C / 2 + 3, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  }
+  private molaDesenho(o: Obs, t: Theme, gm: Game) {
+    const g = this.g, p = gm.p, d = gm.v.x - o.x0, solta = Math.abs(p.pulso - o.x0) < 30, y = -o.y, H = 30, k = solta && d > 0 ? Math.min(1, d / 260) : -1;
+    const h = k >= 0 ? H + 34 * Math.exp(-k * 5) * Math.cos(k * 22) : d > -26 && d < 22 ? H - 17 * (1 - Math.abs(d + 2) / 24) : H, w = 23; g.lineJoin = 'round';
+    for (const [c, l] of [[t.ink, 6.4], [t.accent, 2.8]] as const) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(o.x0 - w + 6, y - 2); for (let i = 1; i <= 6; i++) g.lineTo(o.x0 + (i & 1 ? w - 6 : -w + 6), y - 2 - (h - 6) * i / 6); g.stroke(); }
+    g.fillStyle = t.fill; g.strokeStyle = t.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(o.x0 - w, y - h - 4); g.lineTo(o.x0 + w, y - h - 5); g.lineTo(o.x0 + w, y - h + 3); g.lineTo(o.x0 - w, y - h + 4); g.closePath(); g.fill(); g.stroke();
+    if (!solta && !o.hit && this.nivel < 2) { g.strokeStyle = t.accent; g.lineWidth = 2.6; g.beginPath(); const s = 5 * Math.sin(this.time * 6); for (const q of [0, 15]) { g.moveTo(o.x0 - 10, y - h - 22 - q + s); g.lineTo(o.x0, y - h - 32 - q + s); g.lineTo(o.x0 + 10, y - h - 22 - q + s); } g.stroke(); }
+  }
+  // Canto da folha dobrado para cima, com o verso à mostra
+  private dobraDesenho(o: Obs, t: Theme) {
+    const g = this.g, x1 = o.x0, W = REGRAS.ambiente.rampa.largura, H = REGRAS.ambiente.rampa.altura, y = -o.y, f = { x0: x1 - 600, x1, y: 0, rampa: true }; g.fillStyle = t.fill; g.strokeStyle = t.ink; g.lineWidth = 4.5; g.beginPath(); g.moveTo(x1 - W, y); for (let i = 1; i <= 12; i++) { const x = x1 - W + W * i / 12; g.lineTo(x, y - subida(f, x)); } g.lineTo(x1, y); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = t.soft; g.globalAlpha = .45; g.beginPath(); g.moveTo(x1 - W * .55, y - 2); g.lineTo(x1 - 3, y - H + 7); g.lineTo(x1 - 3, y - 2); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = t.accent; g.lineWidth = 2.4; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(x1 - W + 6, y - 1); g.lineTo(x1 - 8, y - 1); g.stroke(); g.setLineDash([]); g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 3; i++) { const x = x1 - 74 + i * 24, q = y - subida(f, x) + 13; g.moveTo(x - 7, q + 5); g.lineTo(x + 3, q - 1); g.lineTo(x + 1, q + 10); } g.stroke();
+  }
+  // Régua presa por dois fios: sobe e desce num ritmo que dá para ler de longe
+  private reguaDesenho(o: Obs, t: Theme, top: number, gm: Game) {
+    const g = this.g, w = o.x1 - o.x0, H = 24, k = alturaRegua(o, gm.v.x), h = o.hit ? Math.min(1, (o.hit - 1) * 3) : 0, base = -o.y - 20 - 42 * k - 60 * h, y = base - H; g.save(); g.translate(o.x0 + w / 2, y + H / 2); if (h) { g.rotate(-.5 * h); g.globalAlpha = 1 - h * .6; }
+    g.strokeStyle = t.soft; g.lineWidth = 2.4; g.beginPath(); for (const x of [-w / 2 + 12, w / 2 - 12]) { g.moveTo(x, -H / 2); g.lineTo(x + (x < 0 ? -4 : 4), top - 10 - y); } g.stroke();
+    g.fillStyle = t.fill; g.strokeStyle = t.ink; g.lineWidth = 3.4; g.beginPath(); g.rect(-w / 2, -H / 2, w, H); g.fill(); g.stroke(); g.lineWidth = 1.8; g.beginPath(); for (let i = 1; i < 12; i++) { g.moveTo(-w / 2 + i * w / 12, -H / 2); g.lineTo(-w / 2 + i * w / 12, -H / 2 + (i % 3 ? 7 : 12)); } g.stroke();
+    g.strokeStyle = t.accent; g.lineWidth = 5; g.beginPath(); g.moveTo(-w / 2 - 2, k > .5 ? H / 2 : -H / 2); g.lineTo(w / 2 + 2, k > .5 ? H / 2 : -H / 2); g.stroke(); // o risco colorido marca o lado perigoso
+    g.restore(); if (!o.done && this.nivel < 2) { g.strokeStyle = t.soft; g.globalAlpha = .7; g.lineWidth = 2; g.setLineDash([4, 6]); g.strokeRect(o.x0, -o.y - (k > .5 ? 44 : 86), w, H); g.setLineDash([]); g.globalAlpha = 1; } // contorno de onde ela estava
+  }
+  private lapisDesenho(o: Obs, t: Theme, gm: Game) {
+    const g = this.g, d = o.x0 - gm.v.x, r = 16, desl = Math.max(-900, Math.min(1400, d * REGRAS.ambiente.lapis)); if (o.hit && o.hit > 1.5) return; const x = o.x0 + r + desl, y = -o.y - r - 1, a = (d + desl) / r, bx = 34, by = -17, P = (i: number, q = r) => [Math.cos(a + i * Math.PI / 3) * q, Math.sin(a + i * Math.PI / 3) * q] as const;
+    g.save(); g.translate(x, y); if (o.hit) g.globalAlpha = Math.max(0, 2.5 - o.hit); g.strokeStyle = t.ink; g.lineJoin = 'round';
+    g.lineWidth = 2; if (d > 0 && d < 900 && this.nivel < 2) { g.globalAlpha *= .6; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(r + 34 + i * 9, -r + 6 + i * 9); g.lineTo(r + 58 + i * 12, -r + 6 + i * 9); } g.stroke(); g.globalAlpha = o.hit ? Math.max(0, 2.5 - o.hit) : 1; }
+    g.lineWidth = 3; for (let i = 0; i < 6; i++) { const p = P(i), q = P(i + 1); g.fillStyle = i % 2 ? '#ffd440' : '#f0b92c'; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineTo(q[0] + bx, q[1] + by); g.lineTo(p[0] + bx, p[1] + by); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#f58ca0'; g.beginPath(); g.moveTo(q[0] + bx, q[1] + by); g.lineTo(p[0] + bx, p[1] + by); g.lineTo(p[0] + bx * 1.32, p[1] + by * 1.32); g.lineTo(q[0] + bx * 1.32, q[1] + by * 1.32); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#f3dcb8'; g.beginPath(); for (let i = 0; i < 6; i++) { const p = P(i); g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1c22'; g.beginPath(); g.arc(Math.cos(a) * 1.5, Math.sin(a) * 1.5, r * .3, 0, 7); g.fill(); g.lineWidth = 1.6; g.beginPath(); g.moveTo(...P(0, r * .4)); g.lineTo(...P(0, r * .9)); g.stroke(); g.restore();
+  }
   private obstacle(o: Obs, t: Theme, top: number, gm: Game) {
     const g = this.g, w = o.x1 - o.x0, y = -o.y; g.strokeStyle = t.ink; g.lineWidth = 3.5;
-    if (o.kind === 'h') {
+    if (o.tipo === 'mola') this.molaDesenho(o, t, gm); else if (o.tipo === 'pagina-dobrada') this.dobraDesenho(o, t); else if (o.tipo === 'regua-desce' || o.tipo === 'regua-sobe') this.reguaDesenho(o, t, top, gm); else if (o.tipo === 'lapis-rolante') this.lapisDesenho(o, t, gm);
+    else if (o.kind === 'h') {
       if (o.hit) { // a caixa se desfaz em pedaços em vez de ser atravessada
         const k = o.hit - 1; if (k > .7) return; g.globalAlpha = 1 - k / .7; g.beginPath();
         for (let i = 0; i < 9; i++) { const a = hash(o.x0 + i) * 6 + k * (6 + i), cx = o.x0 + w * hash(i + 3) + k * (260 + 330 * hash(i + 5)), cy = y - o.h * hash(i + 7) - k * (330 * hash(i + 9) + 90) + 620 * k * k, l = 9 + 10 * hash(i); this.line(cx - Math.cos(a) * l, cy - Math.sin(a) * l, cx + Math.cos(a) * l, cy + Math.sin(a) * l, i, 1); }

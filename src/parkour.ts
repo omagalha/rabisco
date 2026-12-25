@@ -1,9 +1,9 @@
 import type { Floor, Obs } from './level';
 // Cérebro do parkour: olha a situação e escolhe a manobra. Para mudar o estilo do jogo, mexa só aqui.
-export type Move = 'speed' | 'kong' | 'lazy' | 'dash' | 'wallrun' | 'climb' | 'flip' | 'roll' | 'slide' | 'precision' | 'jump';
+export type Move = 'speed' | 'kong' | 'lazy' | 'dash' | 'wallrun' | 'climb' | 'flip' | 'roll' | 'slide' | 'precision' | 'jump' | 'mola' | 'dobra' | 'barreira';
 export const NOME: Record<Move, string> = {
   speed: 'Speed Vault', kong: 'Kong Vault', lazy: 'Lazy Vault', dash: 'Dash Vault', wallrun: 'Wall Run', climb: 'Wall Climb',
-  flip: 'Front Flip', roll: 'Safety Roll', slide: 'Slide', precision: 'Precision Jump', jump: 'Salto',
+  flip: 'Front Flip', roll: 'Safety Roll', slide: 'Slide', precision: 'Precision Jump', jump: 'Salto', mola: 'Spring Jump', dobra: 'Page Leap', barreira: 'Hurdle',
 };
 // Velocidades em px/s: a corrida vai de 335 (Normal) a 452 (Flow Máximo). stage é o estágio do Flow, de 0 a 4.
 // O Flow só abre a janela das acrobacias; a trajetória é a mesma, então nenhuma escolha deixa o caminho impossível.
