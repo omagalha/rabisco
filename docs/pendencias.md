@@ -1,10 +1,10 @@
 # Pendências e decisões em aberto
 
-Atualizado em 26/12/2026, com a v0.27.0 em produção e a v0.27.1 em prévia. Nada daqui começa sem autorização do Thales.
+Atualizado em 26/12/2026, com a v0.27.1 em produção. Nada daqui começa sem autorização do Thales.
 
-## Prioridade 1: antes de publicar a v0.27.1
-- **Jogar a prévia num celular de verdade**, principalmente quedas altas e o Caderno 7. O Claude só testa em simulação e no Chromium sem placa de vídeo.
-- **Ano-Novo.** O evento começa sozinho à 0h de 30/12, também na versão que já está em produção. Nela, a única falta é que os fogos do menu só entram ou saem ao começar uma corrida ou reabrir o jogo. Publicar a v0.27.1 antes disso é opcional.
+## Prioridade 1: conferir no aparelho
+- **Jogar a v0.27.1 num celular de verdade**, principalmente quedas altas e o Caderno 7. O Claude só testa em simulação e no Chromium sem placa de vídeo.
+- **Ano-Novo:** o evento começa sozinho à 0h de 30/12 e termina à 0h de 7/1. Vale olhar o menu nesses dois dias.
 
 ## Prioridade 2: decisões do Thales
 - **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 3 das pistas.

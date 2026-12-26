@@ -4,8 +4,8 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
-| **0.27.1** (prévia) | 26/12/2026 | Auditoria e estabilização: câmera que mostra os obstáculos mais cedo, correções na animação, evento de Ano-Novo testado de ponta a ponta. [Detalhes](etapa-27-1-estabilizacao.md) |
-| **0.27.0** (produção) | 26/12/2026 | Sem Última Página 2.0, recordes por temporada, sons V5 |
+| **0.27.1** (produção) | 26/12/2026 | Auditoria e estabilização: câmera que mostra os obstáculos mais cedo, correções na animação, evento de Ano-Novo testado de ponta a ponta. [Detalhes](etapa-27-1-estabilizacao.md) |
+| 0.27.0 | 26/12/2026 | Sem Última Página 2.0, recordes por temporada, sons V5 |
 | 0.26.1 | 26/12/2026 | Sons do salto entre paredes, do grampo e da descida |
 | 0.26.0 | 26/12/2026 | Expansão do Parkour: Cadernos 6 e 7, 45 fases, treino na derrota |
 | 0.25.2 | 25/12/2026 | Laboratório 2.0: grampo, descida de papel, diagnóstico |

@@ -1,6 +1,6 @@
 # RABISCO: roadmap
 
-Definido pelo Thales. Revisto em 26/12/2026, com a v0.27.0 em produção e a v0.27.1 em prévia.
+Definido pelo Thales. Revisto em 26/12/2026, com a v0.27.1 em produção.
 
 **Nenhuma etapa começa sem autorização dele.**
 
