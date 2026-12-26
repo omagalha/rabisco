@@ -59,9 +59,9 @@ export class Eraser implements Pose {
       if (this.hold >= 0) this.gap = this.hold;
       else {
         const I = p.imp; if (I.ativo && !this.doomed) { this.persegue(I.v, I.t, I.voando, dt); } else {
-        const preso = (p.st === 'wall' || p.st === 'hang') && this.fase === 3 && this.tFase >= this.R.aviso; // parado na parede, ela chega: mas só depois do aviso
+        const preso = p.preso && this.fase === 3 && this.tFase >= this.R.aviso; // parado na parede, ela chega: mas só depois do aviso
         if (!this.doomed && p.st !== 'fall') { const min = preso ? 0 : this.R.minimo; if (this.gap > min) this.gap = Math.max(min, this.gap - p.perda * this.R.pressao * dt); if (preso && this.gap <= 0) this.doomed = true; }
-        if (!this.doomed && p.st !== 'wall' && p.st !== 'hang' && this.fase < 3) this.gap = this.gap > this.teto ? Math.max(this.teto, this.gap - 14 * dt) : Math.min(this.teto, this.gap + this.R.folego * dt); // encosta devagar, nunca num salto
+        if (!this.doomed && !p.preso && this.fase < 3) this.gap = this.gap > this.teto ? Math.max(this.teto, this.gap - 14 * dt) : Math.min(this.teto, this.gap + this.R.folego * dt); // encosta devagar, nunca num salto
         }
       }
       let n = 0; while (n < 3 && this.gap <= this.R.limites[n + 1] + (this.fase > n ? 14 : 0)) n++;

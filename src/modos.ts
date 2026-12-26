@@ -23,6 +23,12 @@ export const LABORATORIO: Modo = {
   prepara(p) { if (!p.fase) throw new Error('o laboratório precisa de um percurso'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: false }; },
   registra: () => null,
 };
+// Treino de um trecho, no Laboratório 2.0. O jogo chega pronto, já no ponto; nada é guardado
+export const TREINO: Modo = {
+  id: 'treino', nome: 'Treino',
+  prepara() { throw new Error('o treino recebe um jogo já em andamento'); },
+  registra: () => null,
+};
 // Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/registro.ts, longe do progresso da campanha
 export const INFINITO: Modo = {
   id: 'infinito', nome: 'Sem Última Página',

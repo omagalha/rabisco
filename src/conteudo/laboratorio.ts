@@ -20,3 +20,11 @@ export const EXPERIMENTOS: readonly Fase[] = [
   exp(11, 'triz', 'Por um triz', 'quadrinhos', 4, 133, '600 s580 1000 h 620 s620 1400', undefined, { longe: 300, corrida: { perto: 110, minimo: 48, chega: 420, ganho: 140, empate: 1.2 } }),
   exp(12, 'limite', 'Limite do traço', ['escolar', 'quadrinhos', 'planta'], 5, 276, '600 s660 1000 h 460 P 300 a560 1000 b 560 P 300 c800 1100 k 560 s700 1500'),
 ];
+// Laboratório 2.0 (?lab2): Balanço no Grampo e Descida de Papel. Ideia do Gameplay Lab 2.0; física, medidas e percursos feitos aqui
+export const LAB2: readonly Fase[] = [
+  exp(13, 'grampo', 'Pendurado', 'escolar', 1, 84, '900 n340 1100 n340 1000 n380 1000', [[4, '↑ agarra… ↑ solta'], [28, 'olha o arco vermelho'], [52, 'um pouco mais longe']], false),
+  exp(14, 'balanco', 'De grampo em grampo', 'planta', 3, 134, '800 n380 520 n400 460 n420 900 h 480 n400 420 b 520 n440 440 n460 900'),
+  exp(15, 'descida', 'Ladeira abaixo', 'escolar', 1, 118, '900 r320 1200 r340 1200 r360 1100', [[6, '↓ para deslizar'], [38, 'quanto antes, mais rápido']], false),
+  exp(16, 'ladeiras', 'Folhas em queda', 'quadrinhos', 3, 162, '800 r340 900 h 460 r360 760 b 520 r350 700 g170 560 r380 1100'),
+  exp(17, 'misto2', 'Linha contínua', ['escolar', 'planta', 'quadrinhos'], 4, 256, '700 n380 640 h 420 r340 760 n400 520 b 480 P 460 n420 560 w120 620 r360 820 g160 460 n400 320 P 300 r380 700 n440 520 k 480 n420 1000'),
+];

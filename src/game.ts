@@ -17,7 +17,7 @@ const MAXP = 120, FX = { poeira: 0, respingo: 1, pincel: 2, arco: 3, giz: 4, lin
 const FARELO = [['#e0758b', '#e0758b'], ['#c3d2dc', '#e0758b'], ['#17131c', '#e0758b'], ['#8cc7c0', '#f0967b'], ['#e8c9a4', '#a8433a']]; // o que a borracha solta em cada mundo
 export interface Ono { x: number; y: number; s: string; t: number; r: number; n: number; forte: boolean; ruim: boolean }
 // Som escrito de cada manobra na página de quadrinhos
-const ONO: Record<Move, string> = { speed: 'VUP!', kong: 'TUM!', lazy: 'FLOP!', dash: 'ZUUM!', wallrun: 'TAP TAP!', climb: 'HUP!', flip: 'VUUSH!', roll: 'TUMP!', slide: 'SHHHH!', precision: 'TOC!', jump: 'HOP!', mola: 'BÓIN!', dobra: 'FLAP!', barreira: 'HOP!', longleap: 'VOOOSH!' };
+const ONO: Record<Move, string> = { speed: 'VUP!', kong: 'TUM!', lazy: 'FLOP!', dash: 'ZUUM!', wallrun: 'TAP TAP!', climb: 'HUP!', flip: 'VUUSH!', roll: 'TUMP!', slide: 'SHHHH!', precision: 'TOC!', jump: 'HOP!', mola: 'BÓIN!', dobra: 'FLAP!', barreira: 'HOP!', longleap: 'VOOOSH!', grampo: 'CLAC!', descida: 'SHHHUP!' };
 const ONO_ERRO: Record<Causa, string> = { canela: 'TÓIN!', peito: 'POW!', barriga: 'UGH!', pes: 'TAC!', testa: 'BONK!', duro: 'BAM!', parede: 'PAF!', buraco: '', beirada: 'AGH!' };
 // O que aconteceu e o que fazer da próxima vez
 const ERROS: Record<Causa, [string, string]> = {
@@ -47,7 +47,7 @@ export class Game {
   cor = '#e0322c'; over: '' | 'caught' | 'fell' | 'win' = ''; motivo = ''; overT = 0;
   constructor(public demo: boolean, public hints: boolean, pista: Pista | string, private avisa?: (a: Ato) => void, private encerra?: (g: Game) => boolean) {
     if (typeof pista === 'string') pista = { percurso: pista }; this.fonte = pista.fonte ?? null; if (this.fonte) { this.fonte.jogo = this; this.monta = new Montador(); this.level = this.monta.lv; this.level.end = Infinity; while (this.monta.x < FRENTE) this.fonte.alimenta(this.monta, 0); } else this.level = buildLevel(pista); this.era = new Eraser(pista.borracha ? { ...REGRAS.borracha, ...pista.borracha } : undefined); this.era.on = pista.borracha !== false;
-    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s), salto: m => this.supercorrida(m) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
+    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s), salto: m => this.supercorrida(m), grampo: m => this.grampo(m) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
     this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a); this.era.onBote = () => this.escapou(); this.era.onArma = () => { if (!this.demo) this.voz.arma(); }; this.era.onPancada = f => this.pancada(f);
   }
   // ——— Modo sem fim ———
@@ -160,14 +160,26 @@ export class Game {
     const e = this.era, t = THEMES[this.pageAt(e.x)]; this.shake = Math.max(this.shake, 9 * f); this.impY -= 300 * f; if (!this.demo) this.voz.pancada(f);
     for (let i = 0; i < 8 + 14 * f; i++) { const l = i & 1 ? 1 : -1, k = Math.random(); this.emit(e.x - 20 + l * 34 * k, e.y - 84, this.p.speed * .2 + l * (80 + 260 * k * f), 60 + 210 * Math.random() * f, 1.5 + 2.6 * Math.random(), .35 + .35 * Math.random(), i % 3 ? FARELO[this.estilo][i % 3 - 1] : t.ink); }
   }
-  private caiu() { if (this.over) return; this.over = 'fell'; this.fallSom = false; if (this.travessia && this.faltou) this.ato({ t: 'sem-travessia', motivo: this.motivoVao }); this.motivo = this.faltou && this.travessia ? this.faltou : this.p.cedeu ? 'O papel rasgou' : this.agarrou === this.errors ? 'As mãos escorregaram' : this.cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; }
+  private caiu() { if (this.over) return; this.over = 'fell'; this.fallSom = false; if (this.travessia && this.faltou) this.ato({ t: 'sem-travessia', motivo: this.motivoVao }); this.motivo = this.faltou && this.travessia ? this.faltou : this.p.cedeu ? 'O papel rasgou' : this.soltou === 'cedo' ? 'Soltou cedo demais' : this.agarrou === this.errors ? 'As mãos escorregaram' : this.cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; }
   private agarrou = -1; private cedo = false;
   // Cada movimento tem um som só. O vault espera a mão encostar (contato) e os passos esperam o pé (footfall).
   private som(s: State, pousou: boolean) {
     const p = this.p;
     if (s === 'slide' || s === 'roll') this.voz.mover(s); else if (s === 'climb') this.voz.mover(p.move === 'wallrun' ? 'wall_run' : 'wall_climb');
-    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap') return; if (p.vy > 0) { if (p.trick) this.voz.mortal(); else this.voz.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
+    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap' || (p.move === 'grampo' && !p.pega)) return; if (p.vy > 0) { if (p.trick) this.voz.mortal(); else this.voz.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
     else if (pousou && s !== 'stumble' && p.move !== 'longleap') this.voz.pouso(p.impact);
+  }
+  // ——— Laboratório 2.0 ———
+  private soltou = ''; private chiado = 0;
+  private grampo(m: 'agarrou' | 'soltou' | 'cedo' | 'volta') {
+    if (m === 'agarrou') { this.soltou = 'esperou'; if (!this.demo) this.voz.grampo(); this.shake = Math.max(this.shake, 3); this.impY -= 120; this.kick -= .05; this.tatil = [12]; const b = this.p.bal!; for (let i = 0; i < 9; i++) this.emit(b.x + 14 - 28 * Math.random(), b.y, 160 * (Math.random() - .3), 60 * Math.random(), 1 + 1.8 * Math.random(), .4, THEMES[this.pageAt(b.x)].ink); }
+    else if (m === 'volta') { if (this.lentoT > .5) { this.lentoT = Math.min(this.lentoT, 9); this.pop('espera voltar', false, true); } }
+    else { this.soltou = m; if (!this.demo) this.voz.solta(); if (m === 'soltou') { this.burst(6, 160); this.fx(FX.arco, -30, 70, 140, .45, this.cor, -.7); } }
+  }
+  // Grafite que levanta atrás dos pés na descida, mais alto quanto mais rápido
+  private raspa(dt: number) {
+    const p = this.p, f = Math.min(1, Math.max(0, p.speed - 335) / 330); this.chiado -= dt; if (this.chiado <= 0) { this.chiado = .11; if (!this.demo) this.voz.raspa(f); }
+    if (Math.random() < dt * (40 + 70 * f)) this.emit(p.x - 18 - 12 * Math.random(), p.y + 4, p.speed * .25 - 120 * Math.random(), (90 + 190 * f) * (.4 + .6 * Math.random()), 1.2 + 2.6 * Math.random(), .3 + .3 * Math.random(), Math.random() < .3 ? this.cor : THEMES[this.pageAt(p.x)].ink);
   }
   // ——— Supercorrida ———
   riscos: { x: number; y: number; f: number; t: number }[] = Array.from({ length: 26 }, () => ({ x: 0, y: 0, f: 0, t: 9 })); private riscoN = 0; // marcas de grafite que os pés deixam no chão
@@ -229,7 +241,7 @@ export class Game {
     if (s === 'air' || s === 'roll') this.burst(5, 120);
   }
   private clean(o: Obs, nota: Nota, move: Move) {
-    const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++; this.seguidos = nota === 3 ? this.seguidos + 1 : 0; this.sequencia = Math.max(this.sequencia, this.seguidos); this.manobras[move] = (this.manobras[move] ?? 0) + 1; this.certas[o.tipo] = (this.certas[o.tipo] ?? 0) + 1; this.ato({ t: 'manobra', manobra: move, nota, obstaculo: o.kind, combo: this.combo }); if (r.subiu) this.ato({ t: 'flow', estagio: this.flow.stage });
+    this.soltou = ''; const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++; this.seguidos = nota === 3 ? this.seguidos + 1 : 0; this.sequencia = Math.max(this.sequencia, this.seguidos); this.manobras[move] = (this.manobras[move] ?? 0) + 1; this.certas[o.tipo] = (this.certas[o.tipo] ?? 0) + 1; this.ato({ t: 'manobra', manobra: move, nota, obstaculo: o.kind, combo: this.combo }); if (r.subiu) this.ato({ t: 'flow', estagio: this.flow.stage });
     this.score += r.pontos; this.era.hit(nota, this.flow.stage);
     if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
     if (nota === 3) this.tatil = [11]; if (top) this.maximo();
@@ -290,7 +302,7 @@ export class Game {
     const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) this.voz.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (!this.over) { this.ambiente(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
-    if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90);
+    if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90); if (p.st === 'descida' && !this.over) this.raspa(dt);
     this.pulso += dt; this.espetaculo += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;
     if (!this.over && this.era.on && this.era.fase === 3) { this.pulsa -= dt; if (this.pulsa <= 0) { this.pulsa = this.era.modo === 'arma' ? .46 : .62; if (!this.demo) this.voz.coracao(this.era.modo === 'arma' ? 1 : .7); } } else this.pulsa = 0;

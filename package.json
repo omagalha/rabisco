@@ -1,13 +1,14 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.25.1",
+  "version": "0.25.2",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "balanco": "node tools/balanco.mjs",
+    "parkour": "node tools/parkour.mjs",
     "validar": "node tools/validar.mjs",
     "campanha": "node tools/campanha.mjs",
     "folga": "node tools/folga.mjs",

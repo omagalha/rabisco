@@ -6,6 +6,7 @@ export const lojaPedida = Math.max(0, Math.min(50000, Math.floor(+(Q.get('loja')
 // ?cadernos abre os cinco cadernos e todas as fases, só nesta bancada, para testar sem ter de vencer tudo antes
 export const TUDO_ABERTO = Q.has('cadernos');
 export const BANCADA = !!dia || Q.has('evento') || Q.has('loja') || TUDO_ABERTO, SALVA = BANCADA ? 'rabisco.teste' : 'rabisco.saves';
+export const LAB_2 = Q.has('lab2'); // Laboratório 2.0: grampo, descida de papel, treino e diagnóstico. Fora do menu, sem prêmios e sem mexer nos jogos salvos
 export const eventoPedido = Q.get('evento') ?? '';
 const desvio = dia ? new Date(+dia[1], +dia[2] - 1, +dia[3], +(dia[4] ?? 12), +(dia[5] ?? 0)).getTime() - Date.now() : 0; // o relógio anda normalmente a partir da data pedida
 export const agora = () => Date.now() + desvio;

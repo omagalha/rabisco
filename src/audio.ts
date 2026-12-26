@@ -144,6 +144,8 @@ export const sfx = {
   dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
   rasga: () => { chiado(2600 + 1800 * Math.random(), 900 + 600 * Math.random(), .09, .16); },
   regua: (dura: number) => { if (varia(['regua_desliza'], 1, Math.max(.8, Math.min(1.1, .32 / dura)))) return; chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
+  // Laboratório 2.0: provisórios, feitos com amostras que já existem, até os sons do Muse chegarem
+  grampo: () => { if (!varia(['regua_para'], .8)) sfx.mover('wall_climb'); }, solta: () => { sfx.pulo(true); }, raspa: (f: number) => { tocar('eraser_rub', .1 + .16 * f); },
   reguaPara: () => { varia(['regua_para']); },
   perto: () => { tocar('eraser_near'); },
   apagado: () => { fim = tocar('player_erased'); },

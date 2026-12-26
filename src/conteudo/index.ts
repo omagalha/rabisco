@@ -1,8 +1,8 @@
 import type { Pista } from '../level';
 import type { Progresso } from '../progresso';
-import { TUDO_ABERTO } from '../relogio';
+import { LAB_2, TUDO_ABERTO } from '../relogio';
 import { FASES as CADERNO_1 } from './caderno-1';
-import { EXPERIMENTOS } from './laboratorio';
+import { EXPERIMENTOS, LAB2 } from './laboratorio';
 import { TEMAS } from './temas';
 import type { Fase, Mundo, Requisito } from './tipos';
 import { expande } from './trechos';
@@ -16,7 +16,7 @@ export const MUNDOS: readonly Mundo[] = [
   { id: 'caderno-5', nome: 'Página Rasgada', ordem: 5, tema: 'rasgada', estilo: 4, desbloqueio: [{ mundo: 'caderno-4', concluir: true }], lista: cinco('caderno-5'), fim: ['Não sobrou página. Sobrou ele.', 'Lá embaixo, outras mesas. Outros cadernos abertos.'], fases: () => import('./caderno-5').then(m => m.FASES) },
 ];
 export const mundoDe = (id: string) => MUNDOS.find(m => m.id === id);
-export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1, laboratorio: EXPERIMENTOS }; // mundos já baixados, para a interface não esperar
+export const ABERTAS: Record<string, readonly Fase[]> = { 'caderno-1': CADERNO_1, laboratorio: LAB_2 ? LAB2 : EXPERIMENTOS }; // mundos já baixados, para a interface não esperar
 export async function abreMundo(id: string): Promise<readonly Fase[]> { const l = ABERTAS[id]; if (l) return l; const f = (await mundoDe(id)?.fases()) ?? []; if (f.length) ABERTAS[id] = f; return f; } // sem rede, lança e não guarda nada: dá para tentar de novo
 export const PRIMEIRA: Fase = CADERNO_1[0];
 export async function buscaFase(id: string): Promise<Fase | null> { for (const m of MUNDOS) if (id.startsWith(m.id + '-')) { const f = (await abreMundo(m.id)).find(q => q.id === id); if (f) return f; } return null; }

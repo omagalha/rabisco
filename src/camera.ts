@@ -1,10 +1,12 @@
 import type { Game } from './game';
 import type { Player } from './physics';
+import { subida, type Floor } from './level';
 import { clamp, lerp, ramp } from './gait';
 // Diretor de câmera. Regra que vale mais que qualquer efeito: o próximo obstáculo precisa caber na tela com folga.
 export const CHAO = 338, ALTURA = 480;     // linha do chão e altura da vista com zoom 1
 const VISAO = 1.55;                        // segundos de caminho à frente que nunca podem faltar
 const ZOOM_MIN = .7;
+const alt = (f: Floor, x: number) => f.desce ? f.y + subida(f, x) : f.y, saida = (f: Floor) => f.y - (f.desce ?? 0); // altura do piso num ponto, e na ponta dele
 export class Camera {
   x = 0; y = 0; zoom = 1; focus = .33; ix = 0; iy = 0; private vx = 0; private vy = 0; private vz = 0; private vix = 0; private viy = 0; private vf = 0; private lastX = 0; private novo = true;
   snap(x: number, y: number) { this.x = this.lastX = x; this.y = y; this.vx = this.vy = this.vf = this.vz = this.ix = this.iy = this.vix = this.viy = 0; this.novo = true; this.zoom = 1; this.focus = .33; }
@@ -12,9 +14,9 @@ export class Camera {
   // proporcao = largura / altura da tela
   update(gm: Game, p: Player, proporcao: number, livre: boolean, dt: number) {
     if (dt <= 0) return; const dx = p.x - this.lastX; if (Math.abs(dx) > 150) { this.lastX = p.x; return; }
-    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = 335 * p.ritmo * gm.flow.mult;
+    const fl = gm.flow.level, medo = gm.era.on ? gm.era.danger : 0, preso = p.st === 'hang' || p.st === 'salva' || p.st === 'wall' || p.st === 'slam', v = Math.max(335 * p.ritmo * gm.flow.mult, p.emb ? p.speed : 0);
     // Enquadramento: quanto mais rápido, mais espaço à frente e mais campo de visão. No perigo chega perto, mas só até onde o caminho permite.
-    let foco = .33 - .055 * fl + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
+    let foco = .33 - .055 * fl - (p.emb ? .05 * p.vento : 0) + (preso ? .1 : 0), z = 1 - .15 * fl + .075 * medo;
     const I = gm.p.imp, o = I.ativo ? gm.level.obs.find(q => q.pista && q.x1 > p.x) : undefined; if (I.v || I.e) { foco -= .07 * Math.max(I.e, I.prep * .6); z -= .1 * I.prep + .2 * I.e; } // Supercorrida: abre o quadro aos poucos, para caber o vão e o outro lado
     if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else if (I.v || I.e) { z = Math.min(z, ALTURA * proporcao * (1 - foco) / (Math.max(v, p.speed) * 1.45)); if (o && o.x0 - p.x < p.speed * 1.5) z = Math.min(z, ALTURA * proporcao * (1 - foco) / (o.x1 + 170 - p.x)); z = Math.max(.5, z); } else z = Math.max(ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (v * VISAO)));
     if (!livre) { z = 1 - .12 * fl; foco = .33; }
@@ -36,6 +38,8 @@ export class Camera {
     // "base" é o piso onde ele está ou está prestes a pisar: assim a vista já se prepara durante a escalada ou o salto
     const sobe = p.st === 'climb', passou = p.x > f.x1 + 2 && !!F[p.fi + 1], base = sobe || passou ? F[p.fi + 1] ?? f : f, nf = F[F.indexOf(base) + 1];
     let y = sobe ? p.y + 8 : passou && base.y < f.y ? base.y + Math.max(0, p.y - base.y) * .3 : base.y + (p.y - base.y) * (p.st === 'air' ? .32 : .25);
+    // Descida de papel: a vista desce junto com a folha, um pouco à frente dele, e já mostra a ponta antes de ele entrar
+    const S = base.desce ? base : nf?.desce && nf.x0 === base.x1 ? nf : null; if (S && !sobe) { const px = p.x + p.speed * .3, q = S === base ? alt(S, px) : base.y, falta = q - saida(S), k = S === base ? 1 : ramp(1.75 - (S.x0 + 140 - p.x) / Math.max(200, p.speed), 0, .5); return q + (p.y - (S === base ? alt(S, p.x) : base.y)) * .3 - Math.min(Math.max(0, falta + 58 - (ALTURA - CHAO) / z), CHAO / z - 150) * k; }
     if (!nf) return y; const d = nf.y - base.y, t = (nf.x0 - p.x) / Math.max(200, p.speed), pronto = sobe ? ramp(p.u, .1, .5) : 1;
     if (d < 0) y -= Math.min(Math.max(0, -d + 58 - (ALTURA - CHAO) / z), CHAO / z - 150) * ramp(1.75 - t, 0, .5) * pronto; // desce até o chão de baixo aparecer, sem tirar o corredor de vista
     else if (!sobe && d > 0 && nf.x0 === base.x1) y += Math.max(0, d + 144 - CHAO / z) * ramp(1.7 - t, 0, .8) + d * .22 * ramp(.9 - t, 0, .6);

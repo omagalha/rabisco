@@ -1,6 +1,7 @@
 import { REGRAS } from './regras';
 import { MAX } from './flow';
 import type { Game } from './game';
+import * as lab2 from './lab2-desenho';
 import { alturaRegua, subida, type Floor, type Level, type Obs } from './level';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
@@ -149,12 +150,12 @@ export class Renderer {
   // Desenha o chão que ainda não foi desenhado. Na campanha é tudo de uma vez; no modo sem fim, só o que acabou de ser gerado
   private cresce(lv: Level) {
     const W = 420, semFim = lv.end === Infinity, ult = lv.floors[lv.floors.length - 1]; this.versao = lv.versao; if (semFim) { const lim = lv.floors[0].x0; while (this.chunks.length && this.chunks[0].x1 <= lim) this.chunks.shift(); }
-    for (const f of lv.floors) if (!f.papel) for (let k = this.prontos.get(f) ?? 0, x0 = f.x0 + k * W; x0 < f.x1; x0 += W) {
+    for (const f of lv.floors) if (!f.papel && !f.desce) for (let k = this.prontos.get(f) ?? 0, x0 = f.x0 + k * W; x0 < f.x1; x0 += W) {
       if (semFim && f === ult && x0 + W > f.x1) break; // este pedaço ainda está crescendo
       if (!semFim && this.chunks.length > 400) break; const x1 = Math.min(f.x1, x0 + W), line = new Path2D(), hatch = new Path2D(), y = -f.y; this.prontos.set(f, ++k);
       for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) this.solo(lv, x, y, f.x0, x1, hatch);
       for (let x = x0; x < x1; x += 140) this.line(x, y, Math.min(x + 140, x1), y, x, 1.1, line);
-      if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
+      if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1 && !lv.floors[lv.floors.indexOf(f) + 1]?.desce) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
       this.chunks.push({ x0, x1, y, dx: 0, line, hatch });
     }
   }
@@ -214,13 +215,14 @@ export class Renderer {
     // O que já virou papel limpo não é redesenhado: apagar deixa o quadro mais leve
     const limpo = gm.era.on ? this.limpo(gm) : -1e9; if (limpo >= b) return; if (limpo > a) { a = limpo; g.beginPath(); g.rect(a, top - 5, b - a, vh + 10); g.clip(); }
     // Três camadas de fundo; o papel quadriculado fica por baixo e anda junto com o chão
-    let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = f.papel ? top + vh : Math.max(baixo, -f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
+    let baixo = top; for (const f of lv.floors) if (f.x1 > a && f.x0 < b) baixo = f.papel ? top + vh : Math.max(baixo, (f.desce ?? 0) - f.y); for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) baixo = top + vh;
     fundo(g, i, this.w, this.h, this.cam.x + gm.base, this.cam.y, this.time, this.menu, Math.min(1, (baixo - top) / vh) * this.h + 3); if (this.enfeite) this.enfeite(g, this.w, this.h, this.cam.x + gm.base, this.time, i === 1 || i === 3 || i === 7, this.calmo || this.nivel === 2); if (this.nivel < 2) this.fx(gm, t, a, b); if (t.f === 2) this.onoma(gm, t, a, b); for (let k = 1; k < lv.pages.length; k++) if (lv.pages[k] > a - 90 && lv.pages[k] < b + 90) ESTILOS[gm.estiloDe(k)]?.virada(g, lv.pages[k], top, vh);
     for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t, gm.estiloDe(folha)); for (const q of lv.marcas) if (q.x < b + 60 && q.x > a - 260) this.marca(q, t, top);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     if (lv.papel) for (const f of lv.floors) if (f.papel && f.x1 > a - 200 && f.x0 < b) this.papelRasgado(f, t, bot, gm);
-    g.fillStyle = t.fill; for (const f of lv.floors) if (!f.papel && f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
+    for (const f of lv.floors) if (f.desce && f.x1 > a - 20 && f.x0 < b + 20) lab2.rampa(g, f, t, bot);
+    g.fillStyle = t.fill; for (const f of lv.floors) if (!f.papel && !f.desce && f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) this.risco(c, c.hatch);
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) this.risco(c, c.line);
@@ -241,7 +243,7 @@ export class Renderer {
   private festa(gm: Game, frente: boolean) { const v = this.vitoria!, D = pintor.d, F = D?.FESTAS[v.id]; if (!D || !F || !!F.frente !== frente || v.u > 2.6) return; const t = THEMES[gm.pageAt(gm.p.x)]; D.festa(this.g, v.id, { u: this.calmo ? Math.max(.5, v.u) : v.u, x: v.x, y: -v.y, cx: gm.v.x, cy: -gm.v.y, cor: hexOf(this.skin), ink: t.ink, papel: t.paper, carga: this.carga }); }
   // Rastro de tinta: um fio no Ritmo, pincelada no Impulso, duas no Flow, três com respingos no Flow Máximo
   private inkTrail(gm: Game, rig: Rig, dt: number) {
-    const g = this.g, B = gm.base, fl = Math.max(gm.flow.level, Math.min(1, gm.p.imp.e * 1.15)), life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
+    const g = this.g, B = gm.base, fl = Math.max(gm.flow.level, Math.min(1, gm.p.vento * 1.15)), life = .1 + .3 * fl, T = this.trail, cor = hexOf(this.skin); gm.cor = cor;
     if (dt > 0) { for (const q of T) q.t += dt; if (fl > .04 && gm.v.st !== 'fall') if (T.length > 70) T.shift(); T.push({ x: rig.hip.x, y: rig.hip.y + 8, t: 0 }); }
     while (T.length && T[0].t > life) T.shift();
     const ink = THEMES[gm.pageAt(gm.p.x)].ink, strand = (c: string, w: number, off: number, al: number) => {
@@ -257,7 +259,7 @@ export class Renderer {
   }
   // Traços de lápis passando no fundo, sempre atrás de plataformas e obstáculos
   private speedLines(gm: Game, a: number, b: number, top: number, vh: number, t: Theme) {
-    const g = this.g, fl = Math.max(gm.flow.level, Math.min(1, gm.p.imp.e * 1.15)), n = Math.round(fl * (this.calmo ? 4 : this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
+    const g = this.g, fl = Math.max(gm.flow.level, Math.min(1, gm.p.vento * 1.15)), n = Math.round(fl * (this.calmo ? 4 : this.nivel < 2 ? 16 : 7)), left = this.cam.x - 700, span = 1700, p = gm.v;
     if (n) {
       g.strokeStyle = t.ink; g.globalAlpha = .1 + .16 * fl; g.lineWidth = 2; g.beginPath();
       for (let i = 0; i < n; i++) { const v = .5 + .7 * hash(i + 2), u = (hash(i) + this.time * v) % 1, x = left + span * (1 - u), l = 60 + 150 * fl * hash(i + 5), y = top + vh * (.05 + .6 * hash(i + Math.floor(hash(i) + this.time * v) * 7)); if (x + l > a && x < b) this.line(x, y, x + l, y, i, .8); }
@@ -356,7 +358,8 @@ export class Renderer {
   }
   private obstacle(o: Obs, t: Theme, top: number, gm: Game) {
     const g = this.g, w = o.x1 - o.x0, y = -o.y; g.strokeStyle = t.ink; g.lineWidth = 3.5;
-    if (o.tipo === 'mola') this.molaDesenho(o, t, gm); else if (o.tipo === 'pagina-dobrada') this.dobraDesenho(o, t); else if (o.tipo === 'regua-desce' || o.tipo === 'regua-sobe') this.reguaDesenho(o, t, top, gm); else if (o.tipo === 'lapis-rolante') this.lapisDesenho(o, t, gm);
+    if (o.tipo === 'grampo') lab2.grampo(g, o, t, top, gm, this.time, this.nivel < 2); else if (o.tipo === 'ladeira') lab2.ponta(g, o, t, gm, this.time, this.nivel < 2);
+    else if (o.tipo === 'mola') this.molaDesenho(o, t, gm); else if (o.tipo === 'pagina-dobrada') this.dobraDesenho(o, t); else if (o.tipo === 'regua-desce' || o.tipo === 'regua-sobe') this.reguaDesenho(o, t, top, gm); else if (o.tipo === 'lapis-rolante') this.lapisDesenho(o, t, gm);
     else if (o.kind === 'h') {
       if (o.hit) { // a caixa se desfaz em pedaços em vez de ser atravessada
         const k = o.hit - 1; if (k > .7) return; g.globalAlpha = 1 - k / .7; g.beginPath();

@@ -1,6 +1,7 @@
 import { Gait, L, D, clamp, ease, ramp, lerp, frac, type Leg } from './gait';
 import { subida, type Floor, type Level } from './level';
 import type { Move } from './parkour';
+import { REGRAS } from './regras';
 import type { Golpe, Player, State } from './physics';
 // Animação procedural em ÂNGULOS de junta: misturar poses nunca encolhe um osso nem vira um joelho ao contrário.
 // A cinemática inversa só entra nos contatos (pé no chão, mão na caixa ou na parede), com peso que sobe e desce suavemente.
@@ -61,11 +62,11 @@ export function floorAt(lv: Level, x: number): Floor | null {
 export function boxNear(lv: Level, x: number, r: number) {
   const B = lv.boxes; let a = 0, b = B.length - 1; while (a < b) { const m = (a + b) >> 1; if (B[m].x1 + r < x) a = m + 1; else b = m; } const o = B[a]; return o && !o.hit && x > o.x0 - r && x < o.x1 + r ? o : null;
 }
-export function topAt(lv: Level, x: number) { const o = boxNear(lv, x, 0), f = floorAt(lv, x); return o ? o.y + o.h : f ? f.rampa ? f.y + subida(f, x) : f.y : -1e9; }
+export function topAt(lv: Level, x: number) { const o = boxNear(lv, x, 0), f = floorAt(lv, x); return o ? o.y + o.h : f ? f.rampa || f.desce ? f.y + subida(f, x) : f.y : -1e9; }
 // Altura mínima para os pés, com rampas antes e depois de cada caixa ou degrau: o pé desvia numa curva, não num salto
 const EDGE = 24;
 function clear(lv: Level, x: number, fi: number) {
-  const f = floorAt(lv, x); let y = f ? f.rampa ? f.y + subida(f, x) : f.y : -1e9; const o = boxNear(lv, x, EDGE);
+  const f = floorAt(lv, x); let y = f ? f.rampa || f.desce ? f.y + subida(f, x) : f.y : -1e9; const o = boxNear(lv, x, EDGE);
   if (o && x > o.x0 - 1) y = Math.max(y, o.y + o.h * (x > o.x1 ? 1 - ramp(x, o.x1 + 2, o.x1 + EDGE) : 1));
   const p = lv.floors[fi - 1]; if (p && f === lv.floors[fi] && p.x1 === f.x0 && p.y > f.y && x < p.x1 + 6) y = p.y;
   return y;
@@ -80,8 +81,11 @@ const TOMBO: Record<Exclude<Golpe, 'canela'>, Key[]> = {
   pes: [[0, pose(-52, 40, 44, -40, 20, 88, 22, 78, 66, 16, -4)], [.16, pose(-8, 84, 34, 62, 40, 116, 116, 104, 112, 17, 4)], [.42, pose(34, 58, 50, 44, 58, 112, 130, 100, 126, 16, 8)], [.74, pose(38, 14, 36, 2, 40, 92, 104, 14, 88, 28, 5)], [1, PE]],
   duro: [[0, pose(20, 90, 34, -70, 30, 40, 50, 14, 46, 38)], [.1, pose(56, 40, 14, 22, 18, 112, 134, 96, 130, 15, 9)], [.42, pose(48, 30, 20, 14, 22, 100, 118, 4, 96, 20, 8)], [.72, pose(34, 6, 44, -4, 50, 84, 92, -10, 74, 30, 4)], [1, PE]],
 };
+// Laboratório 2.0. Alcançar o grampo; e o voo depois de soltar: sai com os pés na frente, recolhe e se abre para pousar
+const ALCANCA: Key[] = [[0, pose(18, 104, 50, -40, 48, 78, 84, -32, 14, 49, -2)], [.45, pose(14, 138, 26, 96, 34, 58, 66, -36, 42, 48, -2)], [1, pose(24, 146, 10, 134, 14, 8, 44, -30, 58, 46, -4)]];
+const LACHE: Key[] = [[0, pose(-34, 158, 14, 146, 18, 88, 16, 74, 26, 46, -4)], [.22, pose(-14, 142, 18, 128, 22, 98, 40, 84, 56, 46, 0)], [.5, pose(12, 104, 26, 60, 34, 82, 62, 44, 84, 47, 4)], [.78, pose(14, 74, 36, -20, 46, 58, 34, 4, 58, 48, 3)], [1, AIR[3][1]]];
 const GROUND: Partial<Record<State, 1>> = { run: 1, stumble: 1, prep: 1 };
-const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, salva: 26, hang: 22, prep: 24, stick: 22, fall: 14 };
+const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, salva: 26, hang: 22, prep: 24, stick: 22, fall: 14, balanco: 19, descida: 15 };
 const pt = (): Pt => ({ x: 0, y: 0 });
 
 export class Animator {
@@ -163,6 +167,7 @@ export class Animator {
         o[3] = lerp(o[3], 70 + 62 * Math.sin(q), k); o[4] = lerp(o[4], 34, k); o[5] = lerp(o[5], -52 + 58 * Math.sin(q + 2), k); o[6] = lerp(o[6], 34, k); return;
       }
       case 'air': {
+        if (p.move === 'grampo') { if (p.pega) keys(o, ALCANCA, clamp(1 - (p.pega.x - p.x) / Math.max(60, p.pega.x - p.pega.o.x0 + 60))); else keys(o, LACHE, clamp((p.v0 - p.vy) / (2 * p.v0))); if (p.trick) mix(o, o, TUCK, Math.sin(Math.PI * clamp((p.t - .04) / .56)) ** .8 * .9); return; }
         keys(o, p.move === 'longleap' ? LEAP : p.move === 'precision' ? PRECISION : p.move === 'mola' ? MOLA : p.move === 'dobra' ? DOBRA : p.move === 'barreira' ? BARREIRA : AIR, p.move === 'longleap' ? clamp(p.t / p.salto.voo) : clamp((p.v0 - p.vy) / (2 * p.v0))); if (this.swap) swapSides(o);
         const k = p.move === 'longleap' ? 0 : ramp(-p.vy, 480, 860); o[3] += 44 * k; o[5] += 62 * k; o[1] -= 5 * k; // queda longa levanta os braços
         const wl = p.lv.floors[p.fi + 1]; if (wl && wl.x0 === p.floor.x1 && wl.y > p.y && p.move !== 'mola') mix(o, o, POSES.wall, ramp(p.x, wl.x0 - 105, wl.x0 - 22)); // prepara pernas e braços para receber a parede
@@ -171,6 +176,16 @@ export class Animator {
       case 'vault': {
         const [k, above] = VAULTS[p.move] ?? [KONG, 21], b = p.cur!, u = p.u, top = b.h + above; keys(o, k, u);
         const s = u < .34 ? ramp(u, 0, p.move === 'dash' ? .28 : .34) : u > .64 ? 1 - ramp(u, .64, 1) : 1; o[0] = lerp(46.4, top + 3 * Math.sin(Math.PI * clamp((u - .3) / .45)), s) - (p.y - b.y); return;
+      }
+      case 'balanco': { // o corpo inteiro é o pêndulo: os braços puxam para o grampo, as pernas ficam para trás na descida e chutam para a frente na subida
+        const b = p.bal; o.set(FALL); if (!b) return; const a = Math.atan2(p.x - b.x, b.y - p.y - 46) / D, s = (clamp(b.w / 3, -1, 1) + 1) / 2, f = lerp(lerp(26, -14, ramp(b.a, -.5, .5)), lerp(-34, 46, ramp(b.a, -.6, .7)), s), k = lerp(30, lerp(58, 14, ramp(b.a, -.5, .55)), s), nx = 35 * Math.sin(-a * D), ny = 46 + 35 * Math.cos(a * D);
+        o[0] = 46; o[1] = -a - 3 * (2 * s - 1); o[2] = -a * .4 + 16; o[13] = -5 * (2 * s - 1); this.armTo(o, 0, b.x + 6 - p.x - nx, b.y - p.y - ny); this.armTo(o, 1, b.x - 6 - p.x - nx, b.y - p.y - ny);
+        o[7] = a + f; o[8] = k; o[9] = a + f * .72 - 9; o[10] = k + 14; o[11] = o[7] - o[8] - 48; o[12] = o[9] - o[10] - 48; return;
+      }
+      case 'descida': { // surfa a folha agachado: um pé na frente, outro atrás, o braço de trás solto para equilibrar
+        const f = p.floor, g = (x: number) => subida(f, p.x + x) - subida(f, p.x), s = Math.atan2(g(-12) - g(12), 24) / D, v = clamp((p.speed - 335) / 300), q = Math.sin(p.t * 11) * (1 - v * .4), h = 31 - 5 * v; o.set(SLIDE);
+        o[0] = h - this.c * .5; o[1] = s * .75 + 24 + 9 * v + 1.5 * q; o[2] = -6 - s * .3; o[3] = 62 - s * .5 + 7 * q; o[4] = 24; o[5] = -88 - 22 * v - 9 * q; o[6] = 22 + 6 * q; o[7] = 60; o[9] = 10; o[13] = 5;
+        this.legTo(o, 0, 25, g(25) - h + 7); this.legTo(o, 1, -17, g(-17) - h + 8); o[11] = -s; o[12] = -s - 12; return;
       }
       case 'slide': o.set(SLIDE); return;
       case 'roll': { const f = clamp(p.t / p.dur); o.set(ROLL); if (f > .62) { this.run(this.tmp, fast); mix(o, o, this.tmp, ramp(f, .62, 1)); } return; }
@@ -226,7 +241,7 @@ export class Animator {
     const footTo = (i: number, x: number, y: number, w: number) => { const l = legs[i][0], dx = x - l.x, dy = y - l.y; this.legTo(Q, i, dx * cs - dy * sn, dy * cs + dx * sn, w); fkLeg(i); };
     const handTo = (i: number, x: number, y: number, w: number) => { const l = arms[i][0], dx = x - l.x, dy = y - l.y; this.armTo(Q, i, dx * cs - dy * sn, dy * cs + dx * sn, w); fkArm(i); };
     const pin = (i: number, x: number, y: number, w: number) => { const l = arms[i][0], k = w * (1 - ramp(Math.hypot(x - l.x, y - l.y), 34, 66)); if (k > .001) { handTo(i, x, y, k); const q = r.pins[i]; q.x = x; q.y = y; q.w = k; } };
-    const box = ahead, desnivel = (x: number) => cur.rampa ? subida(cur, x) - subida(cur, p.x) : 0; // na página dobrada, cada pé pisa na altura do seu ponto
+    const box = ahead, desnivel = (x: number) => cur.rampa || cur.desce ? subida(cur, x) - subida(cur, p.x) : 0; // na página dobrada, cada pé pisa na altura do seu ponto
     // Limite horizontal: parede à frente ou frente da caixa. Some aos poucos quando o membro passa da altura do topo.
     const wallX = (y: number, rad: number) => wall ? wall.x0 - rad + 70 * ramp(y, wall.y - 7, wall.y + 5) : box && hx < box.x0 + 30 ? box.x0 - rad + (ground ? 0 : 90 * ramp(y, box.y + box.h - 14, box.y + box.h + 3)) : 1e9;
 
@@ -263,6 +278,8 @@ export class Animator {
         else { pin(0, o.x0 + wd * .5 + 7, y, w); pin(1, o.x0 + wd * .5 - 6, y, w); }
       } else if (st === 'climb') { const w = ramp(p.t, 0, .1) * (1 - ramp(p.u, .72, .98)), run = p.move === 'wallrun'; pin(0, next.x0 + 14, next.y + 3, run ? w * ramp(p.u, .28, .62) : w); if (!run) pin(1, next.x0 + 6, next.y + 3, w); }
       else if (st === 'slam' || st === 'wall') { const w = st === 'wall' ? 1 : ramp(p.t, 0, .05); pin(0, next.x0 - 3, neck.y + 5, w); pin(1, next.x0 - 3, neck.y - 7, w); }
+      else if (st === 'balanco' && p.bal) { const b = p.bal; pin(0, b.x + 6, b.y, 1); pin(1, b.x - 6, b.y, 1); }
+      else if (st === 'air' && p.move === 'grampo') { const k = p.pega; if (k) { const o = k.o, w = ramp(p.x, k.x - 46, k.x - 4), x = o.x0 + REGRAS.grampo.apoio, y = o.y + REGRAS.grampo.altura; pin(0, x + 6, y, w); pin(1, x - 6, y, w); } }
       else if (st === 'slide') pin(1, hip.x - 29, p.y + 3, ramp(p.t, .03, .16));
     };
     hands();

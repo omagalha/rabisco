@@ -44,6 +44,15 @@ export const REGRAS = {
     lapis: .45,                                                               // o lápis vem ao encontro a esta fração da velocidade do corredor
     mola: { antes: 150, sobra: 46 },                                          // a mola fica 150 antes da parede e joga 46 acima do topo
   },
+  // Laboratório 2.0. Grampo: um balanço de verdade, com o corpo como pêndulo. Descida: a altura perdida vira velocidade
+  grampo: {
+    apoio: 130, altura: 150, raio: 69, quadril: 46,                           // onde o grampo fica, a partir da beirada; do grampo ao quadril; do quadril aos pés
+    entrada: -.9, peso: 750, giro: [2.5, 3.3], embala: .8,                    // ângulo em que ele agarra, gravidade do balanço, velocidade de giro na chegada, amplitude que ele mesmo mantém com as pernas
+    cedo: .42, adianta: -.17, duplo: -.55, bom: [.04, 1.3], otimo: [.2, 1.04], perfeito: [.44, .78], // até quanto antes da beirada o gesto já vira o salto para o grampo; antes de 'duplo' um segundo gesto é só o dedo tremendo; depois de 'adianta' o gesto espera a janela e vale BOM; janelas de soltar, em radianos
+    folego: 1,                                                                // quanto tempo pendurado até a borracha começar a chegar
+    salto: [0, 470, 540, 600], cai: [0, 34, 66, 92], vel: [280, 640],         // força de saída e onde pousa depois da beirada, por nota
+  },
+  descida: { largura: 560, altura: 230, embalo: 620, inercia: 1.5, antes: .75, cedo: .3 }, // tamanho da rampa; quanto da altura vira velocidade; quão depressa o embalo some no plano; a partir de quando o ↓ já vale; ↑ antes disto é só um pulinho
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };
 export type Borracha = typeof REGRAS.borracha; // o que uma fase pode mudar

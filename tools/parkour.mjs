@@ -1,0 +1,23 @@
+// npm run parkour: Laboratório 2.0. Joga os cinco percursos com gente simulada, de Iniciante a Especialista, e mede janelas e folgas das peças novas
+import { carrega } from './carrega.mjs';
+export const dedo = s => { let q = (s * 48271 + 11) % 2147483647 || 1; const u = () => (q = q * 16807 % 2147483647) / 2147483647; return { u, n: () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.283185 * u()) }; };
+// Um jogador com a mesma imprecisão dos perfis da campanha. Na barra ele mira o meio do arco vermelho
+export function corre(M, pf, sem, pista, { quadro = () => M.STEP, ouve = null, teto = 200 } = {}) {
+  const g = new M.Game(false, false, pista), p = g.p, r = dedo(sem), G = M.REGRAS.grampo; ouve?.(g); let o = null, a = 0, b = 0, f1 = false, f2 = false, falta = false, falta2 = false, parado = 0, cai = 0, ultE = 0, seguros = 0; const erro = () => pf.vies + r.n() * pf.ruido * (g.errors > ultE ? pf.susto : 1);
+  for (let t = 0; t < teto && !g.over;) {
+    const q = p.nextObs(); if (q !== o) { o = q; a = erro(); b = erro(); ultE = g.errors; f1 = f2 = false; falta = r.u() < pf.esquece; falta2 = r.u() < pf.esquece; }
+    if (o) { const tt = p.timeTo(o), chao = p.st === 'run' || p.st === 'roll' || p.st === 'slide';
+      if (o.tipo === 'grampo') { if (!f1 && !falta && chao && tt < .17 + a) { f1 = true; g.swipe('up'); } if (!f2 && !falta2 && p.st === 'balanco' && !p.bal.volta && p.bal.w > 0 && (.6 - p.bal.a) / Math.max(1.5, p.bal.w) < b) { f2 = true; g.swipe('up'); } if (p.st === 'balanco' && p.bal.volta && p.bal.w > 0 && p.bal.a > .3) { seguros++; g.swipe('up'); } }
+      else if (o.tipo === 'ladeira') { const s = o.x0 - M.REGRAS.descida.largura; if (!f1 && !falta && chao && (s - p.x) / p.speed < .15 + a * 1.5) { f1 = true; g.swipe('down'); } if (!f2 && !falta2 && p.x > s && (p.st === 'descida' || p.st === 'run') && tt < Math.max(.005, .05 + b)) { f2 = true; g.swipe('up'); } }
+      else if (!f1 && !falta && chao && o.kind !== 'd' && tt < Math.max(.005, ({ h: .142, b: .185, w: .2, g: .05 })[o.kind] + a)) { f1 = true; g.swipe(o.kind === 'b' ? 'down' : 'up'); } }
+    if (p.st === 'wall') { parado ||= Math.max(.15, pf.reacao * (1 + .3 * r.n())); if (p.t > parado) { parado = 0; g.swipe('up'); } } if (p.st === 'fall' && p.chance) { cai ||= Math.max(.15, pf.reacao * (1 + .3 * r.n())); if (p.t > cai) { g.swipe('up'); cai = 9; } } else cai = 0; if (p.st === 'hang' && p.t > pf.reacao) g.swipe('up');
+    const dt = quadro(r); t += dt; if (dt === M.STEP) g.update(dt); else g.advance(dt);
+  } return { g, fim: g.over, erros: g.errors, notas: [...g.notas], tempo: g.tempo, seguros };
+}
+if (process.argv[1].endsWith('parkour.mjs')) {
+  const M = await carrega(), n = +(process.argv[2] ?? 300); console.log(`${n} corridas por jogador\n`.padEnd(24), M.PERFIS.map(p => p.nome.padStart(14)).join(''));
+  for (const f of M.LAB2) { const P = M.PERFIS.map(pf => { let v = 0, e = 0, c = 0, ap = 0; const N = [0, 0, 0, 0]; for (let s = 1; s <= n; s++) { const r = corre(M, pf, s * 7919, M.pista(f)); v += r.fim === 'win'; e += r.erros; c += r.fim === 'fell'; ap += r.fim === 'caught'; r.notas.forEach((q, i) => N[i] += q); if (!r.fim) throw new Error('corrida sem fim em ' + f.nome); } return { v: v / n, e: e / n, c: c / n, ap: ap / n, p: N[3] / Math.max(1, N[1] + N[2] + N[3]) }; });
+    console.log(f.nome.padEnd(24), P.map(q => `${(q.v * 100).toFixed(0)}%`.padStart(14)).join('')); console.log('  erros por corrida'.padEnd(24), P.map(q => q.e.toFixed(1).padStart(14)).join('')); console.log('  caiu / apagado'.padEnd(24), P.map(q => `${(q.c * 100).toFixed(0)} / ${(q.ap * 100).toFixed(0)}`.padStart(14)).join('')); console.log('  perfeitos'.padEnd(24), P.map(q => `${(q.p * 100).toFixed(0)}%`.padStart(14)).join('')); }
+  // Folga: quanto chão é preciso depois de cada peça nova para ainda dar ÓTIMO na seguinte, no pior estágio de Flow
+  const robo = { nome: 'r', ruido: 0, vies: 0, esquece: 0, susto: 1, reacao: .3 }; console.log('\nfolga mínima medida'); for (const [nome, x] of [['grampo', 'n400'], ['descida', 'r340']]) for (const [de, y] of [['caixa', 'h'], ['régua', 'b'], ['buraco', 'g160'], ['parede', 'w120'], ['grampo', 'n400'], ['descida', 'r340']]) { let pior = 0; for (const e of [0, 2, 4]) for (let d = 700; d >= 20; d -= 20) { let g; const r = corre(M, robo, 1, { percurso: `900 ${x} ${d} ${y} 900`, borracha: false }, { ouve: q => { g = q; M.travar(q, e); } }); void g; if (r.erros || r.notas[1] || r.fim !== 'win') { pior = Math.max(pior, d + 20); break; } } console.log(' ', nome.padEnd(8), '→', de.padEnd(8), pior, `(regra ${M.folgaMinima(nome === 'grampo' ? 'n' : 'r', ({ caixa: 'h', régua: 'b', buraco: 'g', parede: 'w', grampo: 'n', descida: 'r' })[de]) - (de === 'descida' ? M.REGRAS.descida.largura : 0)})`); }
+}
