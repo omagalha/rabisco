@@ -288,7 +288,7 @@ export class Game {
   // Linha de chegada: tinta para todo lado. Na última fase do caderno, ele salta para fora do papel
   // No Caderno 7 ele não salta: continua correndo, e o chão aparece debaixo dos pés
   private chegada() { if (this.demo) return; for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI, v = 160 + 260 * Math.random(); this.emit(this.p.x + 20, this.p.y + 50, this.p.speed * .6 + Math.cos(a) * v, Math.sin(a) * v, 1.4 + 3 * Math.random(), .5 + .4 * Math.random(), i % 3 ? this.cor : THEMES[this.pageAt(this.p.x)].ink); } this.fx(FX.anel, 0, 66, 230, .6, this.cor); if (this.level.final) { if (this.level.estilo === 6) return; if (this.level.estilo > 2) this.p.despede(this.level.estilo === 3); else this.p.salta(); } }
-  get done() { return this.overT > (this.over === 'fell' && this.p.fundo > FUNDO ? 1.8 : this.over === 'win' && this.level.final ? this.level.estilo > 2 ? 2.3 : 1.5 : this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
+  get done() { return this.overT > (this.over === 'fell' && this.p.fundo > FUNDO ? 1.8 : this.over === 'win' && this.level.final ? this.level.estilo === 6 ? 3 : this.level.estilo > 2 ? 2.3 : 1.5 : this.over === 'caught' ? DERROTA : this.over === 'fell' ? 1.45 : 1.1); }
   update(real: number) {
     if (!this.over) this.tempo += real; const wait = this.waiting(); this.espera = wait ? this.p.nextObs()!.kind === 'd' || this.p.nextObs()!.kind === 'b' ? 'down' : 'up' : '';
     const want = wait ? .1 : this.p.st === 'fall' && this.p.chance ? REGRAS.beirada.camera : this.lento > 0 ? .5 : 1; this.lento -= real; this.lentoT += real; this.scale += (want - this.scale) * Math.min(1, real * 22);

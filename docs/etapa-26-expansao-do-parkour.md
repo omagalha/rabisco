@@ -93,3 +93,23 @@ Toda fase tem apresentação, desenvolvimento, respiro, clímax e final. Os come
 - `?cadernos`: os sete cadernos abertos, numa cópia do jogo salvo.
 - `?lab2`: laboratório, com dois percursos novos de parede.
 - `npm test`, `npm run validar`, `npm run parkour`.
+
+## 8. Ciclos de melhoria
+
+O que apareceu jogando e medindo, e o que mudou:
+
+| Achado | Mudança |
+|---|---|
+| Depois de duas descidas seguidas ele chegava a 14 m/s e aterrissava quase em cima da próxima peça: sobrava de 0,06 a 0,17 s para o gesto | mais chão depois das descidas em oito fases do Caderno 7. Agora há pelo menos 0,38 s, e um teste garante isso |
+| Um par de buracos logo depois da descida, na fase 7-10, derrubava sempre no mesmo lugar | virou um buraco só |
+| A folha das frestas parecia uma régua | virou papel pautado, com margem |
+| Ao sair de uma chaminé, o corredor encostava no topo da tela | a câmera desce menos nas quedas acima de 340. As quedas menores não mudaram |
+| Escorregar duas vezes na mesma fresta aparecia como "Tropeço" no diagnóstico | agora diz o que foi, nas duas vezes |
+| Depois de várias descidas, o treino recomeçava longe demais | agora aceita pontos com embalo e recomeça mais perto |
+| Gesto adiantado no ar, entre paredes, era ignorado | fica guardado e vale BOM |
+| A tela de derrota com diagnóstico passava da altura do celular | o diagnóstico ocupa o lugar da lista de desafios |
+| O final do Caderno 6 passava por cima da figura | ele atravessa a abertura |
+
+## 9. Sons provisórios
+
+Feitos por código, como os das etapas 23 a 25: apoio e empurrão entre paredes, virada, acerto e final dos Cadernos 6 e 7.
