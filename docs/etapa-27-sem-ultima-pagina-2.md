@@ -24,7 +24,7 @@ A edição sai do próprio texto da pista (`edicoes.ts`). Replay, "repetir a pis
 Na física de hoje (`FISICA 1`), se ele entra numa rampa ainda com sobra da anterior, a conta recomeça do alto da **primeira** rampa: a velocidade dá um salto na entrada (por exemplo, de 470 para 700).
 Acontece na campanha também: 11 vezes num percurso perfeito, em 6 fases do Caderno 7 (01, 05, 07, 08, 09 e 10). Nenhuma fica impossível, e as fases foram equilibradas assim.
 **Nada foi mudado na física.** O gerador prevê essa velocidade (`altitude`, `gasta`, `pico`), abre mais espaço depois dela e recusa trechos que passariam de 1.040 (na campanha o pico é 1.015).
-Corrigir de vez exige `FISICA 2`: replays e desafios da versão anterior que passam por essas rampas deixariam de bater, e o Caderno 7 teria de ser medido de novo.
+**Na v0.27.1 o Thales decidiu que essa aceleração é intencional: não corrigir** (`docs/mecanicas.md`). Para registro, mudar exigiria `FISICA 2`: replays e desafios da versão anterior que passam por essas rampas deixariam de bater, e o Caderno 7 teria de ser medido de novo.
 
 ## 4. Recordes e temporadas
 - `save.semFim`: recordes clássicos. Não mudam mais. Repetir uma pista clássica só soma partidas e metros.

@@ -1,20 +1,29 @@
 # Pendências e decisões em aberto
 
-Atualizado em 26/12/2026, com a v0.27.0 em produção. Nada daqui começa sem autorização do Thales.
+Atualizado em 26/12/2026, com a v0.27.0 em produção e a v0.27.1 em prévia. Nada daqui começa sem autorização do Thales.
 
-## Esperando a avaliação dele, jogando a v0.27.0
-- Descida, grampo e dobra derrubam cedo demais no modo sem fim? Na simulação, a distância mediana do jogador intermediário foi de 8.999 m no clássico para 3.717 m. Mudar isso agora exige a edição 3 das pistas.
-- As manobras novas chegam cedo ou tarde demais?
-- A troca de caderno engasga num celular de verdade?
+## Prioridade 1: antes de publicar a v0.27.1
+- **Jogar a prévia num celular de verdade**, principalmente quedas altas e o Caderno 7. O Claude só testa em simulação e no Chromium sem placa de vídeo.
+- **Ano-Novo.** O evento começa sozinho à 0h de 30/12, também na versão que já está em produção. Nela, a única falta é que os fogos do menu só entram ou saem ao começar uma corrida ou reabrir o jogo. Publicar a v0.27.1 antes disso é opcional.
 
-## Defeito conhecido
-- **Salto de velocidade em descidas seguidas.** Se ele entra numa rampa ainda com sobra da anterior, a velocidade pula (por exemplo, de 470 para 700). Num percurso perfeito acontece 11 vezes, em 6 fases do Caderno 7 (01, 05, 07, 08, 09 e 10); nenhuma fica impossível.
-  - Onde: `src/physics.ts`, `desliza()` e o trecho `floor.desce` em `update`. `descV` e `descY` não são refeitos quando `emb` ainda não zerou.
-  - Corrigir pede `FISICA 2`, novo balanceamento do Caderno 7 e uma regra para replays e desafios antigos que passam por essas rampas. Merece uma etapa própria.
+## Prioridade 2: decisões do Thales
+- **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 3 das pistas.
+- **Chapéu do Natal** (`chifres-rena`): o item depende do evento de Natal, que está desligado. Hoje ninguém consegue ganhá-lo. Ligar o Natal em 2027 ou dar outro caminho?
+- **21 sons ainda são feitos por código**, à espera de arquivo: 7 da Supercorrida, 6 dos Cadernos 4 e 5 e 8 da história. A lista está no alto de `src/audio.ts`.
+
+## Prioridade 3: visual, pode esperar
+- Nas entradas de vault (`lazy` e `dash`), as pernas passam para a frente muito depressa, em 2 ou 3 quadros. Suavizar pede redesenhar as poses e a avaliação dele.
+- Mão e pé encurtam até 8 unidades encostados na parede do salto entre paredes. Quase não se vê.
+- No rolamento, um elo do lenço estica em 7% dos quadros.
+- Em quedas de 450 a 500, o chão de baixo aparece cerca de 0,6 s antes do gesto, contra 1,5 s do obstáculo comum. Mostrar antes poria o corredor atrás do placar.
+- Estrelas de algumas fases ficam sobre os rabiscos do mapa ("Quebrando a Geometria", "Papel Frágil").
+
+## Não é defeito
+- **Aceleração em descidas seguidas.** Intencional, por decisão do Thales na v0.27.1. Veja `docs/mecanicas.md`.
 
 ## Nunca testado
-- Celular de verdade, pelo Claude. Só simulação e Chromium sem placa de vídeo.
-- Firefox.
+- Celular de verdade, pelo Claude.
+- Firefox e Safari de verdade. Só o motor de cálculo do Safari foi conferido, na v0.25.
 
 ## Antes do lançamento comercial
 - Economia num servidor seguro: hoje a carteira vive no aparelho e pode ser editada.

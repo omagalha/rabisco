@@ -4,8 +4,8 @@ LOOP="""()=>{const R=window.__R={q:[],js:[],pior:[],err:0,vir:0,over:0,m:0};let 
 def q(L,p): L=sorted(L); return L[min(len(L)-1,int(len(L)*p))]
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--enable-precise-memory-info','--js-flags=--expose-gc'])
-    for graf,seg in ((2,70),(0,30),(1,30),(3,30)):
-        for nome,porta in (('0.26.1',4300),('0.27.0',4199)):
+    for graf,seg in ((2,40),(0,25),(1,25),(3,25)):
+        for nome,porta in (('0.27.0',4301),('atual',4199)):
             p=ctx(b,sv(15),porta=porta,q='?test=1'); p.wait_for_timeout(300)
             if p.query_selector('.acerto'): p.click('[data-a=acerto-ok]'); p.wait_for_timeout(300)
             ev(p,"g=>{const c=JSON.parse(localStorage['rabisco.cfg']||'{}');c.graficos=g;localStorage['rabisco.cfg']=JSON.stringify(c)}",graf); p.reload(); p.wait_for_function('window.rab'); p.wait_for_timeout(500); ev(p,"()=>{for(let i=0;i<30;i++)rab.tick(.05);document.querySelector('#abertura')?.click()}"); p.wait_for_timeout(700); ev(p,"()=>{for(let i=0;i<40;i++)rab.tick(.05)}"); p.wait_for_timeout(500); ev(p,"document.querySelector('#abertura')?.remove()")

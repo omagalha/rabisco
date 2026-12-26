@@ -1,75 +1,65 @@
-# RABISCO: roadmap futuro
+# RABISCO: roadmap
 
-Referência para as próximas atualizações, definida por Thales em 25/12/2026, com a v0.25.2 em produção.
+Definido pelo Thales. Revisto em 26/12/2026, com a v0.27.0 em produção e a v0.27.1 em prévia.
 
-**Nada daqui está em andamento. Nenhuma etapa começa sem autorização dele.**
+**Nenhuma etapa começa sem autorização dele.**
 
 ## Princípios inegociáveis
-
-- Nunca implementar pay-to-win.
+- Nunca implementar pay-to-win. Nenhuma vantagem competitiva comprável.
 - Monetização exclusivamente cosmética.
-- Nenhuma vantagem competitiva comprável.
-- Anúncios jamais interrompem corridas.
 - Nenhum sistema de energia limitando partidas.
+- Anúncios jamais interrompem corridas.
 - Preservar a identidade visual do RABISCO.
+- Qualidade antes de quantidade.
+- Não revelar o mistério do Desenhista sem autorização dele.
 
-## Gameplay
+## Implementado
+- [x] 7 cadernos, 45 fases, 135 estrelas, história e diário
+- [x] Salto entre paredes, grampo, descida de papel e Supercorrida
+- [x] Sem Última Página 2.0 e Corrida do Dia
+- [x] Gravações, fantasmas, desafio por link e treino
+- [x] Grafite, XP, Papelaria, Coleção, Álbum e Meu Caderno
+- [x] Missões, calendário e o evento Virada de Página
 
-- [ ] Salto entre paredes (Tic-Tac).
-- [ ] Caminhos alternativos com diferentes riscos e dificuldades.
-- [ ] Fragmentos secretos e fases ocultas.
-- [ ] Virada de página durante momentos especiais.
-- [ ] Novas manobras contextuais de parkour.
+## Experimental
+Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 17 personagens estão liberados só para teste.
 
-## Campanha
+## Próximas etapas
+| Versão | Etapa |
+|---|---|
+| 0.28 | Contas, autenticação e sincronização na nuvem |
+| 0.29 | Perfis públicos e rankings mundiais |
+| 0.30 | Multiplayer em tempo real |
+| 0.31 | Caminhos alternativos e fragmentos secretos |
+| 0.32 | Oficina do Desenhista |
+| 0.33 | Expansão progressiva para 100 fases |
 
-- [ ] Expandir os cadernos para 10 a 15 fases cada.
-- [ ] Alcançar 100 fases oficiais para o lançamento comercial.
-- [ ] Continuar adicionando cadernos após o lançamento.
-- [ ] Expandir a história sem revelar prematuramente os mistérios.
+## Objetivos futuros
+- Progressão e recompensas para criadores de pistas
+- Pistas comunitárias compatíveis com multiplayer
+- Temporadas competitivas
+- Eventos sazonais contínuos
+- Internacionalização
+- Monetização exclusivamente cosmética
+- Lançamento comercial
 
-## Multiplayer
+## O que cada etapa já tem combinado
+**Multiplayer.** Corridas de 2, 4 e 8. Salas privadas, casuais e ranqueadas. Recompensa em Grafite por desempenho. Igualdade absoluta de atributos.
 
-- [ ] Corridas de 2, 4 e 8 jogadores.
-- [ ] Salas privadas, partidas casuais e ranqueadas.
-- [ ] Rankings mundiais e temporadas competitivas.
-- [ ] Recompensas em Grafite por desempenho.
-- [ ] Igualdade absoluta de atributos entre jogadores.
+**Oficina.** Validação obrigatória antes de publicar. Avaliações, favoritos e recordes. Recompensa por qualidade e popularidade legítima. Destaque semanal.
 
-## Oficina do Desenhista
-
-- [ ] Editor de pistas criadas pela comunidade.
-- [ ] Validação obrigatória antes da publicação.
-- [ ] Pistas compatíveis com multiplayer.
-- [ ] Avaliações, favoritos e recordes.
-- [ ] Progressão própria para criadores.
-- [ ] Recompensas por qualidade e popularidade legítima.
-- [ ] Destaque semanal das melhores pistas.
-
-## Conteúdo contínuo
-
-- [ ] Eventos sazonais seguindo o calendário.
-- [ ] Novas skins, acessórios, conquistas e desafios.
-- [ ] Cadernos temáticos e recompensas exclusivas.
-- [ ] Internacionalização.
+**100 fases.** De 10 a 15 por caderno, e cadernos novos depois do lançamento. A história cresce sem adiantar mistérios.
 
 ---
 
 ## Notas técnicas
-
 Observações do Claude para quando cada etapa for discutida. Não são decisões.
 
-- **100 fases.** Hoje são 5 cadernos com 5 fases, 25 ao todo. Com 10 a 15 fases por caderno, os 5 atuais chegam a 50 ou 75. Para 100, são precisos de 7 a 10 cadernos.
-- **Fases novas em cadernos antigos** entram no fim, com IDs próprios. Os IDs e percursos atuais não mudam: saves, estrelas, conquistas, replays e desafios por link dependem deles. A última fase de cada caderno, hoje a 5, tem final e cena próprios, e concluir o caderno abre o seguinte: isso precisa de uma regra antes da expansão, para ninguém perder o que já abriu.
-- **Conquistas de estrelas** continuam contando só as fases originais. Fases novas pedem conquistas novas.
-- **Caminhos alternativos** são a mudança mais funda no motor, que supõe uma pista só. Decidir antes do multiplayer e da Oficina, porque os dois dependem do formato da pista. Fragmentos secretos vêm junto.
-- **Contas e servidor (0.26.0)** vêm antes de rankings, multiplayer, Oficina e de qualquer Grafite competitivo. Hoje a carteira vive no aparelho e pode ser editada.
-- **Corridas ranqueadas** só valem depois de refeitas no servidor. A peça para isso já existe (`src/replay/desafio.ts`, `refaz`). Ela pega resultado inventado, mas não um robô que jogue de verdade.
-- **Oficina** precisa de moderação, limites de tamanho e proteção contra popularidade falsa, além da validação de que a pista pode ser vencida.
-- **Internacionalização** fica mais barata se vier antes de triplicar as fases e a história: hoje os textos estão espalhados pelo código.
-
-Avaliação das mecânicas do Laboratório 2.0: [`laboratorio-2.md`](laboratorio-2.md).
-
-## Já previsto antes deste documento
-
-0.26.0 contas e nuvem · 0.27.0 rankings · 0.28.0 multiplayer. Antes do lançamento comercial: economia num servidor seguro, política dos 17 personagens liberados para teste e preços da Papelaria.
+- **Ordem de 0.30, 0.31 e 0.32.** O motor supõe uma pista só, e caminhos alternativos mudam o formato da pista. Multiplayer e Oficina dependem desse formato. Vale decidir o formato antes do multiplayer, mesmo que o conteúdo venha depois.
+- **100 fases.** São 45 hoje: 5 cadernos com 5 e 2 com 10. Levar os cinco primeiros a 10 dá 70.
+- **Fases novas em cadernos antigos** entram no fim, com IDs próprios. A última fase de cada caderno tem final e cena, e concluir o caderno abre o seguinte: isso pede uma regra antes, para ninguém perder o que já abriu.
+- **Conquistas de "15 fases" e "45 estrelas"** continuam contando só as fases originais.
+- **Contas (0.28)** vêm antes de qualquer Grafite competitivo: hoje a carteira vive no aparelho e pode ser editada.
+- **Ranking e corrida ranqueada** só valem depois de refeitos no servidor. A peça existe (`src/replay/desafio.ts`, `refaz`). Ela pega resultado inventado, mas não um robô que jogue de verdade.
+- **Oficina** precisa de moderação, limites de tamanho e proteção contra popularidade falsa.
+- **Internacionalização** fica mais barata antes de triplicar fases e história: os textos estão espalhados pelo código.

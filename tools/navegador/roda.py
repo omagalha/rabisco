@@ -7,9 +7,9 @@ No Windows, troque python3 por py.
 Compara com versões antigas do jogo: baixa do git e compila em .versoes/ (fora do repositório). Fotos e sons de conferência caem em .versoes/saida."""
 import os, re, subprocess, sys, tarfile, io, time
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); V = os.path.join(RAIZ, '.versoes'); SAIDA = os.path.join(V, 'saida')
-ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53')}
-USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4300])
-TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'sons_da_viagem', 'desempenho']
+ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724')}
+USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301])
+TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'sons_da_viagem', 'virada', 'estabilidade', 'desempenho']
 quais = sys.argv[1:] or TODOS[:-1]
 for q in quais:
     if q not in TODOS: sys.exit(f'não conheço "{q}". Existem: {", ".join(TODOS)}')

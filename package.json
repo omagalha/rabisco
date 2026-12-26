@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.27.0",
+  "version": "0.27.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "balanco": "node tools/balanco.mjs",
     "parkour": "node tools/parkour.mjs",
+    "visao": "node tools/visao.mjs",
+    "animacao": "node tools/animacao.mjs",
     "validar": "node tools/validar.mjs",
     "campanha": "node tools/campanha.mjs",
     "infinito2": "node tools/infinito2.mjs",

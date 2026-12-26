@@ -115,7 +115,9 @@ function largou() {
   if (conta({ modo: m, fase: partida.fase?.id, concluiu: false, largou: true, r })) { ganha({ modo: 'diario', resultado: { ...r, fim: 'parou' } }); rendeu({ modo: m, fase: partida.fase?.id, concluiu: false, largou: true, r }); persist(); }
 }
 // Evento no ar: o enfeite do fundo baixa só nesse período
-let vestido = ''; function veste() { const e = vigente(diaDe(hora()))?.evento.enfeite ?? ''; if (e === vestido) return; vestido = e; if (!e) { view.enfeite = null; return; } void import('./enfeites').then(m => { if (vestido === e) view.enfeite = m.enfeite(e); }, () => { vestido = ''; }); }
+function hojeDia() { const s = active(); return (s && emDia(s)?.dia) || diaDe(hora()); } // o mesmo dia para tudo: desafios, Corrida do Dia e enfeite
+setInterval(() => { if (mode === 'menu' && !document.hidden) veste(); }, 15000); // menu aberto na virada da meia-noite: o enfeite entra ou sai sozinho
+let vestido = ''; function veste() { const e = vigente(hojeDia())?.evento.enfeite ?? ''; if (e === vestido) return; vestido = e; if (!e) { view.enfeite = null; return; } void import('./enfeites').then(m => { if (vestido === e) view.enfeite = m.enfeite(e); }, () => { vestido = ''; }); }
 const sonsDe = (e: number | undefined) => { if (e) trazer(e as 1 | 2 | 3 | 4 | 5 | 6); }; // os sons de cada caderno chegam junto com ele
 // ——— História ——— as cenas passam entre uma corrida e outra, nunca durante. Só baixam quando vão passar; se não chegarem a tempo, o jogo segue sem elas
 let CENAS: typeof import('./historia') | null = null, palco: Palco | null = null, chamando = false, depoisDoPrologo: (() => void) | null = null;
@@ -143,7 +145,7 @@ function pistaDe(m: Meta): { id: string; monta: () => Partida['pista']; temas: r
 function rivais(q: Quem): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null } {
   const L = estante.fichas.map(f => f.meta).filter(m => m.modo === q.onde && (q.onde === 'campanha' ? m.fase === q.fase?.id : q.onde === 'dia' ? m.dia === hojeDia() : !m.repete && edicaoDe(m.pista) === (q.edicao ?? ATUAL))).filter(m => situacao(m, pistaDe(m).id) === 'ok'); return { tempo: melhorTempo(L), pontos: melhorPontos(L), longe: maisLonge(L) };
 }
-const hojeDia = () => { const s = active(); return (s && emDia(s)?.dia) || diaDe(hora()); };
+
 // Espera os papéis da pista ficarem desenhados, sem prender a tela mais que um instante
 const papeis_ = async (t: readonly number[]) => { usarTemas([...new Set([...t, ...game.level.temas])]); for (let i = 0; i < 40 && !t.every(temaPronto); i++) { preparar(); await new Promise(f => setTimeout(f, 16)); } };
 async function contra(P: Partida, id: string, tipo: Tipo, onde: Quem['onde'], mesma: () => Partida['pista'], de?: { c: Gravada; nome: string }): Promise<void> {

@@ -1,4 +1,4 @@
-# RABISCO: como criar conteúdo sem mexer no motor (v0.15.0)
+# RABISCO: como criar conteúdo sem mexer no motor (v0.27.1)
 
 O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
 
@@ -17,6 +17,10 @@ trechos, metas   registra o resultado ←──┘ resultado.ts → progresso.ts
 | Obstáculos | `src/obstaculos.ts` |
 | Dificuldade geral | `src/regras.ts` |
 | Modos de jogo | `src/modos.ts` |
+| Câmera (só visual) | `src/camera.ts` |
+| Pose do boneco (só visual) | `src/skeleton.ts`, `src/gait.ts`; pano em `src/cloth.ts` |
+| Gravações e desafios | `src/replay/` |
+| Modo sem fim | `src/infinito/` (edições 1 e 2 congeladas) |
 | Progresso e migração | `src/progresso.ts`, `src/migra.ts` |
 
 ## Cadastrar uma fase
@@ -99,8 +103,6 @@ Condição nova: uma linha em `Condicao` e outra em `REGRA`. Se precisar de um d
 ## Modos
 Um modo é um objeto `Modo`: `prepara` (carrega ou gera a pista), `encerra` (fim diferente de chegar ao fim da pista) e `registra` (pontuação, progresso, recompensa). Veja `CAMPANHA` e o modo de mentira em `tools/testes.mjs`. Em `main.ts`, `play()` usa `CAMPANHA`; é ali que a escolha de modo entrará.
 
-O infinito ainda vai precisar que `Level` cresça durante a corrida (hoje a pista é montada inteira) e que o desenho do chão acompanhe.
-
 ## Conquistas
 Feitas na etapa 18: veja `etapa-18-album.md`. São avaliadas no fim da corrida, com o resultado e o jogo salvo.
 
@@ -134,6 +136,9 @@ Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quand
 | `npm test -- grava` | aceita um equilíbrio novo como referência. Só quando a mudança for de propósito |
 | `npm run balanco [n] [perfil] [fase ou @trecho]` | dificuldade por perfil |
 | `npm run campanha [n] [fase-03]` | todas as fases lado a lado: conclusão, derrotas, estrelas e desafios por perfil |
+| `npm run visao [fases ou infinito]` | quanto tempo antes do gesto cada obstáculo aparece na tela, em três formatos de tela |
+| `npm run animacao` | trancos, pé que patina, osso esticado e membro dentro do chão, manobra por manobra |
+| `npm run navegador [teste]` | a interface de verdade no Chromium |
 | `npm run folga` | remede espaços mínimos |
 | `?dev=play` | manobras, trechos e fases, com colisões e janelas de precisão |
 | `?dev=balanco` | relatório no navegador, com CSV |
