@@ -9,7 +9,7 @@ import { pontos, relogio } from './medidas';
 import { economia, refDe } from './paga';
 import { diario, type Secao } from './historia/diario';
 import { encontradas, porVer } from './historia/roteiro';
-import { lista, type Filtro } from './replay/corridas';
+import { duelos, lista, type Filtro } from './replay/corridas';
 import type { Estante } from './replay/estante';
 import type { Meta } from './replay/formato';
 import type { Situacao } from './replay/identidade';
@@ -35,16 +35,16 @@ function oque(t: Transacao): string {
 }
 export class MeuCaderno {
   private aba: Aba = 'ficha';
-  constructor(private save: () => Save | null, private nome: (s: Skin) => string, private pinta: () => void, private hk: { ver(id: string): void; prologo(): void; traz(): void }, private co: { estante: Estante; assiste(id: string): void; situacao(m: Meta): Situacao }) {}
+  constructor(private save: () => Save | null, private nome: (s: Skin) => string, private pinta: () => void, private hk: { ver(id: string): void; prologo(): void; traz(): void }, private co: { estante: Estante; recebidas: Estante; assiste(id: string): void; situacao(m: Meta): Situacao }) {}
   private filtro: Filtro = 'todas'; private armada = ''; private cheio = false; private recado = '';
   diz(s: string) { this.recado = s; this.aba = 'corridas'; }
   private secao: Secao = 'cenas';
   entra() { const s = this.save(); this.aba = porVer(s) ? 'diario' : 'ficha'; this.secao = 'cenas'; this.abriu(); } // com cenas novas, já abre nelas
   private abriu() { if (this.aba !== 'diario') return; this.hk.traz(); const s = this.save(); if (s && encontradas(s)) persist(); }
-  act(a: string, v: string) { const armada = this.armada; this.armada = this.recado = ''; this.cheio = false; if (a === 'aba') { this.aba = v as Aba; this.abriu(); this.pinta(); } else if (a === 'secao') { this.secao = v as Secao; this.pinta(); const r = document.querySelector('.tela:not(.sai) .diario'); if (r) r.scrollTop = 0; } else if (a === 'ver') this.hk.ver(v); else if (a === 'prologo') this.hk.prologo(); else if (a === 'filtro') { this.filtro = v as Filtro; this.pinta(); } else if (a === 'assiste') this.co.assiste(v); else if (a === 'favorita') { this.cheio = !this.co.estante.favorita(v); this.pinta(); } else if (a === 'exclui') { if (armada === v) void this.co.estante.exclui(v); else this.armada = v; this.pinta(); } }
+  act(a: string, v: string) { const armada = this.armada; this.armada = this.recado = ''; this.cheio = false; if (a === 'aba') { this.aba = v as Aba; this.abriu(); this.pinta(); } else if (a === 'secao') { this.secao = v as Secao; this.pinta(); const r = document.querySelector('.tela:not(.sai) .diario'); if (r) r.scrollTop = 0; } else if (a === 'ver') this.hk.ver(v); else if (a === 'prologo') this.hk.prologo(); else if (a === 'filtro') { this.filtro = v as Filtro; this.pinta(); } else if (a === 'assiste') this.co.assiste(v); else if (a === 'favorita') { this.cheio = !this.co.estante.favorita(v); this.pinta(); } else if (a === 'exclui') { if (armada === v) void this.co.estante.exclui(v); else this.armada = v; this.pinta(); } else if (a === 'exclui-d') { if (armada === v) void this.co.recebidas.exclui(v); else this.armada = v; this.pinta(); } }
   html() {
     const s = this.save(), e = s && economia(s); if (!s || !e) return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button></header></section><section class="pagina-a"><p class="nada">${s ? 'Este caderno foi salvo por uma versão mais nova do jogo.<br>Atualize a página para vê-lo.' : 'O caderno ainda está em branco.<br>Corra uma vez e ele ganha dono.'}</p></section></div>`;
-    const n = nivelDe(e.xp), corpo = this.aba === 'ficha' ? this.ficha(s) : this.aba === 'diario' ? diario(s, this.secao) : this.aba === 'corridas' ? `${this.recado ? `<p class="recado-c">${this.recado}</p>` : ''}${lista(this.co.estante, this.filtro, this.armada, m => this.co.situacao(m), this.cheio)}` : this.aba === 'extrato' ? this.extrato(e) : this.titulos(n.nivel);
+    const n = nivelDe(e.xp), corpo = this.aba === 'ficha' ? this.ficha(s) : this.aba === 'diario' ? diario(s, this.secao) : this.aba === 'corridas' ? `${this.recado ? `<p class="recado-c">${this.recado}</p>` : ''}${this.filtro === 'duelos' ? duelos(this.co.recebidas, this.co.estante, m => this.nome(m.skin), this.armada) : lista(this.co.estante, this.filtro, this.armada, m => this.co.situacao(m), this.cheio)}` : this.aba === 'extrato' ? this.extrato(e) : this.titulos(n.nivel);
     return `<div class="agenda aluno"><section class="cracha"><header><button data-a="home">Menu</button><h2>Meu Caderno</h2></header>
       <div class="retrato"><canvas data-mini="${JSON.stringify(s.skin).replace(/"/g, '&quot;')}" width="220" height="230"></canvas><svg class="fita-c" viewBox="0 0 70 24" aria-hidden="true"><path d="M3 5L66 2L68 19L5 22z" fill="#f3e2a0" stroke="#d9c26a" stroke-width="1.5" opacity=".9"/></svg><span class="nota-n" aria-label="Nível ${n.nivel}">${n.nivel}</span></div>
       <b class="quem-e">${this.nome(s.skin)}</b><em class="tit">${n.titulo}</em>
