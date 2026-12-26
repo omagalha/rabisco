@@ -166,25 +166,33 @@ export class Game {
   private som(s: State, pousou: boolean) {
     const p = this.p;
     if (s === 'slide' || s === 'roll') this.voz.mover(s); else if (s === 'climb') this.voz.mover(p.move === 'wallrun' ? 'wall_run' : 'wall_climb');
-    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap' || (p.move === 'grampo' && !p.pega) || p.move === 'tictac') return; if (p.vy > 0) { if (p.trick) this.voz.mortal(); else this.voz.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
+    else if (s === 'air') { if (p.move === 'mola' || p.move === 'longleap' || (p.move === 'grampo' && !p.pega) || p.move === 'tictac') return; if (p.move === 'descida') { this.voz.ponta(this.embalo(620)); return; } if (p.vy > 0) { if (p.trick) this.voz.mortal(); else this.voz.pulo(p.move === 'wallrun'); } } // sair andando da beirada não é pulo
     else if (pousou && s !== 'stumble' && p.move !== 'longleap') this.voz.pouso(p.impact);
   }
   // ——— Laboratório 2.0 ———
-  private soltou = ''; private chiado = 0;
+  private soltou = ''; private chiado = 0; private tocou = 0; private raspou = 0; private soltouPe = false; // tocou: em qual apoio o som do pé já saiu; raspou: em qual os pés já cederam
+  private embalo(teto = 330) { return Math.min(1, Math.max(0, this.p.speed - 335) / teto); }
+  // Quanto ele desliza no papel agora, de 0 a 1 (no Flow Máximo, a descida chega perto de 1.000), para o laço de grafite; nulo = não está deslizando
+  noPapel() { const p = this.p; return !this.demo && !this.over && p.floor.desce && (p.st === 'descida' || (p.st === 'prep' && p.emb)) ? this.embalo(620) : null; }
+  // O pé encosta no desenho uns 25 ms antes de o corpo assentar: o som sai nesse instante. E, quando os pés cedem de verdade, vem a raspada
+  private pes() {
+    const p = this.p, q = p.tt; if (!q) { this.tocou = this.raspou = 0; return; } if (q.cai) return;
+    if (p.st === 'quica' && q.t - p.t <= .025 && this.tocou !== q.n) { this.tocou = q.n; this.voz.apoio(q.n); } else if (p.st === 'apoio' && p.t > .3 && this.raspou !== q.n) { this.raspou = q.n; this.voz.escorrega(); }
+  }
   private grampo(m: 'agarrou' | 'soltou' | 'cedo' | 'volta') {
     if (m === 'agarrou') { this.soltou = 'esperou'; if (!this.demo) this.voz.grampo(); this.shake = Math.max(this.shake, 3); this.impY -= 120; this.kick -= .05; this.tatil = [12]; const b = this.p.bal!; for (let i = 0; i < 9; i++) this.emit(b.x + 14 - 28 * Math.random(), b.y, 160 * (Math.random() - .3), 60 * Math.random(), 1 + 1.8 * Math.random(), .4, THEMES[this.pageAt(b.x)].ink); }
     else if (m === 'volta') { if (this.lentoT > .5) { this.lentoT = Math.min(this.lentoT, 9); this.pop('espera voltar', false, true); } }
-    else { this.soltou = m; if (!this.demo) this.voz.solta(); if (m === 'soltou') { this.burst(6, 160); this.fx(FX.arco, -30, 70, 140, .45, this.cor, -.7); } }
+    else { this.soltou = m; if (!this.demo) this.voz.solta(m === 'soltou'); if (m === 'soltou') { this.burst(6, 160); this.fx(FX.arco, -30, 70, 140, .45, this.cor, -.7); } }
   }
   private tictac(m: 'apoio' | 'empurrou' | 'saiu' | 'perdeu', nota: number) {
     const p = this.p, q = p.tt; if (!q) return; const l = q.lado * (m === 'empurrou' ? -1 : 1), x = p.x + 13 * l, t = THEMES[this.pageAt(p.x)];
-    if (m === 'apoio') { if (!this.demo) this.voz.apoio(q.n); this.impX += 46 * l; this.shake = Math.max(this.shake, 1.6); for (let i = 0; i < 6; i++) this.emit(x, p.y + 4 + 22 * Math.random(), -l * (30 + 90 * Math.random()), 70 * (Math.random() - .4), 1 + 1.8 * Math.random(), .3 + .2 * Math.random(), i % 3 ? t.soft : t.ink); this.tatil = [8]; }
-    else if (m === 'perdeu') { if (!this.demo) this.voz.rasga(); this.shake = 5; }
-    else { if (!this.demo) this.voz.empurra(q.n, nota === 3); const n = 4 + 3 * nota; for (let i = 0; i < n; i++) this.emit(x, p.y + 6 + 18 * Math.random(), -l * (60 + 190 * Math.random()), -40 + 170 * Math.random(), 1.2 + 2.2 * Math.random(), .3 + .25 * Math.random(), i % 2 && nota === 3 ? this.cor : t.ink); if (nota === 3) this.fx(FX.vel, 0, 40, 96, .28, this.cor, -l * 1.2, .6); this.impY += 70; if (m === 'saiu') { this.impY += 120; this.kick -= .06; this.fx(FX.arco, -20, 60, 140, .45, this.cor, -.5); } }
+    if (m === 'apoio') { if (!this.demo && this.tocou !== q.n) { this.tocou = q.n; this.voz.apoio(q.n); } this.impX += 46 * l; this.shake = Math.max(this.shake, 1.6); for (let i = 0; i < 6; i++) this.emit(x, p.y + 4 + 22 * Math.random(), -l * (30 + 90 * Math.random()), 70 * (Math.random() - .4), 1 + 1.8 * Math.random(), .3 + .2 * Math.random(), i % 3 ? t.soft : t.ink); this.tatil = [8]; }
+    else if (m === 'perdeu') { if (!this.demo && this.raspou !== q.n) this.voz.escorrega(); this.soltouPe = true; this.shake = 5; }
+    else { if (!this.demo) { this.voz.firmou(); this.voz.empurra(q.n, nota === 3); } const n = 4 + 3 * nota; for (let i = 0; i < n; i++) this.emit(x, p.y + 6 + 18 * Math.random(), -l * (60 + 190 * Math.random()), -40 + 170 * Math.random(), 1.2 + 2.2 * Math.random(), .3 + .25 * Math.random(), i % 2 && nota === 3 ? this.cor : t.ink); if (nota === 3) this.fx(FX.vel, 0, 40, 96, .28, this.cor, -l * 1.2, .6); this.impY += 70; if (m === 'saiu') { this.impY += 120; this.kick -= .06; this.fx(FX.arco, -20, 60, 140, .45, this.cor, -.5); } }
   }
   // Grafite que levanta atrás dos pés na descida, mais alto quanto mais rápido
   private raspa(dt: number) {
-    const p = this.p, f = Math.min(1, Math.max(0, p.speed - 335) / 330); this.chiado -= dt; if (this.chiado <= 0) { this.chiado = .11; if (!this.demo) this.voz.raspa(f); }
+    const p = this.p, f = this.embalo(); this.chiado -= dt; if (this.chiado <= 0) { this.chiado = .11; if (!this.demo) this.voz.raspa(f); }
     if (Math.random() < dt * (40 + 70 * f)) this.emit(p.x - 18 - 12 * Math.random(), p.y + 4, p.speed * .25 - 120 * Math.random(), (90 + 190 * f) * (.4 + .6 * Math.random()), 1.2 + 2.6 * Math.random(), .3 + .3 * Math.random(), Math.random() < .3 ? this.cor : THEMES[this.pageAt(p.x)].ink);
   }
   // ——— Supercorrida ———
@@ -238,6 +246,7 @@ export class Game {
     if (s === 'air' && this.p.move === 'mola') { if (!this.demo) this.voz.mola(); this.kick = -.16; this.burst(10, 260); this.fx(FX.arco, -20, 40, 130, .4, this.cor, -1.2); } else if (s === 'air' && this.p.move === 'dobra') { if (!this.demo) this.voz.dobra(); this.kick = -.2; }
     if (s === 'salva') { if (!this.demo) this.voz.mover('wall_run'); this.burst(8, 160); return; }
     if (s === 'hang') { this.agarrou = this.errors; this.subindo = true; this.ato({ t: 'agarrou' }); this.shake = 5; this.impX += 150; this.era.miss(false, true); if (!this.demo) this.voz.batida('parede'); this.burst(10, 120); if (!this.era.doomed) { this.pop('agarrou!', false, true); const q = this.pops[this.pops.length - 1]; q.x -= 150; q.y += 10; } return; }
+    if (s === 'wall' && this.soltouPe) { this.soltouPe = false; if (!this.demo) this.voz.pouso(560); } // escorregou da folha: a batida é a dos pés no chão, na hora em que chegam
     const novo = this.p.landed !== this.lands;
     if (!this.demo) this.som(s, novo);
     if (this.p.landed !== this.lands) { this.lands = this.p.landed; if (s === 'roll') this.impY -= 190; else if (this.p.impact > 650) this.impY -= 260; this.poeira(this.p.impact); if (this.p.impact > 650) this.tatil = [16]; }
@@ -263,7 +272,7 @@ export class Game {
   troca(cor: string) { for (let i = 0; i < 16; i++) { const a = i * .39; this.emit(this.p.x, this.p.y + 55, this.p.speed * .9 + Math.cos(a) * 190, Math.sin(a) * 190 + 60, 1.4 + 2.4 * Math.random(), .45, cor); } }
   private error(why: Causa, cedo: boolean) {
     this.ato(why === 'buraco' ? { t: 'escorregou' } : { t: 'colisao', causa: why });
-    if (!this.demo) { if (why !== 'buraco' && why !== 'beirada') this.voz.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) this.voz.perdeu(); }
+    if (!this.demo) { if (why !== 'buraco' && why !== 'beirada' && why !== 'apoio') this.voz.batida(why === 'duro' ? 'queda' : why === 'parede' ? 'parede' : 'obstaculo'); if (this.combo > 1) this.voz.perdeu(); }
     if (why !== 'buraco' && why !== 'beirada') { const b = why === 'duro' ? 14 : why === 'canela' ? 30 : 74, f = why === 'duro' ? 0 : why === 'parede' ? -4 : 20; this.fx(FX.ret, f - 20, b, 150, .5, '', 0, .55); this.fx(FX.risco, f, b, 120, .5); }
     this.ono(ONO_ERRO[why], true, true); this.flow.fail(); this.errors++; this.seguidos = 0; const [txt, dica] = ERROS[why], [a, b] = cedo ? ['cedo demais', ''] : [dica, ''];
     if (why === 'beirada') return; this.pop(txt, false, true, a || b); if (why === 'parede') { const q = this.pops[this.pops.length - 1]; q.x -= 88; q.y += 34; } if (why === 'buraco') { this.cedo = cedo; if (this.travessia) { const q = this.pops[this.pops.length - 1]; q.s = this.faltou.toLowerCase() + '!'; q.sub = ''; } return; } 
@@ -309,7 +318,7 @@ export class Game {
     const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) this.voz.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
     if (!this.over) { this.ambiente(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
-    if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90); if (p.st === 'descida' && !this.over) this.raspa(dt);
+    if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90); if (p.st === 'descida' && !this.over) this.raspa(dt); if (!this.demo && !this.over) this.pes();
     this.pulso += dt; this.espetaculo += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;
     if (!this.over && this.era.on && this.era.fase === 3) { this.pulsa -= dt; if (this.pulsa <= 0) { this.pulsa = this.era.modo === 'arma' ? .46 : .62; if (!this.demo) this.voz.coracao(this.era.modo === 'arma' ? 1 : .7); } } else this.pulsa = 0;

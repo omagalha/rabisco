@@ -112,7 +112,7 @@ O que apareceu jogando e medindo, e o que mudou:
 
 ## 9. Sons provisórios
 
-Feitos por código, como os das etapas 23 a 25: apoio e empurrão entre paredes, virada, acerto e final dos Cadernos 6 e 7.
+Os das três manobras chegaram na v0.26.1 (docs/sons-v4.md). Continuam por código: virada, acerto e final dos Cadernos 6 e 7.
 
 ## Depois de publicar: a estante
 

@@ -15,6 +15,9 @@ const MIX = {
   mola_comprime: [.32, .1], mola_solta_01: [.4, .1], mola_solta_02: [.42, .1], pagina_dobra_01: [.52, .15], pagina_dobra_02: [.66, .15], regua_desliza: [.32, .1], regua_para: [.55, .1], lapis_rola: [.5, 0],
   impacto_tecnico: [.46, .08], impacto_gibi_01: [.4, .08], impacto_gibi_02: [.39, .08], impacto_gibi_03: [.38, .08], virada_prancha: [.33, .15], virada_quadro: [.44, .15], fim_prancha: [.5, 1], fim_gibi: [.8, 1],
   virada_dobra: [.42, .15], impacto_dobra: [.4, .08], fim_dobras: [.6, 1], virada_rasgo: [.46, .15], impacto_rasgo: [.4, .08], fim_rasgada: [.7, 1],
+  // Pacote V4: Salto entre Paredes, grampo e descida (docs/sons-v4.md)
+  tictac_apoio_01: [.5, .06], tictac_apoio_02: [.55, .06], tictac_impulso_01: [.44, .06], tictac_impulso_02: [.37, .06], tictac_escorrega: [.4, .2],
+  grampo_agarra_01: [.42, .15], grampo_agarra_02: [.42, .15], grampo_solta_01: [.34, .15], grampo_solta_02: [.35, .15], descida_impulso: [.5, .2], descida_grafite_loop: [.34, 0],
   // História (etapa 24): gravações por fazer, com som provisório por código. Lista em docs/etapa-24-roteiro-e-sons.md
   pencil_creation: [.5, .2], rabisco_awakening: [.6, .5], drawer_presence: [.6, .5], eraser_reveal: [.8, .5], dialogue_ink: [.3, .04], mystery_discovery: [.5, .4], chapter_reveal: [.6, .5], story_transition: [.5, .3],
 } satisfies Record<string, [number, number]>;
@@ -25,8 +28,13 @@ const PONTAS: Partial<Record<Som, [number, number]>> = {
   mola_comprime: [0, .014], mola_solta_01: [0, .03], mola_solta_02: [0, .03], pagina_dobra_01: [.075, .01], pagina_dobra_02: [.1, .01], regua_desliza: [0, .035], regua_para: [0, .01],
   impacto_tecnico: [0, .01], impacto_gibi_01: [0, .012], impacto_gibi_02: [0, .02], impacto_gibi_03: [0, .02], virada_prancha: [0, .01], virada_quadro: [0, .02], fim_prancha: [0, .05], fim_gibi: [0, .01],
 };
+// Pacote V4. O escorregão acaba cortado no arquivo: some em 30 ms de relógio (24 ms de gravação, porque toca a 0,8 da velocidade)
+const ESCORREGA = .8, SOME = .03;
+Object.assign(PONTAS, { tictac_apoio_01: [0, .005], tictac_apoio_02: [0, .005], tictac_impulso_01: [0, .005], tictac_impulso_02: [0, .005], tictac_escorrega: [0, SOME * ESCORREGA], grampo_agarra_01: [0, .005], grampo_agarra_02: [0, .005], grampo_solta_01: [0, .012], grampo_solta_02: [0, .008], descida_impulso: [0, .01] });
 const EMENDA = .02; // o laço do lápis: o fim se mistura ao começo. O lápis bate a cada 75,5 ms e o arquivo tem 850: tirando 20, cada volta dá 11 batidas exatas e o ritmo não tropeça
 // Só baixam para quem vai usar. 1 = Caderno 2, 2 = Caderno 3, 0 = os dois (modo sem fim e laboratório)
+const PAREDE = ['tictac_apoio_01', 'tictac_apoio_02', 'tictac_impulso_01', 'tictac_impulso_02', 'tictac_escorrega'] as const, GRAMPO = ['grampo_agarra_01', 'grampo_agarra_02', 'grampo_solta_01', 'grampo_solta_02'] as const, DESCIDA = ['descida_impulso', 'descida_grafite_loop'] as const;
+const MANOBRAS: readonly Som[] = [...PAREDE, ...GRAMPO, ...DESCIDA], PECAS: readonly Som[] = ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'lapis_rola', 'regua_desliza', 'regua_para']; // os Cadernos 6 e 7 também têm mola, régua e lápis
 const PACOTES: readonly (readonly Som[])[] = [[], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'impacto_tecnico', 'virada_prancha', 'fim_prancha'], ['lapis_rola', 'regua_desliza', 'regua_para', 'impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03', 'virada_quadro', 'fim_gibi'],
   ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'lapis_rola', 'regua_desliza', 'regua_para'], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'lapis_rola', 'regua_desliza', 'regua_para']];
 // Efeitos próprios dos Cadernos 4 e 5: hoje nascem por código (veja sfx.pagina, perfeito e conclusao). Chegou o arquivo? Escreva o nome em MUNDOS_PRONTOS e ele toca no lugar
@@ -42,12 +50,13 @@ const buf = new Map<Som, AudioBuffer>(), ultimo = new Map<Som, number>(), VOZES 
 // Baixa e decodifica uma vez só, ainda no carregamento. Se algo falhar, o jogo segue sem aquele som.
 const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
 export function carregar() {
-  const novos = new Set([...PACOTES.flat(), ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
+  const novos = new Set([...PACOTES.flat(), ...MANOBRAS, ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
 }
-export function trazer(mundo: 0 | 1 | 2 | 3 | 4 | 5 | 6) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo] ?? [], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazer(mundo: 0 | 1 | 2 | 3 | 4 | 5 | 6) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo] ?? [...PECAS, ...MANOBRAS], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazManobras() { baixa(MANOBRAS); } // laboratório: os Cadernos 6 e 7 já pedem as delas em trazer
 export function trazHistoria() { baixa(HISTORIA_PRONTOS); }
 function baixa(l: readonly Som[]) {
-  const nomes = l.filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
+  const nomes = [...new Set(l)].filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
   for (const n of nomes) { pedidos.add(n); void fetch(`sfx/${n}.wav`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
     .then(b => new Promise<AudioBuffer>((ok, no) => { void dec.decodeAudioData(b, ok, no); })).then(b => { apara(n, b); buf.set(n, b); })
     .catch(e => { pedidos.delete(n); if (/[?&](dev|test)/.test(location.search)) console.warn('som não carregou:', n, e); }); }
@@ -86,9 +95,15 @@ function tocar(n: Som, ganho = 1, tom = 1, espera = 0): Voz | null {
 }
 // Variações do mesmo som em rodízio: nunca a mesma duas vezes seguidas. Devolve falso se nenhuma carregou, e aí quem chamou usa o som feito por código
 const vez = new Map<Som, number>();
-function varia(l: readonly Som[], ganho = 1, tom = 1) { const q = l.filter(n => buf.has(n)); if (!q.length) return false; const i = (vez.get(l[0]) ?? Math.floor(Math.random() * q.length)) + 1; vez.set(l[0], i); tocar(q[i % q.length], ganho, tom); return true; }
+function roda(l: readonly Som[], ganho: number, tom: number): Voz | null | false { const q = l.filter(n => buf.has(n)); if (!q.length) return false; const i = (vez.get(l[0]) ?? Math.floor(Math.random() * q.length)) + 1; vez.set(l[0], i); return tocar(q[i % q.length], ganho, tom); }
+function varia(l: readonly Som[], ganho = 1, tom = 1) { return roda(l, ganho, tom) !== false; }
 function solta(v: Voz | null, d: number) { if (!v || !ac) return; const t = ac.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + d); try { v.s.stop(t + d + .02); } catch { /* já terminou */ } }
 
+// Uma voz só para as três manobras: o som que chega encerra o anterior em 30 ms, e eles nunca se empilham
+let manobra: Voz | null = null, escorrendo = false;
+function faz(l: readonly Som[], ganho = 1, tom = 1) { const v = roda(l, ganho, tom); if (v === false) return false; if (v) { solta(manobra, SOME); manobra = v; escorrendo = false; const s = v.s, fim = s.onended; s.onended = e => { fim?.call(s, e); if (manobra === v) { manobra = null; escorrendo = false; } }; } return true; }
+let papel: Voz | null = null; // o laço do grafite na descida
+const quase = (k: number) => 1 + k * (Math.random() * 2 - 1);
 let passo = 0, chaoT = -9, fim: Voz | null = null, laco: Voz | null = null, lapis: Voz | null = null, dono: unknown = null, rolaT = -9, final_: Voz | null = null;
 const GIBI = ['impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03'] as const, SOLTA = ['mola_solta_01', 'mola_solta_02'] as const, DOBRA = ['pagina_dobra_01', 'pagina_dobra_02'] as const;
 const PASSOS = ['footstep_01', 'footstep_02', 'footstep_03'] as const, FLOW = ['flow_ritmo', 'flow_impulso', 'flow_ativo', 'flow_max'] as const;
@@ -148,10 +163,17 @@ export const sfx = {
   dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
   rasga: () => { chiado(2600 + 1800 * Math.random(), 900 + 600 * Math.random(), .09, .16); },
   regua: (dura: number) => { if (varia(['regua_desliza'], 1, Math.max(.8, Math.min(1.1, .32 / dura)))) return; chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
-  // Tic-tac: dois toques alternados, que sobem de tom a cada apoio
-  apoio: (n: number) => { chaoT = agora(); tocar(n % 2 ? 'footstep_01' : 'footstep_02', 1, .84 + .05 * Math.min(6, n)); grave(150 + 22 * n, 70, .07, .2); }, empurra: (n: number, bem: boolean) => { chiado(900 + 160 * n, 2600 + 260 * n, .12, bem ? .2 : .12); grave(120 + 20 * n, 240 + 34 * n, .09, bem ? .22 : .14); },
-  // Grampo e descida: provisórios, feitos com amostras que já existem, até os sons do Muse chegarem
-  grampo: () => { if (!varia(['regua_para'], .8)) sfx.mover('wall_climb'); }, solta: () => { sfx.pulo(true); }, raspa: (f: number) => { tocar('eraser_rub', .1 + .16 * f); },
+  // Salto entre Paredes: dois toques alternados, que sobem um pouco de tom a cada apoio. Sem o arquivo, cada um tem o som por código de antes
+  apoio: (n: number) => { chaoT = agora(); if (faz(['tictac_apoio_01', 'tictac_apoio_02'], 1, (.97 + .02 * Math.min(6, n)) * quase(.012))) return; tocar(n % 2 ? 'footstep_01' : 'footstep_02', 1, .84 + .05 * Math.min(6, n)); grave(150 + 22 * n, 70, .07, .2); }, empurra: (n: number, bem: boolean) => { if (faz(['tictac_impulso_01', 'tictac_impulso_02'], bem ? 1.1 : .8, (.97 + .02 * Math.min(6, n)) * quase(.012))) return; chiado(900 + 160 * n, 2600 + 260 * n, .12, bem ? .2 : .12); grave(120 + 20 * n, 240 + 34 * n, .09, bem ? .22 : .14); },
+  // Os pés cedem: a raspada acompanha a escorregada e se cala em 30 ms quando ele empurra a tempo
+  escorrega: () => { if (faz(['tictac_escorrega'], 1, ESCORREGA)) { escorrendo = !!manobra; return; } chiado(3000, 1200, .3, .12); },
+  firmou: () => { if (escorrendo) solta(manobra, SOME); escorrendo = false; },
+  // Grampo e descida
+  grampo: () => { if (faz(['grampo_agarra_01', 'grampo_agarra_02'], 1, quase(.02))) return; if (!varia(['regua_para'], .8)) sfx.mover('wall_climb'); },
+  solta: (bem: boolean) => { if (!faz(['grampo_solta_01', 'grampo_solta_02'], bem ? 1 : .7, quase(.02) * (bem ? 1 : .94))) sfx.pulo(true); },
+  ponta: (f: number) => { if (!faz(['descida_impulso'], .8 + .3 * f, .95 + .1 * f)) sfx.pulo(false); },
+  raspa: (f: number) => { if (!buf.has('descida_grafite_loop')) tocar('eraser_rub', .1 + .16 * f); }, // só sem o arquivo do laço
+
   reguaPara: () => { varia(['regua_para']); },
   perto: () => { tocar('eraser_near'); },
   apagado: () => { fim = tocar('player_erased'); },
@@ -164,7 +186,7 @@ export const sfx = {
     if (mundo === 6) { final_ = null; if (!calmo) { chiado(300, 1200, 1.4, .3, .1); chiado(1200, 380, 1.3, .22, 1.1); } for (const [i, f] of [196, 294, 392, 494, 587].entries()) grave(f, f, 1.1, .09, (calmo ? 0 : 2.3) + i * .15); return; } // vento, e um acorde aberto
      final_ = mundo === 1 ? tocar('fim_prancha', 1, 1, calmo ? 0 : .79) : mundo === 2 ? tocar('fim_gibi', 1, 1, calmo ? 0 : .42) : null; },
   calaConclusao: () => { solta(final_, .08); final_ = null; },
-  recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
+  recomeca: () => { solta(manobra, SOME); solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando
   vitoria: () => { tocar('victory'); },
   carimbo: () => { tocar('ui_confirm', 1.5, .78); tocar('land_soft', .7, .8); }, // desafio feito: batida de carimbo, com os sons que já existem
   // Subiu de nível: o lápis risca, o carimbo bate e três notas sobem
@@ -201,8 +223,15 @@ export function rolar(qual: unknown | null, perto = 0) {
   }
   lapis.g.gain.setTargetAtTime(MIX.lapis_rola[0] * (.08 + .92 * perto ** 1.6), ac.currentTime, .05); lapis.s.playbackRate.value = .94 + .12 * perto;
 }
-export function silencia() { perseguir(-1); rolar(null); } // pausa: os laços param na hora, sem esperar o próximo quadro
-function corta() { dono = null; for (const v of [laco, fim, lapis, final_]) if (v) { try { v.s.stop(); } catch { /* já terminou */ } } laco = fim = lapis = final_ = null; }
+// Descida de papel: um laço de grafite que fica mais forte e mais agudo com a velocidade (0 = devagar, 1 = no limite). Chamado a cada quadro; nulo = parar
+export function deslizar(f: number | null) {
+  if (f === null || !ac || ac.state !== 'running' || !vol.efeitos) { if (papel) { solta(papel, .07); papel = null; } return; }
+  const t = ac.currentTime, tom = .84 + .38 * f, g0 = MIX.descida_grafite_loop[0] * (.34 + .66 * f ** 1.3);
+  if (!papel) { const b = buf.get('descida_grafite_loop'); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = tom; g.gain.value = 0; s.connect(g).connect(bus); s.start(0, Math.random() * b.duration); s.onended = () => g.disconnect(); papel = { s, g }; }
+  papel.g.gain.setTargetAtTime(g0, t, .035); papel.s.playbackRate.setTargetAtTime(tom, t, .06);
+}
+export function silencia() { perseguir(-1); rolar(null); deslizar(null); solta(manobra, SOME); } // pausa: os laços param na hora, sem esperar o próximo quadro
+function corta() { dono = null; for (const v of [laco, fim, lapis, final_, papel, manobra]) if (v) { try { v.s.stop(); } catch { /* já terminou */ } } laco = fim = lapis = final_ = papel = manobra = null; escorrendo = false; }
 
 // ——— Trilha ———
 function env(v: number, t: number, d: number) { const g = ac!.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); g.connect(mus); return g; }
