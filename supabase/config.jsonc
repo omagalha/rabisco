@@ -26,8 +26,8 @@
       "otp_length": 6,
       "otp_expiry": 600,
       "template": {
-        "magic_link": { "subject": "Seu código do Rabisco", "content_path": "./supabase/emails/codigo.html" },
-        "confirmation": { "subject": "Seu código do Rabisco", "content_path": "./supabase/emails/codigo.html" }
+        "magic_link": { "subject": "Seu código do RABISCO", "content_path": "./supabase/emails/codigo.html" },
+        "confirmation": { "subject": "Seu código do RABISCO", "content_path": "./supabase/emails/codigo.html" }
       }
     }
   }

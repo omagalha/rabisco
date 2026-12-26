@@ -80,13 +80,11 @@ A primeira subida é sempre escolha do jogador, slot por slot, com cópia guarda
 - Antes disso, decidir: um jogo salvo pertence a uma conta só? Se outra pessoa entrar no mesmo aparelho, o jogo do primeiro não pode subir para ela.
 
 ## Configuração manual (Thales)
-**1. E-mail.** O Supabase grátis só manda e-mails para quem é membro da organização, e poucos por hora. Para qualquer outra pessoa receber o código é preciso ligar um serviço de envio (SMTP), como Brevo ou Resend, que têm plano grátis. A Resend pede um domínio próprio.
-   1. Crie a conta no serviço e pegue servidor, porta, usuário e senha de SMTP.
-   2. No painel do Supabase, projeto **rabisco-dev**: Authentication → Emails → SMTP Settings → Enable custom SMTP. A senha vai só ali: nunca no chat, no GitHub ou na Vercel.
-   3. Em Authentication → Emails → Templates, abra **Magic link** e **Confirm sign up**, e cole nos dois o conteúdo de `supabase/emails/codigo.html`. Assunto: `Seu código do RABISCO`.
-   4. Em Authentication → Providers → Email, deixe o código valendo 600 segundos, com 6 números.
+**1. E-mail.** O SMTP do Brevo foi ligado no `rabisco-dev` em 26/12/2026 (remetente RABISCO). O registro do servidor mostra o limite subindo de 2 para 30 e-mails por hora. A senha mora só no painel do Supabase. Falta, no projeto **rabisco-dev**:
+   1. Authentication → Emails → Templates: em **Magic link** e em **Confirm sign up**, assunto `Seu código do RABISCO` e, no corpo, o conteúdo de `supabase/emails/codigo.html`.
+   2. Authentication → Sign In / Providers → Email: código valendo 600 segundos, com 6 números.
 
-   *Para testar antes disso, só com o e-mail da sua conta do Supabase:* chega um link em inglês. **Não toque nele.** Segure, copie o endereço e cole no lugar do código.
+   O Claude não grava isso pelo conector: o Supabase só aceita pelo painel ou com um token de acesso da conta inteira, que alcançaria outros projetos.
 
 **2. Antes da produção (com autorização):** criar o `rabisco-prod`, aplicar a mesma migração, ligar SMTP e CAPTCHA, escrever a política de privacidade e só então pôr as variáveis na Produção da Vercel.
 

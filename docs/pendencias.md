@@ -7,7 +7,7 @@ Atualizado em 26/12/2026, com a v0.27.1 em produção. Nada daqui começa sem au
 - **Ano-Novo:** o evento começa sozinho à 0h de 30/12 e termina à 0h de 7/1. Vale olhar o menu nesses dois dias.
 
 ## Prioridade 2: decisões do Thales
-- **Contas (v0.28.0, em prévia):** ligar um serviço de envio de e-mail e colar os modelos (passo a passo em `docs/etapa-28-contas.md`). Decidir se um jogo salvo pertence a uma conta só, antes da v0.28.1.
+- **Contas (v0.28.0, em prévia):** colar os modelos de e-mail no painel do Supabase e testar o código no iPhone; o SMTP já está ligado (passo a passo em `docs/etapa-28-contas.md`). Decidir se um jogo salvo pertence a uma conta só, antes da v0.28.1.
 - **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 3 das pistas.
 - **Chapéu do Natal** (`chifres-rena`): o item depende do evento de Natal, que está desligado. Hoje ninguém consegue ganhá-lo. Ligar o Natal em 2027 ou dar outro caminho?
 - **21 sons ainda são feitos por código**, à espera de arquivo: 7 da Supercorrida, 6 dos Cadernos 4 e 5 e 8 da história. A lista está no alto de `src/audio.ts`.
