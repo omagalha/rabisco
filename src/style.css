@@ -310,7 +310,7 @@ footer{display:flex;gap:calc(12px*var(--u));align-items:center;justify-content:f
 .tela:not(.quieta) .m2{animation:desdobra .34s cubic-bezier(.2,.8,.3,1)}.tela:not(.quieta) .m3{animation:quadro .3s cubic-bezier(.2,.8,.3,1)}
 @keyframes desdobra{from{transform:perspective(1400px) rotateX(38deg) scaleY(.6);opacity:.2}}@keyframes quadro{from{clip-path:polygon(38% 30%,64% 22%,60% 74%,34% 70%)}to{clip-path:polygon(-5% -5%,105% -5%,105% 105%,-5% 105%)}}
 .folhas{position:absolute;left:50%;bottom:calc(6px*var(--u) + var(--sb));translate:-50%;display:flex;align-items:center;gap:12px}.folhas button{min-width:44px}
-.estante .folhas{left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);translate:none;top:43%;bottom:auto;justify-content:space-between;pointer-events:none}.estante .folhas button{pointer-events:auto;min-height:calc(74px*var(--u))}.estante .folhas button:disabled{visibility:hidden}.estante .folhas span{display:none}.estante:has(.folhas) .cadernos{margin-inline:52px}
+.estante .folhas{left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);translate:none;top:auto;bottom:calc(12px*var(--u) + var(--sb));justify-content:space-between;pointer-events:none}.estante .folhas button{pointer-events:auto;min-height:calc(74px*var(--u));padding:0;font:400 calc(40px*var(--u))/1 'Caveat Brush',cursive}.estante .folhas button:disabled{visibility:hidden}.estante .folhas span{display:none}.estante:has(.folhas) .cadernos{margin-inline:52px}
 
 /* Resultado da campanha */
 .qual{display:block}.fim h2{font-size:calc(58px*var(--u))}

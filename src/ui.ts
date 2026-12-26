@@ -109,7 +109,7 @@ export class UI {
     if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('home'); this.vitrine.skin = { ...(active()?.skin ?? PADRAO) }; this.show('vitrine'); this.vitrine.entra(modo, undefined, id); this.render();
   }
   // Passar o dedo de lado vira a página do álbum ou o mês do calendário
-  arrasta(d: number) { if (this.screen === 'desafios') { this.agenda!.passa(d); return; } if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
+  arrasta(d: number) { if (this.screen === 'mundos') { const n = this.prateleira + d; if (n >= 0 && n < Math.ceil(MUNDOS.length / POR_PRATELEIRA)) this.act('prateleira', String(d)); return; } if (this.screen === 'desafios') { this.agenda!.passa(d); return; } if (this.screen === 'album' && !this.album!.temDetalhe) this.album!.passa(d); }
   atualiza() { if (this.screen === 'home' || this.screen === 'mundos') this.render(); } // o caderno atual terminou de chegar
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai

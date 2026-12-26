@@ -113,3 +113,9 @@ O que apareceu jogando e medindo, e o que mudou:
 ## 9. Sons provisórios
 
 Feitos por código, como os das etapas 23 a 25: apoio e empurrão entre paredes, virada, acerto e final dos Cadernos 6 e 7.
+
+## Depois de publicar: a estante
+
+Na primeira prévia, o botão flutuante da Vercel (só existe em prévias) cobria a seta que leva aos cadernos 5, 6 e 7, que era o único caminho até eles.
+A estante agora também passa arrastando o dedo, com o mesmo gesto do Álbum, e as setas desceram para o canto de baixo.
+Testado com toques de verdade em 844×390, 667×375, 568×320 e com o celular em pé: 36 de 36 verificações.
