@@ -119,3 +119,9 @@ Hoje são feitos por código ou reaproveitados. Chegou o arquivo? Ponha em `publ
 - Os sons próprios dos dois cadernos são provisórios.
 - As dez fases têm uma pista cada, sempre igual, como as anteriores.
 - Conseguir "Atravesse no impulso máximo" pede por volta de 5,5 gestos por segundo.
+
+## Atualização da v0.26
+
+- Um caderno pode ter dez fases: use `dez('caderno-N')` em `MUNDOS`. O mapa ganha uma segunda folha; as posições dela ficam em `LUGARES_B` e os desenhos em `vb` (src/desenhos.ts).
+- A estante mostra quatro cadernos por prateleira (`POR_PRATELEIRA`, src/ui.ts).
+- `estilo` vai até 6. Ao criar outro, acrescente a cor do farelo em `FARELO` (src/game.ts), a tira dos bilhetes em `bilhete` (src/render.ts), os sons em src/audio.ts e a família do papel em `trama` (src/render.ts).
