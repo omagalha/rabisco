@@ -17,7 +17,7 @@ export const FASE_09: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'cinco-rolamentos', nome: '6 rolamentos', condicoes: [{ tipo: 'rolamentos', min: 6 }] },
+    { id: 'cinco-rolamentos', nome: '6 rolamentos', condicoes: [{ tipo: 'manobra', manobra: 'roll', min: 6 }] },
     { id: 'voo-limpo', nome: 'Atravesse sem se pendurar', condicoes: [{ tipo: 'travessias', min: 1 }] },
     { id: 'sem-erros', nome: 'Chegue ao fim sem errar', condicoes: [{ tipo: 'sem-erros' }] },
   ],

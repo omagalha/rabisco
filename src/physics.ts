@@ -82,7 +82,7 @@ export class Player {
     if (this.naPista && this.st !== 'air' && this.st !== 'fall' && this.st !== 'salva' && this.st !== 'hang' && this.st !== 'climb') { if (d === 'up') this.arranca(); return; } // correndo para o vão, para baixo não faz nada: pode ser só o dedo voltando
     if (this.st === 'balanco') { if (d === 'up') this.solta(); return; }
     if (this.st === 'apoio') { if (d === 'up') this.empurra(this.t); return; }
-    if (this.st === 'quica') { const q = this.tt!; if (d === 'up' && !q.cai && q.pede < 0) { const falta = (q.alvo - this.x) / (q.vx || 1); if (falta < -W.otimo[0]) q.pede = Math.max(.001, falta); } return; }
+    if (this.st === 'quica') { const q = this.tt!; if (d === 'up' && !q.cai && q.pede < 0) { const falta = (q.alvo - this.x) / (q.vx || 1); if (falta < -W.otimo[0] || this.t > .1) q.pede = Math.max(.001, falta); } return; }
     if (this.st === 'fall' && this.chance && d === 'up') { this.chance = false; this.from = { x: this.x, y: this.y }; this.set('salva', .26); return; } // uma única tentativa
     if (this.st === 'fall' || this.st === 'caught') return; if (this.st === 'salva') { if (d === 'up') { this.buf = d; this.bufT = B.parede; } return; }
     if (this.st === 'hang') { if (d === 'up') { this.cur = null; this.move = 'climb'; this.pesado = true; this.startClimb(.62); } return; }
@@ -166,7 +166,8 @@ export class Player {
   }
   private sobe(o: Obs, nota: number) { this.comeca(o, nota); const q = this.tt!; this.atira(q.bx, q.base + W.primeiro, clamp((q.bx - this.x) / this.speed, .17, W.cedo)); }
   // Arco exato até o próximo apoio, com a mesma gravidade de todo o resto
-  private atira(x: number, y: number, T: number) { const q = this.tt!; q.alvo = x; q.vx = (x - this.x) / T; q.t = T; q.pede = -1; this.vy = (y - this.y) / T + TUNE.gravity * (T / 2 + 1 / 240); this.v0 = this.vy; this.apex = this.y; this.set('quica'); }
+  private atira(x: number, y: number, T: number) { const q = this.tt!; T = Math.round(T * 120) / 120; // passos inteiros: chega exatamente no apoio desenhado
+    q.alvo = x; q.vx = (x - this.x) / T; q.t = T; q.pede = -1; this.vy = (y - this.y) / T + TUNE.gravity * (T / 2 + 1 / 240); this.v0 = this.vy; this.apex = this.y; this.set('quica'); }
   private empurra(quando: number) {
     const q = this.tt!, nota = quando > W.perfeito[0] && quando < W.perfeito[1] ? 3 : quando > W.otimo[0] && quando < W.otimo[1] ? 2 : 1, T = W.tempo / clamp(this.mult, 1, 1.22), alto = q.topo - this.y; q.soma += nota; q.n++;
     if (q.lado < 0 && alto <= W.sai) { // do lado de trás e perto do topo: sai por cima da quina

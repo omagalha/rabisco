@@ -23,7 +23,8 @@ export class Olheiro {
     const g = this.g, p = g.p; if (this.espera && g.passos > this.espera.ate) this.espera = null;
     if (p.floor.desce) { if (this.rampa !== p.floor.x0) { this.rampa = p.floor.x0; this.deslizou = -1; } if (p.st === 'descida' && this.deslizou < 0) this.deslizou = p.x - p.floor.x0; }
     if (g.errors === this.erros) return; this.erros = g.errors; if (p.st === 'hang') return; // pendurado é o mesmo tombo, já contado ou salvo
-    const o = g.level.obs.find(q => q.hit && !this.vistos.has(q)) ?? null; if (o) this.vistos.add(o); this.falhas.push(this.explica(o));
+    const o = p.tt?.o ?? g.level.obs.find(q => q.hit && !this.vistos.has(q)) ?? null; // na fresta dá para escorregar mais de uma vez na mesma
+    if (o) this.vistos.add(o); this.falhas.push(this.explica(o));
   }
   private explica(o: Obs | null): Falha {
     const g = this.g, p = g.p, f: Falha = { passo: g.passos, x: o?.x0 ?? p.x, tipo: o?.tipo ?? null, veredito: 'outro', ms: null, titulo: 'Tropeço', dica: 'Tente o trecho de novo.' }; if (!o) return f; const nome = NOMES[o.tipo] ?? 'Obstáculo';
@@ -53,6 +54,6 @@ export function examina(c: Corrida, monta: () => Pista): Laudo {
   while (g.passos < c.meta.passos && !(g.over && g.overT > .6)) { while (i < c.gestos.length && c.gestos[i][0] <= g.passos) { const d = c.gestos[i++][1]; if (d === 'retoma') g.retoma(); else if (d === 'sem-aula') g.semAula(); else g.swipe(d); } const e = g.errors; g.update(STEP); if (g.errors !== e || g.passos % 6 === 0) o.passo(); if (g.passos % 240 === 0) g.limpa(); if (g.passos % 12 === 0 && livre(g)) pontos.push(g.passos); }
   o.passo(); return { falhas: o.falhas, fim: c.meta.r.fim, pontos };
 }
-const livre = (g: Game) => { const p = g.p, q = p.nextObs(); return !g.over && p.st === 'run' && !p.floor.desce && !p.emb && !p.imp.v && (!q || (q.x0 - (q.pista ?? 0) - (q.tipo === 'ladeira' ? REGRAS.descida.largura : 0) - p.x) / p.speed > .7); };
+const livre = (g: Game) => { const p = g.p, q = p.nextObs(); return !g.over && p.st === 'run' && !p.floor.desce && !p.imp.v && (!q || (q.x0 - (q.pista ?? 0) - (q.tipo === 'ladeira' ? REGRAS.descida.largura : 0) - p.x) / p.speed > (p.emb ? .95 : .7)); };
 // Uns três segundos antes do erro, num ponto em que o corredor está de pé e com chão livre
 export const recuo = (l: Laudo, f: Falha) => { const lim = f.passo - 330; return [...l.pontos].reverse().find(q => q <= lim) ?? 0; };
