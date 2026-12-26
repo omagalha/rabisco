@@ -1,0 +1,45 @@
+from som import *
+import numpy as np, wave
+R=[]
+def ok(n,c,x=''): R.append(bool(c)); print('ok  ' if c else 'FALHA',n,'' if c else str(x)[:600],flush=True)
+DEC=BOT3.replace('window.__p2=','window.__d=').replace(';rab.tick(1/120)}}','}}').replace('p.t>.02&&n!==k.n','p.t>(window.__tarde?.[k.n]??.02)&&n!==k.n'); assert 'rab.tick' not in DEC and '__tarde' in DEC
+def vivo(p): ev(p,DEC); ev(p,VIVO,'window.__d()')
+def ate_(p,cond,ms=60000): p.wait_for_function(cond,timeout=ms,polling=20)
+def poe(p,c,n): 
+    fase(p,c,n)
+    if ev(p,"rab.mode")=='cena': ev(p,"document.querySelector('#cena .pula')?.click()"); p.wait_for_timeout(700)
+def grava(p,nome):
+    x=np.array([v for b in ev(p,"__R") for v in b]); r=ev(p,"__ac.sampleRate"); w=wave.open(nome,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(int(r)); w.writeframes((np.clip(x,-1,1)*32767).astype('<i2').tobytes()); w.close(); return x,r
+def empilha(L): # quantos sons das manobras (sem o laço) soam ao mesmo tempo
+    S=[(e['t'],min(e['t']+e['dur'],e['fim'] or 9e9)) for e in L if not e['loop']]; return max([sum(a<=t<b for a,b in S) for t,_ in S] or [0]), max([min(b,b2)-a2 for i,(a,b) in enumerate(S) for a2,b2 in S[i+1:] if a2<b] or [0])
+with sync_playwright() as pw:
+    b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    # 1. Paredes e grampo numa fase inteira, em tempo real
+    p=abre(b,'?test=1&cadernos'); ok('Caderno 1 a 3: nenhum som novo baixado antes de precisar',not [x for x in ev(p,"__pedidos") if x.startswith(NOVOS)],ev(p,"__pedidos"))
+    vivo(p); poe(p,6,8); p.wait_for_timeout(300); P=ev(p,"__pedidos"); ok('Caderno 6 baixa os 11, e mola, régua e lápis',len([x for x in P if x.startswith(NOVOS)])==11 and {'mola_solta_01','regua_para','lapis_rola'}<=set(P),P); ok('cada arquivo é pedido uma vez',len(P)==len(set(P)))
+    zera(p); ev(p,"__grava=true"); ate_(p,"rab.game.over||rab.mode!=='play'",150000); L=log(p); E=ev(p,"__E"); T=log(p,''); print('   ',ev(p,"[rab.game.over,rab.game.errors,rab.game.tempo]"),{k:sum(e['n']==k for e in L) for k in sorted({e['n'] for e in L})}); ev(p,"__grava=false"); x,r=grava(p,'som6.wav'); print('    pico da saída',round(float(abs(x).max()),3),'rms',round(float(np.sqrt((x**2).mean())),4))
+    for g in ('tictac_apoio','tictac_impulso','grampo_agarra','grampo_solta'):
+        s=[e['n'] for e in L if e['n'].startswith(g)]; ok(f'{g}: alterna sempre ({len(s)} toques)',len(s)>1 and all(a!=c for a,c in zip(s,s[1:])),s)
+    ap=[e for e in E if e['st']=='apoio']; sa=[e for e in L if 'apoio' in e['n']]; d=[(min(sa,key=lambda q:abs(q['passo']-e['passo']))['passo']-e['passo'])/120*1000 for e in ap]; ok(f'um som por apoio ({len(ap)}), de 25 a 0 ms antes de o corpo assentar',len(ap)==len(sa) and all(-34<=v<=0 for v in d),d)
+    ba=[e for e in E if e['st']=='balanco']; sb=[e for e in L if 'agarra' in e['n']]; d=[(e2['passo']-e['passo'])/120*1000 for e,e2 in zip(ba,sb)]; ok(f'grampo: um som por agarrada ({len(ba)}), no instante da mão',len(ba)==len(sb) and all(abs(v)<=9 for v in d),d)
+    n,s=empilha(L); ok('manobras não se empilham: no máximo 30 ms de passagem',s<=.055,(n,s)); ok('nenhum som provisório junto',not [e for e in T if e['n'] in('wall_climb','eraser_rub') and any(abs(e['t']-q['t'])<.01 for q in L)]); ok('sem erros',not p.errs,p.errs); ok('sem estourar',abs(x).max()<.99)
+    # 2. Escorregar
+    ev(p,"window.__tarde={1:99}"); zera(p); ev(p,"rab.ui.act('jogar')"); poe(p,6,1); zera(p); ate_(p,"__E.some(e=>e.st==='wall')"); ev(p,"window.__tarde={}"); p.wait_for_timeout(700); L=log(p); T=log(p,''); E=ev(p,"__E"); a=next(e for e in E if e['st']=='apoio'); w=next(e for e in E if e['st']=='wall'); e=[q for q in L if 'escorrega' in q['n']]
+    ok('escorregar: uma raspada só, quando os pés cedem',len(e)==1 and 290<(e[0]['passo']-a['passo'])/.12<330,[(q['passo']-a['passo'])/.12 for q in e]); m=[q for q in T if q['n'] in('land_soft','land_heavy') and abs(q['passo']-w['passo'])<=1]; ok('a batida é a dos pés no chão, na hora em que chegam',len(m)==1,[(q['n'],q['passo']-w['passo']) for q in T]); ok('sem pancada de caixa no ar',not [q for q in T if q['n'] in('obstacle_hit','eraser_rub')])
+    # empurrou no meio da raspada: cala em 30 ms
+    poe(p,6,1); ev(p,"window.__tarde={1:.5,2:.5}"); zera(p); ate_(p,"__L.some(e=>/impulso/.test(e.n))"); p.wait_for_timeout(300); L=log(p); e=[q for q in L if 'escorrega' in q['n']][0]; i=next(q for q in L if 'impulso' in q['n']); ok('empurrou a tempo: a raspada some em 30 ms',e['fim'] and .02<=e['fim']-i['t']<=.056,(e['fim'],i['t'])); ev(p,"window.__tarde={}")
+    # 3. Descida
+    poe(p,7,5); zera(p); ev(p,"()=>{window.__V=[];const d=setInterval(()=>{const e=__L.filter(e=>e.loop&&/descida/.test(e.n)).at(-1);if(e&&!e.fim&&rab.mode==='play')__V.push([e.g.gain.value,e.src.playbackRate.value,rab.game.p.speed,rab.game.p.st,e.t])},16);window.__fv=()=>clearInterval(d)}"); ate_(p,"rab.game.over||rab.mode!=='play'",150000); L=log(p); V=[v for v in ev(p,"__V") if v[3]=='descida']; E=ev(p,"__E"); print('    descida',ev(p,"[rab.game.over,rab.game.errors]"),{k:sum(e['n']==k for e in L) for k in sorted({e['n'] for e in L})})
+    dv=np.array([[v[0],v[1],v[2]] for v in V]); c=np.corrcoef(dv.T); ok(f'laço: volume e tom sobem com a velocidade (r={c[0,2]:.2f} e {c[1,2]:.2f})',c[0,2]>.6 and c[1,2]>.75); print('    volume %.3f a %.3f, tom %.2f a %.2f, velocidade %.0f a %.0f'%(dv[:,0].min(),dv[:,0].max(),dv[:,1].min(),dv[:,1].max(),dv[:,2].min(),dv[:,2].max()))
+    lo=[e for e in L if e['loop']]; ok('um laço por vez, e todos param',all(e['fim'] for e in lo) and all(a['fim']<=c['t']+.1 for a,c in zip(lo,lo[1:])),[(e['t'],e['fim']) for e in lo]); de=[e for e in E if e['st']=='descida']; ok(f'uma descida, um laço ({len(lo)})',len(lo)==len([1 for q,z in zip([None]+E,E) if z['st']=='descida' and (not q or q['st']!='descida')]),(len(lo),len(de))); ok('impulso na ponta',any('impulso' in e['n'] and e['n'].startswith('descida') for e in L)); ok('sem erros',not p.errs,p.errs)
+    # 4. Pausa, volta e volume
+    poe(p,7,1); zera(p); ate_(p,"rab.game.p.st==='descida'&&rab.game.p.t>.15"); ev(p,"document.querySelector('#pause').click()"); p.wait_for_timeout(200); l=[e for e in log(p) if e['loop']]; ok('pausa: o laço para em menos de 0,1 s',ev(p,"rab.mode")=='pause' and l and all(e['fim'] for e in l),l); n0=len(ev(p,"__L.map(e=>e.n)")); p.wait_for_timeout(900); ok('pausado: nenhum som novo',len(ev(p,"__L.map(e=>e.n)"))==n0); g=ev(p,"rab.game.p.st"); p.click('.pausa [data-a=jogar],.pausa [data-a=voltar-jogo]'); ate_(p,"rab.mode==='play'"); p.wait_for_timeout(150); l=[e for e in log(p) if e['loop']]; ok('voltou: o laço recomeça',g!='descida' or len(l)==2,(g,len(l)))
+    ate_(p,"rab.game.over||rab.mode!=='play'",150000); p.wait_for_timeout(500)
+    ok('sem erros',not p.errs,p.errs); 
+    # 5. Replay: a mesma sequência de sons da corrida ao vivo
+    ate_(p,"rab.mode==='end'",20000); p.wait_for_timeout(1200); poe(p,6,8); zera(p); ate_(p,"rab.game.over||rab.mode!=='play'",150000); vi=[(e['n'][:-3],e['passo']) for e in log(p) if e['n'][:6] in('tictac','grampo')]; print('DBG',ev(p,"[rab.mode,rab.fase.id,rab.game.over,rab.game.tempo,rab.game.errors,__L.length]"),len(vi)); ate_(p,"rab.mode==='end'",20000); p.wait_for_timeout(900); print('DBG',ev(p,"rab.estante.fichas.map(f=>f.meta.fase+f.meta.r.fim)"))
+    id_=ev(p,"rab.estante.fichas.at(-1).id"); ev(p,"id=>rab.assiste(id)",id_); ate_(p,"rab.mode==='replay'"); zera(p); ev(p,"()=>{const s=AudioBufferSourceNode.prototype.start;window.__pr=[];window.__iv=setInterval(()=>{},1e9)}"); ate_(p,"rab.visor.passo>3600",60000)
+    L=log(p); re=[e['n'][:-3] for e in L if e['n'][:6] in('tictac','grampo')]; ok(f'replay toca a mesma sequência ({len(re)} sons)',len(re)>3 and re==[a for a,_ in vi][:len(re)],(re,vi[:len(re)])); p.click('[data-v=toca]'); p.wait_for_timeout(250); n0=ev(p,"__L.length"); p.wait_for_timeout(800); ok('replay pausado: silêncio',ev(p,"__L.length")==n0)
+    zera(p); ev(p,"rab.visor.procura(4200)"); p.wait_for_timeout(900); ok('pular no tempo não dispara os sons do caminho',len(log(p))==0,[e['n'] for e in log(p)]); p.click('[data-v=sai]'); p.wait_for_timeout(500)
+    poe(p,7,5); zera(p); ate_(p,"rab.game.over||rab.mode!=='play'",150000); ate_(p,"rab.mode==='end'",20000); p.wait_for_timeout(900); id_=ev(p,"rab.estante.fichas.at(-1).id"); ev(p,"id=>rab.assiste(id)",id_); ate_(p,"rab.mode==='replay'"); zera(p); ate_(p,"rab.visor.jogo.p.st==='descida'&&rab.visor.jogo.p.t>.2",60000); l=[e for e in log(p) if e['loop']]; ok('replay: o laço da descida toca',len(l)>=1 and not l[-1]['fim'],l); p.click('[data-v=toca]'); p.wait_for_timeout(200); l=[e for e in log(p) if e['loop']]; ok('replay pausado: o laço para',all(e['fim'] for e in l),l); p.click('[data-v=toca]'); p.wait_for_timeout(200); p.click('[data-v=sai]'); p.wait_for_timeout(300); l=[e for e in log(p) if e['loop']]; ok('fechar o replay no meio: nenhum laço sobra',all(e['fim'] for e in l),l); ok('sem erros',not p.errs,p.errs); p.context.close()
+    print(sum(R),'de',len(R)); b.close()

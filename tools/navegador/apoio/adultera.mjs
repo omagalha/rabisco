@@ -1,0 +1,8 @@
+// uso: node dzt.mjs <código>  → variações adulteradas, em JSON
+import { carrega } from '../../carrega.mjs'; const M = await carrega(), { codifica, decodifica } = M.RD, c = process.argv[2], o = {};
+const muda = f => { const d = decodifica(c); f(d); return codifica(d, d.vale); };
+o.pontos = muda(d => d.meta.r.pontos += 1000); o.tempo = muda(d => { d.meta.passos -= 240; d.gestos = d.gestos.filter(g => g[0] <= d.meta.passos); }); o.combo = muda(d => d.meta.r.combo += 5); o.fim = muda(d => d.meta.r.fim = 'caught'); o.semgesto = muda(d => d.gestos.splice(3, 1)); o.fisica = muda(d => d.meta.fisica = 7); o.pista = muda(d => d.meta.pista = 'outra'); o.fase = muda(d => d.meta.fase = 'caderno-9-fase-99'); o.outrafase = muda(d => d.meta.fase = 'caderno-1-fase-03');
+o.skin = muda(d => { d.meta.skin.acc = 'constructor'; d.meta.skin.cor = 'toString'; d.meta.skin.preset = 'personagem-do-futuro'; d.meta.skin.cabeca = 'valueOf'; d.meta.id = 'esquisito'; }); o.dozes = Array.from({ length: 12 }, (_, i) => muda(d => { d.meta.id = 'n' + i; }));
+const b = [...atob(c.replace(/-/g, '+').replace(/_/g, '/'))].map(q => q.charCodeAt(0)); const v = [...b]; v[2] = 9; o.versao = btoa(String.fromCharCode(...v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); const k = [...b]; k[60] ^= 4; o.bit = btoa(String.fromCharCode(...k)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); o.meio = c.slice(0, c.length / 2 | 0);
+for (const [n, f] of [['dia0', '2026-00-00'], ['dia99', '2099-01-01'], ['diav', '1900-01-01']]) o[n] = muda(d => { d.meta.modo = 'dia'; d.meta.dia = f; delete d.meta.fase; }); o.sem = muda(d => { d.meta.modo = 'infinito'; d.meta.semente = 'constructor'; delete d.meta.fase; });
+console.log(JSON.stringify(o));

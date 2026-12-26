@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Testes no navegador (Chromium, sem tela). Uso, na raiz do projeto:
+  python3 tools/navegador/roda.py                 roda todos, menos desempenho (uns 10 a 15 minutos)
+  python3 tools/navegador/roda.py sem_fim_2 replays   só esses
+Antes, uma vez: pip install -r tools/navegador/requisitos.txt && python3 -m playwright install chromium
+No Windows, troque python3 por py.
+Compara com versões antigas do jogo: baixa do git e compila em .versoes/ (fora do repositório). Fotos e sons de conferência caem em .versoes/saida."""
+import os, re, subprocess, sys, tarfile, io, time
+AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); V = os.path.join(RAIZ, '.versoes'); SAIDA = os.path.join(V, 'saida')
+ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53')}
+USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4300])
+TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'sons_da_viagem', 'desempenho']
+quais = sys.argv[1:] or TODOS[:-1]
+for q in quais:
+    if q not in TODOS: sys.exit(f'não conheço "{q}". Existem: {", ".join(TODOS)}')
+os.makedirs(SAIDA, exist_ok=True); compila = lambda pasta: subprocess.run(['node', os.path.join(RAIZ, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], cwd=pasta, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def antiga(v, commit):
+    p = os.path.join(V, 'v' + v)
+    if not os.path.exists(os.path.join(p, 'dist', 'index.html')):
+        print(f'compilando a v{v}…', flush=True); os.makedirs(p, exist_ok=True); z = subprocess.run(['git', 'archive', commit], cwd=RAIZ, check=True, stdout=subprocess.PIPE).stdout; tarfile.open(fileobj=io.BytesIO(z)).extractall(p, filter='data')
+        compila(p) # as dependências vêm da pasta do projeto, logo acima
+    return os.path.join(p, 'dist')
+print('compilando a versão atual…', flush=True); compila(RAIZ); S = []; ruins = []
+try:
+    portas = {4199: os.path.join(RAIZ, 'dist')}
+    for q in quais:
+        for n in USA.get(q, []): portas[n] = antiga(*ANTIGAS[n])
+    for n, d in portas.items(): S.append(subprocess.Popen([sys.executable, '-m', 'http.server', str(n)], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    time.sleep(1.5); mortos = [n for n, s in zip(portas, S) if s.poll() is not None]
+    if mortos: sys.exit(f'porta ocupada: {mortos}. Feche o que estiver usando e tente de novo.')
+    amb = {**os.environ, 'PYTHONUTF8': '1', 'RABISCO_RAIZ': RAIZ, 'PYTHONPATH': os.pathsep.join([os.path.join(AQUI, 'apoio'), AQUI])}
+    for q in quais:
+        t = time.time()
+        try: r = subprocess.run([sys.executable, os.path.join(AQUI, q + '.py')], cwd=SAIDA, env=amb, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=900); s, cod = r.stdout, r.returncode
+        except subprocess.TimeoutExpired as e: s, cod = (e.stdout or b'').decode() if isinstance(e.stdout, bytes) else e.stdout or '', 'tempo'
+        open(os.path.join(SAIDA, q + '.txt'), 'w', encoding='utf-8').write(s); bons = len(re.findall(r'^ok\b', s, re.M | re.I)); f = [l for l in s.splitlines() if l.startswith('FALHA')]; bem = cod == 0 and not f
+        print(f'{"ok   " if bem else "FALHA"} {q}: {bons} verificações, {time.time() - t:.0f} s' + ('' if bem else f' (saída {cod}; veja .versoes/saida/{q}.txt)'), flush=True)
+        if q == 'desempenho': print(s)
+        for l in f[:5]: print('      ', l[:300])
+        if not bem: ruins.append(q)
+finally:
+    for s in S: s.terminate()
+print('Tudo certo' if not ruins else f'Com problema: {", ".join(ruins)}'); sys.exit(bool(ruins))

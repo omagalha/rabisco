@@ -20,7 +20,8 @@
     "supercorrida": "node tools/supercorrida.mjs",
     "expansao": "node tools/expansao.mjs",
     "infinito": "node --expose-gc tools/infinito.mjs",
-    "test": "node tools/testes.mjs"
+    "test": "node tools/testes.mjs",
+    "navegador": "python3 tools/navegador/roda.py"
   },
   "dependencies": {
     "@fontsource/caveat-brush": "5.3.1",

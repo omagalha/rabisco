@@ -1,0 +1,33 @@
+from ec3 import *
+TUDO=dict(acc='cachecol',cor='vermelho',traco='caneta',preset='rei',lenco='lenco-astral',cabeca='coroa',rosto='oculos-escuros',costas='asas-papel',tronco='medalha',rastro='rastro-cometa',flow='flow-constelacao',vitoria='vitoria-mortal')
+def loja(p): p.click('[data-a=loja]'); p.wait_for_selector('.vitrine .item')
+def itens(p,i=0): return (ls(p)['slots'][i] or {}).get('itens',{}).get('tem',{})
+def pega(p,cat,id): p.click(f'[data-a="vitrine-cat:{cat}"]'); p.locator(f'[data-i="{id}"]').scroll_into_view_if_needed(); p.click(f'[data-i="{id}"]')
+def corre(p,modo,fases=None):
+    if modo=='campanha': p.click('[data-a=continuar]')
+    else: p.click('[data-a=semfim]'); p.wait_for_timeout(200); p.evaluate("rab.semente('q7')"); liso(p,60); p.click('[data-a=correr]')
+    p.wait_for_timeout(300); p.evaluate(RAPIDO,900); r=p.evaluate("()=>{const g=rab.game;return [g.over,g.score,g.tempo,g.errors,g.best,[...g.notas],Math.round(g.percorrido??g.p.x)]}"); p.evaluate(FIMR); p.wait_for_timeout(400); r2=p.evaluate("()=>{const g=rab.game;return [g.score,g.tempo,g.errors,JSON.stringify(g.manobras)]}"); return r,r2
+if __name__=='__main__':
+  with sync_playwright() as pw:
+    b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    p=ctx(b,dados(velho(7),velho(3)),q='?test=1&loja=9000'); K='rabisco.teste'; ls_=lambda: json.loads(p.evaluate("localStorage['rabisco.teste']")); import ec3; g=globals(); g['ls']=lambda p: ls_(); ec3.ls=g['ls']
+    fecha(p); s0=ls(p)['slots'][0]['economia']['saldo']; loja(p); pega(p,'lenco','lenco-eletrico'); ok('provar não gasta nem equipa',ls(p)['slots'][0]['economia']['saldo']==s0 and 'lenco' not in ls(p)['slots'][0]['skin']); p.click('[data-a="vitrine-comprar:lenco-eletrico"]'); p.wait_for_timeout(200); ok('compra barata: um toque, item e desconto juntos',ls(p)['slots'][0]['economia']['saldo']==s0-1000 and 'lenco-eletrico' in itens(p)); ok('avisa que é dele','Agora é seu' in p.inner_text('.balcao')); p.click('[data-a="vitrine-usar:lenco-eletrico"]'); ok('usar guarda no jogo',ls(p)['slots'][0]['skin'].get('lenco')=='lenco-eletrico')
+    pega(p,'acessorio','coroa'); p.click('[data-a="vitrine-comprar:coroa"]'); ok('valor alto pede confirmação','Comprar Coroa?' in p.inner_text('.balcao') and 'coroa' not in itens(p)); p.click('[data-a="vitrine-nao"]'); ok('dá para desistir','coroa' not in itens(p)); 
+    s1=ls(p)['slots'][0]['economia']['saldo']; p.click('[data-a="vitrine-comprar:coroa"]'); p.evaluate("()=>{window._s=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new Error('cheio')}}"); p.locator('[data-a="vitrine-comprar:coroa"]').last.click(); p.wait_for_timeout(150); ok('gravação falhou no meio: avisa e devolve','desfeita' in p.inner_text('.balcao') and p.inner_text('.vitrine .bolsa').strip().replace('.','')==str(s1)); p.evaluate("()=>{Storage.prototype.setItem=window._s}"); ok('nada mudou no armazenamento',ls(p)['slots'][0]['economia']['saldo']==s1 and 'coroa' not in itens(p))
+    p.locator('[data-a="vitrine-comprar:coroa"]').click(); p.locator('[data-a="vitrine-comprar:coroa"]').last.dblclick(); p.wait_for_timeout(200); ok('dois toques seguidos: uma cobrança só',ls(p)['slots'][0]['economia']['saldo']==s1-6000)
+    if p.query_selector('[data-a="vitrine-usar:coroa"]'): p.click('[data-a="vitrine-usar:coroa"]')
+    pega(p,'flow','flow-constelacao'); ok('sem saldo: botão apagado e quanto falta',p.locator('.balcao .tinta').is_disabled() and 'Faltam' in p.inner_text('.balcao')); pega(p,'personagem','inapagavel'); ok('exclusivo mostra a condição, sem preço','nível 100' in p.inner_text('.balcao') and p.query_selector('.balcao [data-a^="vitrine-comprar"]') is None); ok('e pode ser provado',p.evaluate("rab.ui.skin.preset")=='inapagavel'); pega(p,'personagem','rei'); ok('personagem de antes: liberado no teste, mas não é dele',p.query_selector('[data-a="vitrine-usar:rei"]') is not None and 'teste' in p.inner_text('.balcao')); p.click('[data-a="vitrine-usar:rei"]'); p.click('[data-a="vitrine-fav:rei"]')
+    pega(p,'flow','flow-constelacao'); p.click('header [data-a=home]'); p.wait_for_selector('.menu'); sk=p.evaluate("rab.ui.skin"); ok('sair do provador: fica só o que foi equipado','flow' not in sk and sk['preset']=='rei' and sk['cabeca']=='coroa'); 
+    p.click('[data-a=itens]'); p.wait_for_selector('.vitrine .item'); p.click('[data-a="vitrine-ver:favoritos"]'); ok('Coleção: favoritos',p.locator('.item:not(.vao)').count()==1); p.click('[data-a="vitrine-cat:acessorio"]'); p.click('[data-a="vitrine-ver:meus"]'); ok('Coleção: só os meus',p.locator('.item:not(.vao)').count()==1); p.click('[data-i=coroa]'); p.click('[data-a="vitrine-tirar:coroa"]'); ok('desequipar','cabeca' not in ls(p)['slots'][0]['skin']); p.click('[data-a="vitrine-usar:coroa"]'); p.click('[data-a="vitrine-cat:pecas"]'); p.click('[data-a="vitrine-cor:verde"]'); k=ls(p)['slots'][0]['skin']; ok('peças grátis continuam, com os acessórios por cima',k['cor']=='verde' and k['cabeca']=='coroa' and 'preset' not in k)
+    p.reload(); sobe(p); fecha(p); ok('recarregar: tudo no lugar',ls(p)['slots'][0]['skin']['cabeca']=='coroa' and 'coroa' in itens(p)); p.click('[data-a=carregar]'); p.click('[data-a="slot:1"]'); p.wait_for_selector('.mapa'); p.wait_for_timeout(200); ok('outro jogo salvo: outro estojo','coroa' not in itens(p,1)); ok('sem erros na página',not p.errs,p.errs); p.context.close()
+    ls_=lambda: json.loads(p.evaluate("localStorage['rabisco.saves']"))
+    # corrida igual com e sem cosméticos
+    R=[]
+    for sk in (None,TUDO):
+        A=dados(velho(7)); 
+        if sk: A['slots'][0]['skin']=sk; A['slots'][0]['itens']=dict(versao=1,tem={k:1 for k in ('lenco-astral','coroa','oculos-escuros','asas-papel','medalha','rastro-cometa','flow-constelacao','vitoria-mortal')})
+        p=ctx(b,A); fecha(p); p.evaluate("rab.trazPintor()"); p.wait_for_timeout(300); r=corre(p,'campanha'); v=p.evaluate("rab.view.vitoria?.id??''"); p.click('footer [data-a=mapa]'); p.click('[data-a=mundos]'); p.wait_for_timeout(300); p.click('header [data-a=home]'); p.wait_for_timeout(300); fecha(p); R.append((r,corre(p,'semfim'))); print('   ',R[-1][0][0],v,p.errs); p.context.close()
+    ok('fase e modo sem fim: resultado idêntico com e sem cosméticos',json.dumps(R[0])==json.dumps(R[1]),R)
+    # versão anterior lê o jogo novo
+    q=ctx(b,A,4198); fecha(q); q.click('[data-a=continuar]'); q.wait_for_timeout(300); q.evaluate(RAPIDO,150); q.evaluate(FIMR); d=json.loads(q.evaluate("localStorage['rabisco.saves']")); ok('v0.20.0 abre o jogo salvo da v0.21.0 e guarda o estojo',not q.errs and 'coroa' in d['slots'][0]['itens']['tem']); q.context.close()
+    print(sum(R_ is True for R_ in ec3.R),'de',len(ec3.R)); b.close()
