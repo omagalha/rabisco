@@ -19,7 +19,7 @@ import type { Kit, Palco } from './historia';
 import { Estante } from './replay/estante';
 import { Gravador } from './replay/gravador';
 import { FISICA, impressao, novoId, situacao } from './replay/identidade';
-import { confronta, Disputa, maisLonge, melhorPontos, melhorTempo, type Tipo } from './replay/comparacao';
+import { confronta, Disputa, maisLonge, melhorPontos, melhorTempo, type Placar, type Tipo } from './replay/comparacao';
 import type { Adversario } from './replay/adversario';
 import type { Corrida as Gravada, Meta, Resumo } from './replay/formato';
 import type { Visor } from './replay/visor';
@@ -129,7 +129,7 @@ function doPrologo(extra?: string) { corre(PROLOGO.prepara({ extra }, active()))
 function acabaPrologo() { const d = depoisDoPrologo ?? (() => { lobby(); }); depoisDoPrologo = null; partida = null; mode = 'end'; hud.hidden = true; ui.show(''); encena('titulo', d); }
 // ——— Corridas gravadas ——— a estante guarda as deste jogo salvo; rival diz contra quem é a corrida; adv é quem corre ao lado
 interface Quem { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }
-let rec: Gravador | null = null, rival: { onde: Quem['onde']; tipo: Tipo; id: string; nome?: string } | null = null, adv: Adversario | null = null, disputa: Disputa | null = null, chegou = false, gravada = '', visor: Visor | null = null;
+let rec: Gravador | null = null, rival: { onde: Quem['onde']; tipo: Tipo; id: string; nome?: string } | null = null, adv: Adversario | null = null, disputa: Disputa | null = null, noVao: Placar | null = null, chegou = false, gravada = '', visor: Visor | null = null;
 const placa = new Rival($('rival')), trazFantasma = () => import('./replay/adversario');
 // A pista de uma corrida gravada, como ela é hoje, e como montar outra igual
 function pistaDe(m: Meta): { id: string; monta: () => Partida['pista']; temas: readonly number[] } {
@@ -145,7 +145,7 @@ const hojeDia = () => { const s = active(); return (s && emDia(s)?.dia) || diaDe
 const papeis_ = async (t: readonly number[]) => { usarTemas([...new Set([...t, ...game.level.temas])]); for (let i = 0; i < 40 && !t.every(temaPronto); i++) { preparar(); await new Promise(f => setTimeout(f, 16)); } };
 async function contra(P: Partida, id: string, tipo: Tipo, onde: Quem['onde'], mesma: () => Partida['pista'], de?: { c: Gravada; nome: string }): Promise<void> {
   if (chamando) return; chamando = true; let c: Gravada | null = null, a: Adversario | null = null; try { const [m, q] = await Promise.all([trazFantasma(), de?.c ?? estante.le(id), papeis_(P.pista.temas ?? [0])]); c = q; if (c) a = await m.chama(c, mesma); } catch (e) { console.error('fantasma', e); } chamando = false; rival = c ? { onde, tipo, id, ...(de ? { nome: de.nome } : {}) } : null; corre(P); if (!c || !a) return;
-  adv = a; disputa = new Disputa(c, tipo, game.infinito ? 250 * 60 : game.level.end / 5); placa.abre(disputa); // sem a gravação, é uma corrida normal: ninguém fica esperando
+  adv = a; noVao = null; disputa = new Disputa(c, tipo, game.infinito ? 250 * 60 : game.level.end / 5); placa.abre(disputa); // sem a gravação, é uma corrida normal: ninguém fica esperando
 }
 function duela(q: Quem, tipo: Tipo) {
   const s = active(), R = rivais(q), m = tipo === 'tempo' ? R.tempo : R.pontos; if (!s || !m) { rival = null; if (q.onde === 'campanha') ui.jogaDeNovo(q.fase); return; }
@@ -352,7 +352,7 @@ let errors = 0, quadro = 0, venceu = false;
 // Quem corre ao lado anda no mesmo relógio. Terminada a corrida, ninguém mais se mexe por ele
 function corredores(dt: number) {
   if (!disputa || !adv || mode !== 'play') return; adv.avanca(dt); view.rival = cfg.fantasma && adv.some > 0 ? { rig: adv.rig, dx: adv.base - game.base, alfa: adv.some, cor: adv.cor } : null; if (game.over === 'win' && !chegou) { chegou = true; const e = disputa.c.meta.r, s = active(), g = partida?.fase ? s?.fases[partida.fase.id] : partida?.dia ? s?.desafios?.corridas[partida.dia] : null, t = game.tempo < (e.fim === 'win' ? e.tempo : Infinity), p = game.score > e.pontos; if (disputa.tipo === 'tempo' ? t : p) meter.grita(rival?.nome ? 'Você venceu!' : (disputa.tipo === 'tempo' ? game.tempo < (g?.tempo ?? Infinity) : game.score > (g?.pontos ?? 0)) ? 'NOVO RECORDE!' : 'Fantasma vencido!'); }
-  if (!game.over) placa.mostra(disputa.olha(game), dt, partida?.fase ? active()?.fases[partida.fase.id]?.pontos ?? 0 : partida?.dia ? active()?.desafios?.corridas[partida.dia]?.pontos ?? 0 : Infinity, game.score);
+  if (!game.over) placa.mostra(game.p.tt && noVao ? noVao : noVao = disputa.olha(game), dt, partida?.fase ? active()?.fases[partida.fase.id]?.pontos ?? 0 : partida?.dia ? active()?.desafios?.corridas[partida.dia]?.pontos ?? 0 : Infinity, game.score);
 }
 // Um quadro: física em passos fixos, animação e desenho no instante exato entre dois passos
 function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o gesto vale desde o começo do quadro
