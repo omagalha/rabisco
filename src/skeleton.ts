@@ -146,7 +146,7 @@ export class Animator {
     const w = RATE[p.st] ?? 18, e = Math.exp(-w * dt);
     for (let i = 0; i < N; i++) { const j = this.ov[i] + this.off[i] * w; this.off[i] = (this.off[i] + j * dt) * e; this.ov[i] = (this.ov[i] - j * w * dt) * e; Q[i] = T[i] + this.off[i]; }
     this.resT += dt; this.rot = rot + this.residual * (1 - ease(clamp(this.resT / .16)));
-    { const q = p.tt, s = p.st, k = (a: number, b: number, t: number) => -Math.cos(Math.PI * ease(ramp(t, a, b))); this.rig.entre = q && s !== 'air' ? [q.o.x0 - REGRAS.paredes.vao, q.o.x0] : s === 'wall' ? [-1e9, p.floor.x1] : undefined; if (!q) this.vira = 1; else if (s === 'apoio') this.vira = q.lado; else if (s === 'quica') { const u = p.t / q.t; if (q.n === 1 && !q.cai) this.vira = 1; else if (q.cai) this.vira = q.lado > 0 ? 1 : k(0, .7, u); else this.vira = q.lado * k(.14, .62, u); } else if (s === 'air') this.vira = k(.02, .2, p.t); else if (s !== 'caught') this.vira = 1; }
+    { const q = p.tt, s = p.st, k = (a: number, b: number, t: number) => -Math.cos(Math.PI * ease(ramp(t, a, b))); this.rig.entre = q ? [q.o.x0 - REGRAS.paredes.vao, s === 'air' ? 1e9 : q.o.x0] : s === 'wall' ? [-1e9, p.floor.x1] : undefined; if (!q) this.vira = 1; else if (s === 'apoio') this.vira = q.lado; else if (s === 'quica') { const u = p.t / q.t; if (q.n === 1 && !q.cai) this.vira = 1; else if (q.cai) this.vira = q.lado > 0 ? 1 : k(0, .7, u); else this.vira = q.lado * k(.14, .62, u); } else if (s === 'air') this.vira = k(.02, .2, p.t); else if (s !== 'caught') this.vira = 1; }
     this.solve(p, ground, changed, dt); return this.rig;
   }
 

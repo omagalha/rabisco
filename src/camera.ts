@@ -42,7 +42,7 @@ export class Camera {
     // Descida de papel: a vista desce junto com a folha, um pouco à frente dele, e já mostra a ponta antes de ele entrar
     const S = base.desce ? base : nf?.desce && nf.x0 === base.x1 ? nf : null; if (S && !sobe) { const px = p.x + p.speed * .3, q = S === base ? alt(S, px) : base.y, falta = q - saida(S), k = S === base ? 1 : ramp(1.75 - (S.x0 + 140 - p.x) / Math.max(200, p.speed), 0, .5); return q + (p.y - (S === base ? alt(S, p.x) : base.y)) * .3 - Math.min(Math.max(0, falta + 58 - (ALTURA - CHAO) / z), CHAO / z - 150) * k; }
     if (!nf) return y; const d = Math.min(nf.y - base.y, 270), t = (nf.x0 - p.x) / Math.max(200, p.speed), pronto = sobe ? ramp(p.u, .1, .5) : 1;
-    if (d < 0) y -= Math.min(Math.max(0, -d + 58 - (ALTURA - CHAO) / z), CHAO / z - 150) * ramp(1.75 - t, 0, .5) * pronto; // desce até o chão de baixo aparecer, sem tirar o corredor de vista
+    if (d < 0) y -= Math.min(Math.max(0, -d + 58 - (ALTURA - CHAO) / z), CHAO / z - 150 - Math.max(0, Math.min(75, -d - 340))) * ramp(1.75 - t, 0, .5) * pronto; // desce até o chão de baixo aparecer, sem tirar o corredor de vista
     else if (!sobe && d > 0 && nf.x0 === base.x1) y += Math.max(0, d + 144 - CHAO / z) * ramp(1.7 - t, 0, .8) + d * .22 * ramp(.9 - t, 0, .6);
     return y;
   }

@@ -25,6 +25,7 @@ export class Cloth {
       if (!i) return; const p = N[i - 1], d = Math.hypot(q.x - p.x, q.y - p.y) || 1, tx = (q.x - p.x) / d, ty = (q.y - p.y) / d;
       let vx = (q.x - q.px) / STEP, vy = (q.y - q.py) / STEP; const vn = -vx * ty + vy * tx, vt = vx * tx + vy * ty; // o ar freia muito mais de lado do que ao longo do pano
       const flap = Math.sin(this.time * (15 + 7 * wind) - i * .95) * Math.min(520, pull) * 1.25 * (i / this.n), fn = -this.drag * wind * vn + flap, ft = -1.6 * vt;
+      if (r.entre && (r.vira ?? 1) < 0) vx += 1500 * STEP; // de costas para o vão, o pano cai para trás dele
       vx += (-ty * fn + tx * ft) * STEP; vy += (tx * fn + ty * ft - GRAV) * STEP; q.px = q.x; q.py = q.y; q.x += vx * STEP; q.y += vy * STEP;
     });
     for (let it = 0; it < 6; it++) {
