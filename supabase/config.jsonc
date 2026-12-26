@@ -1,0 +1,34 @@
+// Supabase local, só para desenvolver e testar. O que não está aqui usa o padrão da ferramenta.
+// Não é copiado sozinho para a nuvem: lá, e-mail e limites se ajustam no painel (docs/etapa-28-contas.md).
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "rabisco",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public", "extensions"], "max_rows": 100 },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": true, "port": 54324 }, // caixa de correio de mentira: http://127.0.0.1:54324
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:4199",
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "rate_limit": { "email_sent": 1000, "sign_in_sign_ups": 1000, "token_verifications": 1000, "token_refresh": 1000 },
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "max_frequency": "1s",
+      "otp_length": 6,
+      "otp_expiry": 600,
+      "template": {
+        "magic_link": { "subject": "Seu código do Rabisco", "content_path": "./supabase/emails/codigo.html" },
+        "confirmation": { "subject": "Seu código do Rabisco", "content_path": "./supabase/emails/codigo.html" }
+      }
+    }
+  }
+}

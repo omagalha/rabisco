@@ -577,3 +577,10 @@ footer{display:flex;gap:calc(12px*var(--u));align-items:center;justify-content:f
 
 /* Modo sem fim: a porta para os recordes de antes da v0.27 */
 .velho-r{border:0;border-image:none;padding:0;min-height:calc(34px*var(--u));font-size:calc(17px*var(--u));color:var(--grafite);text-decoration:underline;text-decoration-style:wavy;text-decoration-color:var(--verm);text-underline-offset:4px}.classica .convite{justify-content:space-between}.classica .papelsemfim{filter:sepia(.35) saturate(.7);opacity:.85}
+
+/* Conta: uma aba do Meu Caderno */
+.conta{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:calc(5px*var(--u))}.conta h3{font:400 calc(28px*var(--u))/1 'Caveat Brush',cursive}.conta p{color:var(--grafite);line-height:1.2;max-width:calc(430px*var(--u))}.conta .recado-d{color:var(--verm);min-height:1.2em}
+.conta .codigo::placeholder{color:#8f8a7c}.conta footer{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(8px*var(--u))}.conta footer button{min-height:44px;font-size:calc(18px*var(--u));padding-inline:calc(11px*var(--u))}
+.conta.dentro{justify-content:flex-start;align-items:stretch}.conta.dentro .campos{flex:none;grid-template-columns:1.35fr 1fr 1fr;grid-auto-rows:calc(50px*var(--u))}.conta.dentro .campos b{font-size:calc(22px*var(--u))}.conta.dentro p{max-width:none}.conta .de-quem{overflow-wrap:anywhere;margin-top:calc(6px*var(--u))}
+.veste-n{color:var(--grafite);line-height:1}
+.aluno .abas.com-conta{gap:0;justify-content:space-between}.aluno .abas.com-conta button{font-size:calc(22px*var(--u));padding:0}

@@ -402,4 +402,15 @@ const M = await carrega(), F1 = M.PRIMEIRA, P1 = M.pista(F1); let falhas = 0; co
 
 // Modos: um modo inventado aqui, com fim próprio, roda no mesmo motor sem tocar nele
 { const treino = { id: 'treino', nome: 'Treino', prepara() { return { modo: this, fase: null, pista: { percurso: M.expande('600 @vaults*9 600') }, aula: false }; }, encerra: g => g.notas[1] + g.notas[2] + g.notas[3] >= 4, registra: () => null }, P = treino.prepara(), g = new M.Game(false, false, P.pista, M.avisa, P.modo.encerra); while (!g.over) { const o = g.p.nextObs(); if (o && !o._f && g.p.timeTo(o) < .142) { o._f = 1; g.swipe('up'); } g.update(M.STEP); } ok('modo novo com regra própria de encerramento', g.over === 'win' && g.notas[3] === 4 && g.p.x < g.level.end); }
+
+// Conta: o que o jogador digita, o que vai para o servidor e o recado de cada erro. A parte com banco de verdade é `npm run conta`
+{ const { CT } = M, lk = 'x'.repeat(56);
+  ok('conta: e-mails bons e tortos', ['a@b.co', 'nome.sobrenome+rabisco@sub.dominio.com.br'].every(CT.emailBom) && !['', 'a', 'a@b', 'a b@c.com', '<b>@c.com', 'a@@b.com', 'a@b.c', 'a'.repeat(250) + '@b.com'].some(CT.emailBom));
+  ok('conta: apelidos', ['Ana', 'José_10', 'a'.repeat(16)].every(a => !CT.apelidoMal(a)) && ['ab', 'a'.repeat(17), 'com espaço', '<b>x</b>', 'раураl', 'ana😀'].every(CT.apelidoMal));
+  ok('conta: código com espaço, traço ou link colado', CT.leCodigo(' 123 456 ')?.codigo === '123456' && CT.leCodigo('123-456')?.codigo === '123456' && CT.leCodigo(`https://x.supabase.co/auth/v1/verify?token=${lk}&type=magiclink`)?.link === lk && !CT.leCodigo('12345') && !CT.leCodigo('abc') && !CT.leCodigo(''));
+  const a = CT.aparenciaDe({ cor: 'verde', acc: 'cachecol', saldo: 999, x: { y: 1 }, nome: '<img>', Mau: 'a' }); ok('conta: só nomes de peças vão para o servidor', JSON.stringify(a) === '{"acc":"cachecol","cor":"verde"}', JSON.stringify(a));
+  const t = e => CT.traduz(e).tipo; ok('conta: sem rede e servidor fora não derrubam a sessão', [new TypeError('Failed to fetch'), { name: 'AuthRetryableFetchError', status: 0 }, { status: 503 }, null, {}].every(e => t(e) === 'rede'));
+  ok('conta: só sessão morta pede para entrar de novo', [{ code: 'refresh_token_not_found', status: 400 }, { code: 'PGRST301', status: 401 }, { name: 'AuthSessionMissingError', status: 400 }].every(e => t(e) === 'sessao') && [{ code: 'otp_expired', status: 403 }, { code: '23505', status: 409 }, { status: 429 }, { code: 'PT429', message: 'apelido_recente', status: 429 }].every(e => t(e) === 'recado'));
+  ok('conta: nada do que vem de fora vira HTML', CT.seguro(`<img src=x onerror="a('b')">&`) === '&#60;img src=x onerror=&#34;a(&#39;b&#39;)&#34;&#62;&#38;'); }
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo'); process.exit(falhas ? 1 : 0);

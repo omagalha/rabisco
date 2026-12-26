@@ -1,4 +1,4 @@
-# RABISCO: como criar conteúdo sem mexer no motor (v0.27.1)
+# RABISCO: como criar conteúdo sem mexer no motor (v0.28.0)
 
 O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
 
@@ -22,6 +22,7 @@ trechos, metas   registra o resultado ←──┘ resultado.ts → progresso.ts
 | Gravações e desafios | `src/replay/` |
 | Modo sem fim | `src/infinito/` (edições 1 e 2 congeladas) |
 | Progresso e migração | `src/progresso.ts`, `src/migra.ts` |
+| Contas | `src/conta/` e `supabase/` (só `nuvem.ts` fala com a internet) |
 
 ## Cadastrar uma fase
 1. Crie `src/conteudo/caderno-1/fase-02.ts`:

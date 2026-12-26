@@ -31,6 +31,8 @@ import type { Falha } from './treino/diagnostico';
 import type { Envio } from './replay/envio';
 import type { Corrida } from './replay/formato';
 import { saldoDe, type Recibo } from './paga';
+import { conta } from './conta';
+import { seguro } from './conta/regras';
 import { emDia, faltamHoje } from './desafia';
 import { sfx } from './audio';
 import { curta, diaDe, type Dia } from './desafios/datas';
@@ -58,6 +60,7 @@ export class UI {
   private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private prateleira = 0; private espera = ''; private falhou = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
+    el.addEventListener('submit', e => { e.preventDefault(); }); // Enter num campo aciona o botão principal, sem sair da página
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
       const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
@@ -248,7 +251,7 @@ export class UI {
 
   // Crachá no pé da página: nível, título e Grafite. Abre o Meu Caderno
   private etiqueta(s: Save | null) {
-    const q = saldoDe(s); if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno${porVer(s) ? '<i class="ponto" role="img" aria-label="cenas novas no Diário"></i>' : ''}</b><small>${this.semMeu ? 'sem conexão, tente de novo' : porVer(s) ? 'há cenas no Diário' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
+    const q = saldoDe(s); if (!s && conta.ficha) return `<button class="etiqueta" data-a="perfil"><span class="diz"><b>${seguro(conta.ficha.apelido)}</b><small>sua conta</small></span></button>`; if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno${porVer(s) ? '<i class="ponto" role="img" aria-label="cenas novas no Diário"></i>' : ''}</b><small>${this.semMeu ? 'sem conexão, tente de novo' : porVer(s) ? 'há cenas no Diário' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
   }
   // Acerto de contas: de onde veio cada recompensa por progresso anterior à economia
   private acertoPanel() {

@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.27.1",
+  "version": "0.28.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -23,11 +23,13 @@
     "expansao": "node tools/expansao.mjs",
     "infinito": "node --expose-gc tools/infinito.mjs",
     "test": "node tools/testes.mjs",
+    "conta": "node tools/conta.mjs",
     "navegador": "python3 tools/navegador/roda.py"
   },
   "dependencies": {
     "@fontsource/caveat-brush": "5.3.1",
-    "@fontsource/patrick-hand": "5.3.1"
+    "@fontsource/patrick-hand": "5.3.1",
+    "@supabase/supabase-js": "2.121.0"
   },
   "devDependencies": {
     "typescript": "7.1.2",

@@ -2,6 +2,9 @@ node_modules/
 dist/
 .vercel/
 .env*
+!.env.exemplo
+supabase/.temp/
+supabase/.branches/
 *.log
 .DS_Store
 .versoes/
