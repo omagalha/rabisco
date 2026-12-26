@@ -1,5 +1,5 @@
 import type { Estreia, Trecho } from './catalogo';
-// Trechos dos Cadernos 4 e 5 e da Supercorrida para o modo sem fim. PREPARADO, NÃO LIGADO: só entram com a opção { novos: true },
+// Trechos dos Cadernos 4 e 5 e da Supercorrida para o modo sem fim. Na edição 2 estão no catálogo dela (catalogo2.ts). No gerador clássico continuam desligados: só entram com a opção { novos: true },
 // que apenas a bancada (?dev=infinito) e as ferramentas usam. Sem ela, nada daqui é lido e nenhuma semente antiga muda de pista.
 // Para ligar de verdade: suba VERSAO em gerador.ts (e EDICAO em desafios/percurso.ts, se a Corrida do Dia também usar), porque as pistas passam a ser outras.
 // Colchetes são papel rasgado. s, a e c já trazem os 26 m de pista de impulso; o gerador garante o chão antes, o embalo depois e a distância entre dois deles.

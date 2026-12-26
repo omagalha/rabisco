@@ -2,7 +2,7 @@ import type { Save } from '../save';
 import type { Meta } from '../replay/formato';
 import { edicaoDe, type Edicao } from './edicoes';
 import { novoSemFim, type Marca_, type SemFim } from './registro';
-// Marcas do modo sem fim, separadas por temporada. O recorde clássico (edição 1) continua onde sempre esteve, em save.semFim, e nunca mais é escrito.
+// Marcas do modo sem fim, separadas por temporada. O recorde clássico (edição 1) continua onde sempre esteve, em save.semFim, e não muda mais: repetir uma pista clássica só soma partidas e metros.
 // Uma temporada é um período com um gerador fixo. Hoje só existe uma, aberta. Quando houver ranking, basta acrescentar linhas com datas: cada uma começa a própria tabela, e nada do que veio antes é apagado.
 export interface Temporada { id: string; nome: string; edicao: Edicao; de?: number; ate?: number } // de e ate em milissegundos (UTC); sem ate = aberta
 export const CLASSICA: Temporada = { id: 'classica', nome: 'Clássico', edicao: 1, ate: 0 };

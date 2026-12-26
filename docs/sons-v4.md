@@ -19,4 +19,4 @@
 - **Cair da folha:** antes tocava a pancada de caixa no ar. Agora é a raspada, e a batida dos pés quando chegam ao chão.
 - **Pausa, replay e ajustes:** `silencia()` para o laço e a manobra; o replay usa os mesmos eventos, e pular no tempo não dispara os sons do caminho.
 - **Download:** só quem abre os Cadernos 6 e 7 ou o laboratório. A mesma lista agora traz mola, régua e lápis (V3), que esses dois cadernos usavam sem pedir.
-- Ainda por código: virada de página, acerto e final dos Cadernos 6 e 7.
+- Virada de página, acerto e final dos Cadernos 6 e 7 chegaram depois, na v0.27.0: docs/sons-v5.md.
