@@ -9,10 +9,10 @@ export function apelidoMal(t: string): string {
   if (t.length < 3) return 'Use pelo menos 3 letras.'; if (t.length > 16) return 'Use no máximo 16 letras.';
   return APELIDO.test(t) ? '' : 'Só letras, números e _ no apelido.';
 }
-// O campo aceita o código de seis números ou, colado inteiro, o link que o e-mail padrão do Supabase traz
+// O campo aceita o código (de 6 a 10 números: quem decide é o painel do Supabase, e o padrão de lá hoje é 8) ou, colado inteiro, o link que o e-mail padrão do Supabase traz
 export function leCodigo(t: string): { codigo: string } | { link: string } | null {
   const q = /[?&]token(?:_hash)?=([A-Za-z0-9_-]{20,200})/.exec(t); if (q) return { link: q[1] };
-  const n = t.replace(/[\s.-]/g, ''); return /^\d{6}$/.test(n) ? { codigo: n } : null;
+  const n = t.replace(/[\s.-]/g, ''); return /^\d{6,10}$/.test(n) ? { codigo: n } : null;
 }
 // Só nomes de peças vão para o servidor: nada do jogo salvo
 export function aparenciaDe(s: object): Aparencia {

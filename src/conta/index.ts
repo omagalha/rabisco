@@ -39,7 +39,7 @@ export class Conta {
     const falta = Math.ceil((this.pedido + 60000 - Date.now()) / 1000); if (falta > 0 && this.passo === 'codigo') { this.recado = `O código pode demorar um pouco. Para pedir outro, espere ${falta} s.`; this.mudou(); return Promise.resolve(); }
     return this.faz(async (n, vale) => { await n.pede(e); if (vale()) { this.pedido = Date.now(); this.passo = 'codigo'; poe(PEDIDO, { email: e, quando: this.pedido }); } });
   }
-  confirma(t: string) { const q = leCodigo(t); if (!q) { this.recado = 'O código tem seis números.'; this.mudou(); return Promise.resolve(); } return this.faz(async (n, vale) => { await n.confirma(this.email, q); if (!vale()) return; this.pedido = 0; poe(PEDIDO, null); this.passo = 'apelido'; await this.carrega(n, vale); }); }
+  confirma(t: string) { const q = leCodigo(t); if (!q) { this.recado = 'Digite todos os números do código.'; this.mudou(); return Promise.resolve(); } return this.faz(async (n, vale) => { await n.confirma(this.email, q); if (!vale()) return; this.pedido = 0; poe(PEDIDO, null); this.passo = 'apelido'; await this.carrega(n, vale); }); }
   // Cria a ficha na primeira vez; depois, troca o apelido
   assina(t: string, skin: object) {
     const a = limpaApelido(t), mal = apelidoMal(a); if (mal) { this.recado = mal; this.mudou(); return Promise.resolve(); } if (this.ficha?.apelido === a) { this.trocando = false; this.mudou(); return Promise.resolve(); }

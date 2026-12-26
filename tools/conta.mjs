@@ -7,7 +7,7 @@ let { VITE_SUPABASE_URL: URL_, VITE_SUPABASE_PUBLISHABLE_KEY: CHAVE, CODIGOS, CO
 let ruins = 0; const ok = (t, v, x) => { if (!v) ruins++; console.log(`${v ? 'ok   ' : 'FALHA'} ${t}${v ? '' : '  ' + JSON.stringify(x)}`); }, espera = ms => new Promise(f => setTimeout(f, ms));
 const novo = () => { const m = new Map(); return createClient(URL_, CHAVE, { auth: { autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'k', storage: { getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } } }); };
 const T = 'jogadores', sorte = Date.now().toString(36).slice(-6), dados = CODIGOS?.split(',').map(p => p.split(':')), mails = dados?.map(d => d[0]) ?? [`a-${sorte}@teste.local`, `b-${sorte}@teste.local`];
-async function codigo(mail) { if (dados) return dados.find(d => d[0] === mail)[1]; for (let i = 0; i < 40; i++) { const r = await (await fetch(`${CORREIO}/api/v1/search?query=${encodeURIComponent('to:' + mail)}`)).json(); if (r.messages?.length) { const m = await (await fetch(`${CORREIO}/api/v1/message/${r.messages[0].ID}`)).json(), c = /\b\d{6}\b/.exec(m.Text)?.[0]; if (c) return c; } await espera(250); } throw new Error('o código não chegou'); }
+async function codigo(mail) { if (dados) return dados.find(d => d[0] === mail)[1]; for (let i = 0; i < 40; i++) { const r = await (await fetch(`${CORREIO}/api/v1/search?query=${encodeURIComponent('to:' + mail)}`)).json(); if (r.messages?.length) { const m = await (await fetch(`${CORREIO}/api/v1/message/${r.messages[0].ID}`)).json(), c = /\b\d{6,10}\b/.exec(m.Text)?.[0]; if (c) return c; } await espera(250); } throw new Error('o código não chegou'); }
 const cru = (rota, o = {}, token = CHAVE) => fetch(URL_ + rota, { ...o, headers: { apikey: CHAVE, ...(token === CHAVE ? {} : { Authorization: 'Bearer ' + token }), 'Content-Type': 'application/json', ...o.headers } });
 
 // ——— Sem conta nenhuma ———
@@ -17,7 +17,7 @@ const cru = (rota, o = {}, token = CHAVE) => fetch(URL_ + rota, { ...o, headers:
 // ——— Entrar com código ———
 const A = novo(), B = novo();
 for (const [c, mail, q] of [[A, mails[0], 'A'], [B, mails[1], 'B']]) {
-  if (!dados) { const r = await c.auth.signInWithOtp({ email: mail }); ok(`${q}: pediu o código`, !r.error, r.error); } const k = await codigo(mail), errado = k === '000000' ? '111111' : '000000';
+  if (!dados) { const r = await c.auth.signInWithOtp({ email: mail }); ok(`${q}: pediu o código`, !r.error, r.error); } const k = await codigo(mail), errado = k === '0'.repeat(k.length) ? '1'.repeat(k.length) : '0'.repeat(k.length);
   const m = await c.auth.verifyOtp({ email: mail, token: errado, type: 'email' }); ok(`${q}: código errado não entra`, m.error?.code === 'otp_expired' && !(await c.auth.getSession()).data.session, m.error);
   const r = await c.auth.verifyOtp({ email: mail, token: k, type: 'email' }); ok(`${q}: código certo entra`, !r.error && r.data.session, r.error); const z = await novo().auth.verifyOtp({ email: mail, token: k, type: 'email' }); ok(`${q}: o mesmo código não serve duas vezes`, z.error, z.data);
 }

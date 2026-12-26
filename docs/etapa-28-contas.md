@@ -3,7 +3,7 @@
 A fundação da parte online. Quem quiser cria uma conta com e-mail e apelido, dentro do Meu Caderno. **O progresso ainda não vai para a nuvem:** continua só no aparelho. Situação: em prévia, à espera da autorização do Thales.
 
 ## O que muda para o jogador
-- O Meu Caderno ganhou a aba **Conta**. Um só caminho serve para criar e para entrar: e-mail, código de seis números, apelido.
+- O Meu Caderno ganhou a aba **Conta**. Um só caminho serve para criar e para entrar: e-mail, código do e-mail, apelido.
 - Com conta: apelido no crachá, código de jogador permanente, data de criação, conexão, situação, trocar apelido, baixar os dados, sair e apagar a conta.
 - Perdeu o acesso? Pede outro código no mesmo e-mail. Não há senha para esquecer nem para vazar.
 - Sem conta, nada muda: o jogo não faz **nenhum pedido** ao servidor. Com conta, só conversa com ele ao abrir o Meu Caderno, nunca durante a corrida.
@@ -82,7 +82,7 @@ A primeira subida é sempre escolha do jogador, slot por slot, com cópia guarda
 ## Configuração manual (Thales)
 **1. E-mail.** O SMTP do Brevo foi ligado no `rabisco-dev` em 26/12/2026 (remetente RABISCO). O registro do servidor mostra o limite subindo de 2 para 30 e-mails por hora. A senha mora só no painel do Supabase. Falta, no projeto **rabisco-dev**:
    1. Authentication → Emails → Templates: em **Magic link** e em **Confirm sign up**, assunto `Seu código do RABISCO` e, no corpo, o conteúdo de `supabase/emails/codigo.html`.
-   2. Authentication → Sign In / Providers → Email: código valendo 600 segundos, com 6 números.
+   2. Authentication → Sign In / Providers → Email: código valendo 600 segundos, com 6 a 10 números (o jogo aceita todos; hoje são 8).
 
    O Claude não grava isso pelo conector: o Supabase só aceita pelo painel ou com um token de acesso da conta inteira, que alcançaria outros projetos.
 

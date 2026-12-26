@@ -11,7 +11,7 @@ def cartas(m): return pega('/api/v1/search?query='+urllib.parse.quote('to:'+m)).
 def codigo(m,antes=0):
     for _ in range(60):
         c=cartas(m)
-        if len(c)>antes: return re.search(r'\b\d{6}\b',pega('/api/v1/message/'+c[0]['ID'])['Text']).group()
+        if len(c)>antes: return re.search(r'\b\d{6,10}\b',pega('/api/v1/message/'+c[0]['ID'])['Text']).group()
         time.sleep(.2)
     raise SystemExit('o código não chegou')
 S=''.join(random.choices(string.ascii_lowercase,k=5)); ANA,BETO=f'ana-{S}@teste.local',f'beto-{S}@teste.local'
