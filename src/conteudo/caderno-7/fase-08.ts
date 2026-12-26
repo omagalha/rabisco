@@ -16,8 +16,8 @@ export const FASE_08: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'combo-36', nome: 'Combo de 34', condicoes: [{ tipo: 'combo', min: 34 }] },
-    { id: 'flow-30', nome: '28 segundos em Flow Máximo', condicoes: [{ tipo: 'flow-maximo', segundos: 28 }] },
+    { id: 'combo-34', nome: 'Combo de 34', condicoes: [{ tipo: 'combo', min: 34 }] },
+    { id: 'flow-28', nome: '28 segundos em Flow Máximo', condicoes: [{ tipo: 'flow-maximo', segundos: 28 }] },
     { id: 'sem-erros', nome: 'Chegue ao fim sem errar', condicoes: [{ tipo: 'sem-erros' }] },
   ],
   desbloqueio: [{ fase: 'caderno-7-fase-07' }],

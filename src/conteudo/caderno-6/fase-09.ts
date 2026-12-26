@@ -18,7 +18,7 @@ export const FASE_09: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'dez-paredes', nome: '8 frestas vencidas', condicoes: [{ tipo: 'manobra', manobra: 'tictac', min: 8 }] },
+    { id: 'oito-frestas', nome: '8 frestas vencidas', condicoes: [{ tipo: 'manobra', manobra: 'tictac', min: 8 }] },
     { id: 'dez-seguidos', nome: '10 PERFEITOS seguidos', condicoes: [{ tipo: 'perfeitos-seguidos', min: 10 }] },
     { id: 'sem-erros', nome: 'Chegue ao fim sem errar', condicoes: [{ tipo: 'sem-erros' }] },
   ],

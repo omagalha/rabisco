@@ -16,7 +16,7 @@ export const FASE_07: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'ondas', nome: 'Todas as descidas sem errar', condicoes: [{ tipo: 'todas', pecas: ['ladeira'], nome: 'as descidas' }] },
+    { id: 'todas-ladeiras', nome: 'Todas as descidas sem errar', condicoes: [{ tipo: 'todas', pecas: ['ladeira'], nome: 'as descidas' }] },
     { id: 'dez-seguidos', nome: '10 PERFEITOS seguidos', condicoes: [{ tipo: 'perfeitos-seguidos', min: 10 }] },
     { id: 'flow-20', nome: '20 segundos em Flow Máximo', condicoes: [{ tipo: 'flow-maximo', segundos: 20 }] },
   ],

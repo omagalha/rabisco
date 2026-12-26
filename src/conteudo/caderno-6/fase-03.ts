@@ -16,7 +16,7 @@ export const FASE_03: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'nove-balancos', nome: '9 grampos sem errar', condicoes: [{ tipo: 'todas', pecas: ['grampo'], nome: 'os grampos' }] },
+    { id: 'todos-grampos', nome: 'Todos os grampos sem errar', condicoes: [{ tipo: 'todas', pecas: ['grampo'], nome: 'os grampos' }] },
     { id: 'cinco-seguidos', nome: '5 PERFEITOS seguidos', condicoes: [{ tipo: 'perfeitos-seguidos', min: 5 }] },
     { id: 'combo-16', nome: 'Combo de 16', condicoes: [{ tipo: 'combo', min: 16 }] },
   ],

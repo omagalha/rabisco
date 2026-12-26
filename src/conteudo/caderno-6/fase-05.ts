@@ -15,7 +15,7 @@ export const FASE_05: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'sete-subidas', nome: 'Todas as chaminés sem errar', condicoes: [{ tipo: 'todas', pecas: ['chamine'], nome: 'as chaminés' }] },
+    { id: 'todas-chamines', nome: 'Todas as chaminés sem errar', condicoes: [{ tipo: 'todas', pecas: ['chamine'], nome: 'as chaminés' }] },
     { id: 'fuga', nome: 'Escape do bote da borracha', condicoes: [{ tipo: 'fugas', min: 1 }] },
     { id: 'sem-erros', nome: 'Chegue ao fim sem errar', condicoes: [{ tipo: 'sem-erros' }] },
   ],

@@ -16,7 +16,7 @@ export const FASE_05: Fase = {
   ],
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
-    { id: 'oito-folhas', nome: 'Todas as descidas sem errar', condicoes: [{ tipo: 'todas', pecas: ['ladeira'], nome: 'as descidas' }] },
+    { id: 'todas-ladeiras', nome: 'Todas as descidas sem errar', condicoes: [{ tipo: 'todas', pecas: ['ladeira'], nome: 'as descidas' }] },
     { id: 'quatro-rolamentos', nome: '4 rolamentos', condicoes: [{ tipo: 'manobra', manobra: 'roll', min: 4 }] },
     { id: 'combo-24', nome: 'Combo de 24', condicoes: [{ tipo: 'combo', min: 24 }] },
   ],

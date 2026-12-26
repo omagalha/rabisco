@@ -17,7 +17,7 @@ export const FASE_08: Fase = {
   objetivos: [{ tipo: 'concluir' }], estrelas: [[{ tipo: 'concluir' }], [{ tipo: 'precisao', min: 80 }], [{ tipo: 'precisao', min: 90 }, { tipo: 'sem-erros' }]],
   desafios: [
     { id: 'reguas', nome: 'Todas as réguas móveis sem errar', condicoes: [{ tipo: 'todas', pecas: ['regua-desce', 'regua-sobe'], nome: 'as réguas móveis' }] },
-    { id: 'vaults-3', nome: '3 tipos de vault', condicoes: [{ tipo: 'combo', min: 20 }] },
+    { id: 'combo-20', nome: 'Combo de 20', condicoes: [{ tipo: 'combo', min: 20 }] },
     { id: 'sem-erros', nome: 'Chegue ao fim sem errar', condicoes: [{ tipo: 'sem-erros' }] },
   ],
   desbloqueio: [{ fase: 'caderno-6-fase-07' }],
