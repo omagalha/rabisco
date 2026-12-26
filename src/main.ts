@@ -86,7 +86,7 @@ const ui = new UI($('ui'), {
   prepara(f) { if (cenaAntes(f.id, active())) void trazCenas(); if (lab) trazer(0); else sonsDe(mundoDe(f.mundo)?.estilo); usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && (ui.screen === 'skin' || ui.screen === 'vitrine')) { game.troca(hexOf(ui.skin)); } },
   pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => avisos.tela(s),
-  corridas: { estante, rivais, duela, assiste, repete, situacao: m => situacao(m, pistaDe(m).id), veio: () => rival },
+  corridas: { estante, rivais, duela, assiste, repete, situacao: m => situacao(m, pistaDe(m).id), veio: () => rival, gravada: () => gravada },
   historia: { ver: id => encena(id as CenaId, () => { passaFolha(); lobby('perfil'); }), prologo: () => jogaPrologo(() => { passaFolha(); lobby('perfil'); }), traz: () => { void trazCenas(); }, pula: () => { acabaPrologo(); }, noPrologo: () => partida?.modo === PROLOGO && (mode === 'pause' || mode === 'play') },
 });
 const avisos = new Avisos($('aviso'), id => { void ui.abreAlbum(id); }, aba => { if (aba.startsWith('item')) void ui.abreVitrine('colecao', aba.slice(5)); else if (aba === 'perfil') void ui.abrePerfil(); else void ui.abreAgenda(aba as 'hoje'); });
@@ -122,7 +122,7 @@ function doPrologo(extra?: string) { corre(PROLOGO.prepara({ extra }, active()))
 function acabaPrologo() { const d = depoisDoPrologo ?? (() => { lobby(); }); depoisDoPrologo = null; partida = null; mode = 'end'; hud.hidden = true; ui.show(''); encena('titulo', d); }
 // ——— Corridas gravadas ——— a estante guarda as deste jogo salvo; rival diz contra quem é a corrida; adv é quem corre ao lado
 interface Quem { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }
-let rec: Gravador | null = null, rival: { onde: Quem['onde']; tipo: Tipo; id: string } | null = null, adv: Adversario | null = null, disputa: Disputa | null = null, chegou = false, visor: Visor | null = null;
+let rec: Gravador | null = null, rival: { onde: Quem['onde']; tipo: Tipo; id: string } | null = null, adv: Adversario | null = null, disputa: Disputa | null = null, chegou = false, gravada = '', visor: Visor | null = null;
 const placa = new Rival($('rival')), trazFantasma = () => import('./replay/adversario');
 // A pista de uma corrida gravada, como ela é hoje, e como montar outra igual
 function pistaDe(m: Meta): { id: string; monta: () => Partida['pista']; temas: readonly number[] } {
@@ -148,9 +148,9 @@ function duela(q: Quem, tipo: Tipo) {
 function repete(id: string) { const s = active(), f = estante.fichas.find(q => q.id === id)?.meta; if (!s || !f?.semente) return; const igual = estante.fichas.map(q => q.meta).filter(m => m.pista === f.pista && situacao(m, pistaDe(m).id) === 'ok'), m = maisLonge(igual) ?? f, P = () => INFINITO.prepara({ semente: f.semente, repete: f.repete ?? f.id }, s); void contra(P(), m.id, 'tempo', 'infinito', () => P().pista); }
 // Fim da corrida: fecha a gravação, guarda e, se houve duelo, faz as contas. Nada disso mexe em marcas, moedas ou figurinhas
 function guarda(r: Resumo & { pct: number }): Duelo | null {
-  const s = active(), P = partida!, g = rec; rec = null; const d = disputa ? { ele: disputa.c.meta, tipo: disputa.tipo, conf: confronta(r, disputa.c.meta.r), eu: r } : null; placa.abre(null); if (!g || !s || !oficial) return d;
+  const s = active(), P = partida!, g = rec; rec = null; gravada = ''; const d = disputa ? { ele: disputa.c.meta, tipo: disputa.tipo, conf: confronta(r, disputa.c.meta.r), eu: r } : null; placa.abre(null); if (!g || !s || !oficial) return d;
   const modo = P.modo === INFINITO ? 'infinito' : P.modo === CORRIDA_DO_DIA ? 'dia' : 'campanha', c = g.fecha({ id: novoId(), quando: Date.now(), modo, pista: impressao(modo, modo === 'campanha' ? gerada(P.fase!) : P.pista, P), fisica: FISICA, aula: P.aula, skin: { ...traje! }, ...(P.fase ? { fase: P.fase.id } : {}), ...(P.dia ? { dia: P.dia } : {}), ...(P.extra ? { extra: P.extra } : {}), ...(P.semente ? { semente: P.semente } : {}), ...(P.repete ? { repete: P.repete } : {}) }, { fim: r.fim, pontos: r.pontos, tempo: r.tempo, precisao: r.precisao, notas: [...r.notas], erros: r.erros, combo: r.combo, metros: r.metros, pct: r.pct });
-  if (c && r.metros >= 30) void estante.poe(s, c); return d; // quem mal saiu do lugar não ocupa espaço
+  if (c && r.metros >= 30) { gravada = c.meta.id; void estante.poe(s, c); } return d; // quem mal saiu do lugar não ocupa espaço
 }
 // Assistir. O jogo salvo não é tocado: nenhuma das funções de prêmio, marca ou desafio é chamada daqui
 async function assiste(id: string) {
