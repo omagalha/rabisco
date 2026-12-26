@@ -3,14 +3,18 @@ import { pista } from './conteudo';
 import type { Game } from './game';
 import type { Pista } from './level';
 import { registra, type Registro } from './progresso';
-import { Gerador, sementeNova, type Opcoes } from './infinito/gerador';
+import { sementeNova } from './infinito/gerador';
+import { ATUAL, cria, type Edicao } from './infinito/edicoes';
+import { agora } from './relogio';
+import { marcasDe, temporadaEm } from './infinito/temporadas';
 import type { ResultadoCorrida } from './resultado';
 import type { Dia } from './desafios/datas';
 import { pistaDoDia, receita } from './desafios/percurso';
 import type { Save } from './save';
+export type Ensaio = { inicio?: number; faixa?: number; so?: readonly string[]; novos?: boolean }; // o que as bancadas pedem ao gerador
 // Um modo decide de onde vem a pista, quando a corrida acaba e o que é guardado. O motor é o mesmo para todos.
-export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean; semente?: string; ensaio?: boolean; dia?: Dia; extra?: string; repete?: string } // dia: só na Corrida do Dia. ensaio: corrida das ferramentas, não guarda nada
-export interface Pedido { fase?: Fase; data?: Dia; extra?: string; semente?: string; ensaio?: Opcoes; repete?: string }   // o que quem chama já sabe; cada modo usa o que precisa
+export interface Partida { modo: Modo; fase: Fase | null; pista: Pista; aula: boolean; semente?: string; ensaio?: boolean; dia?: Dia; extra?: string; repete?: string; edicao?: Edicao } // edicao: só no modo sem fim. dia: só na Corrida do Dia. ensaio: corrida das ferramentas, não guarda nada
+export interface Pedido { fase?: Fase; data?: Dia; extra?: string; semente?: string; ensaio?: Ensaio; repete?: string; edicao?: Edicao }   // o que quem chama já sabe; cada modo usa o que precisa
 export interface Modo {
   id: string; nome: string;
   prepara(p: Pedido, s: Save | null): Partida;                            // carrega ou gera o percurso
@@ -29,10 +33,11 @@ export const TREINO: Modo = {
   prepara() { throw new Error('o treino recebe um jogo já em andamento'); },
   registra: () => null,
 };
-// Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/registro.ts, longe do progresso da campanha
+// Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/temporadas.ts, longe do progresso da campanha.
+// Uma corrida nova é sempre da edição atual; as antigas pedem a edição em que foram feitas
 export const INFINITO: Modo = {
   id: 'infinito', nome: 'Sem Última Página',
-  prepara(p, s) { const semente = p.semente ?? sementeNova(), fonte = new Gerador(semente, p.ensaio ?? { recorde: p.repete ? undefined : s?.semFim?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, pista: { percurso: '', temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio, repete: p.repete }; }, // repete: a pista de uma corrida guardada, contra o fantasma dela
+  prepara(p, s) { const semente = p.semente ?? sementeNova(), edicao = p.edicao ?? ATUAL, T = temporadaEm(agora()), fonte = cria(edicao, semente, p.ensaio ?? { recorde: p.repete || edicao !== T.edicao ? undefined : marcasDe(s, T.id)?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, edicao, pista: { percurso: '', temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio, repete: p.repete }; }, // repete: a pista de uma corrida guardada, contra o fantasma dela
   registra: () => null,
 };
 // Corrida do Dia: uma pista finita saída do gerador, igual para todos naquela data. As marcas ficam em desafios/motor.ts, longe da campanha e do modo sem fim

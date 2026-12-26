@@ -1,17 +1,18 @@
 import { armazem, type Armazem, type Ficha } from './armazem';
 import { maisLonge, melhorPontos, melhorTempo } from './comparacao';
 import { desempacota, empacota, type Corrida, type Meta } from './formato';
+import { edicaoDe } from '../infinito/edicoes';
 import { mesmaPista, novoId } from './identidade';
 // As corridas de um jogo salvo: o que fica, o que sai e por quê. A regra é uma conta só, sem banco e sem tela, para poder ser testada.
 export const ULTIMAS = 5, FAVORITAS = 20, DIAS = 14, TETO = 5 * 1024 * 1024; // bytes por jogo salvo
-export type Papel = 'tempo' | 'pontos' | 'distancia' | 'dia' | 'ultima' | 'favorita' | 'pista';
+export type Papel = 'tempo' | 'pontos' | 'distancia' | 'classico' | 'dia' | 'ultima' | 'favorita' | 'pista';
 // O que cada corrida é: vazio = pode sair
 export function papeis(l: readonly Ficha[]): Map<string, Papel[]> {
   const o = new Map<string, Papel[]>(l.map(f => [f.id, []])), da = (m: Meta | null, p: Papel) => { if (m && !o.get(m.id)!.includes(p)) o.get(m.id)!.push(p); }, M = l.map(f => f.meta), grupos: Meta[][] = [];
   for (const m of M) { const g = grupos.find(q => mesmaPista(q[0], m)); if (g) g.push(m); else grupos.push([m]); }
   for (const g of grupos.filter(g => g[0].modo === 'campanha')) { da(melhorTempo(g), 'tempo'); da(melhorPontos(g), 'pontos'); }
   const dias = [...new Set(M.filter(m => m.modo === 'dia').map(m => m.dia!))].sort().slice(-DIAS); for (const g of grupos.filter(g => g[0].modo === 'dia' && dias.includes(g[0].dia!))) { da(melhorTempo(g), 'tempo'); da(melhorPontos(g) ?? maisLonge(g), 'dia'); }
-  const inf = M.filter(m => m.modo === 'infinito'), rec = maisLonge(inf.filter(m => !m.repete)); da(rec, 'distancia'); if (rec) da(maisLonge(inf.filter(m => m.id !== rec.id && mesmaPista(m, rec))), 'pista'); // a melhor tentativa de bater o recorde na mesma pista também fica
+  for (const e of new Set(M.filter(m => m.modo === 'infinito').map(m => edicaoDe(m.pista)))) { const inf = M.filter(m => m.modo === 'infinito' && edicaoDe(m.pista) === e), rec = maisLonge(inf.filter(m => !m.repete)); da(rec, e === 1 ? 'classico' : 'distancia'); if (rec) da(maisLonge(inf.filter(m => m.id !== rec.id && mesmaPista(m, rec))), 'pista'); } // cada edição do modo sem fim guarda o próprio recorde. E: // a melhor tentativa de bater o recorde na mesma pista também fica
   for (const m of [...M].sort((a, b) => b.quando - a.quando).slice(0, ULTIMAS)) da(m, 'ultima'); for (const f of l) if (f.favorita) da(f.meta, 'favorita'); return o;
 }
 // Quem sai para caber: primeiro quem não é nada; se ainda passar do teto, as mais antigas entre as que são só "últimas", depois as marcas dos dias. Recorde e favorita nunca saem sozinhos

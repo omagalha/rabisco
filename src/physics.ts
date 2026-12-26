@@ -34,7 +34,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function apoiosDe(H: number) { const s = Math.min(W.sobe, (H - W.primeiro - 92) / (H < 330 ? 1 : H <= 510 ? 3 : 5)), L: { lado: 1 | -1; y: number }[] = [{ lado: 1, y: W.primeiro }]; for (let q = L[0]; !(q.lado < 0 && H - q.y <= W.sai) && L.length < 20;) L.push(q = { lado: q.lado < 0 ? 1 : -1, y: q.y + Math.min(W.sobe, s, Math.max(40, H - q.y - 40)) }); return L; }
 export class Player {
   base = 0; // modo sem fim: quanto as coordenadas já foram recentradas. A distância de verdade é base + x
-  desloca(d: number) { this.base += d; this.x -= d; this.from.x -= d; this.pulso -= d; this.rasgo -= d; }
+  desloca(d: number) { this.base += d; this.x -= d; this.from.x -= d; this.pulso -= d; this.rasgo -= d; if (this.bal) this.bal.x -= d; if (this.pega) this.pega.x -= d; if (this.tt) { this.tt.bx -= d; this.tt.alvo -= d; } } // também no meio de um balanço ou entre paredes
   x = 0; y = 0; vy = 0; st: State = 'run'; t = 0; dur = 0; serial = 0;
   fi = 0; ritmo = 1; mult = 1; stage = 0; slow = 1; airV = 335; private brake = 0; // mult e stage vêm do Flow
   apex = 0; rollAge = -1; trick = false; u = 0; impact = 0; landed = 0; move: Move = 'jump'; v0 = 620;

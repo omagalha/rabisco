@@ -50,7 +50,7 @@ export class Montador {
   }
 }
 // De onde vem uma pista sem fim. Só a posição do corredor decide QUANDO gerar; O QUE é gerado sai da semente, e nunca de como a pessoa joga
-export interface Fonte { alimenta(m: Montador, base: number): void; vive?(metros: number): void; jogo?: unknown } // acrescenta o próximo trecho; base = quanto as coordenadas já foram recentradas
+export interface Fonte { alimenta(m: Montador, base: number): void; vive?(metros: number): void; jogo?: unknown; proximo?: number } // acrescenta o próximo trecho; base = quanto as coordenadas já foram recentradas; proximo = o papel da página que ainda nem foi escrita
 
 export function buildLevel(pista: Pista): Level {
   if (pista.pronta) return pista.pronta();

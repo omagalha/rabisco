@@ -392,6 +392,8 @@ export class Renderer {
   }
 
   // A borracha sozinha, para a abertura
+  // Papel, manchas e borracha de um tema, antes de ele aparecer. Uma coisa por chamada; devolve falso quando já está tudo pronto
+  aquece(i: number, e: number): boolean { const t = THEMES[i]; if (t.f === 2 && !this.dots[i]) { this.dots[i] = this.halftone(t, i === 4); return true; } if (!this.papeis[i]) { this.papel(i, t); return true; } if (!this.smudges[i]) { this.smudges[i] = this.smudge(t, i); return true; } if (ESTILOS[e] && !this.corpo[e]) { this.borracha(e); return true; } return false; }
   borracha(e = 0) { return this.corpo[e] ??= this.body(e); }
   // Miniatura parada, usada nos cartões de jogo salvo
   // foco: o que o cartão quer mostrar. Sem foco, o corpo inteiro

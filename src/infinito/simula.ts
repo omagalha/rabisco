@@ -1,14 +1,18 @@
 import { STEP, type Game } from '../game';
 import type { Obs } from '../level';
-import { ALVO, caindo, dado, travar, type Fabrica, type Perfil } from '../balanco';
+import { ALVO, Maos, caindo, dado, travar, type Fabrica, type Perfil } from '../balanco';
+import { Gerador2 } from './gerador2';
 import { Gerador, type Opcoes } from './gerador';
 export { CATALOGO, ESTREIAS, ficha } from './catalogo';
 export { EXPANSAO } from './expansao';
+export { CATALOGO_2, ESTREIAS_2, GRANDES, NOVOS } from './catalogo2';
+export { NOMES, EDICAO_2, ESTILO_2, Gerador2, PAPEIS_DE, folga2 } from './gerador2';
 // Joga o modo sem fim sem tela, com os mesmos jogadores simulados da campanha. Só carrega nas ferramentas.
-export interface CorridaSemFim { fim: string; causa: string; metros: number; pontos: number; tempo: number; combo: number; erros: number; notas: number[]; peca: string; trecho: string; flowMaximo: number; manobras: Record<string, number>; pecas: Record<string, [number, number]>; ger: Gerador; g: Game }
-export interface Limite { segundos?: number; metros?: number; flow?: number; aCada?: (g: Game, k: number) => void; borracha?: false }
+export interface CorridaSemFim { fim: string; causa: string; metros: number; pontos: number; tempo: number; combo: number; erros: number; notas: number[]; peca: string; trecho: string; flowMaximo: number; manobras: Record<string, number>; pecas: Record<string, [number, number]>; ger: Gerador | Gerador2; g: Game }
+export interface Limite { segundos?: number; metros?: number; flow?: number; aCada?: (g: Game, k: number) => void; borracha?: false; edicao?: 1 | 2 }
 export function correr(G: Fabrica, pf: Perfil, semente: string | number, sorte: number, lim: Limite = {}, o: Opcoes = {}, guarda = false): CorridaSemFim {
-  const ger = new Gerador(semente, o); ger.guarda = guarda; const g = new G(false, false, { percurso: '', fonte: ger, borracha: lim.borracha }), p = g.p, r = dado(sorte); if (lim.flow !== undefined) travar(g, lim.flow);
+  const ger = lim.edicao === 2 ? new Gerador2(semente, o) : new Gerador(semente, o); ger.guarda = guarda; const g = new G(false, false, { percurso: '', fonte: ger, borracha: lim.borracha }), p = g.p, r = dado(sorte); if (lim.flow !== undefined) travar(g, lim.flow);
+  const maos = lim.edicao === 2 ? new Maos(pf, sorte, d => g.swipe(d)) : null; // grampo, descida e paredes pedem um segundo gesto
   let alvo: Obs | null = null, tira = 0, falta = false, errado = false, feito = false, parado = 0, tG = -9, prox = 0, dirA = '', eA = 0, queda = 0, pend = 0, ultima = ''; const pecas: Record<string, [number, number]> = {}, S = (lim.segundos ?? 3600) / STEP, M = (lim.metros ?? 1e9) * 60;
   for (let k = 0; k < S && !g.over && p.base + p.x < M; k++) {
     const obs = p.nextObs(), agora = k * STEP, e = g.errors;
@@ -16,9 +20,9 @@ export function correr(G: Fabrica, pf: Perfil, semente: string | number, sorte: 
     if (obs?.pista && p.naPista) { if (p.imp.t < STEP * 1.5) prox = agora + pf.reacao + .3; if (!feito && agora >= prox && p.timeTo(obs) > ALVO.g + tira + .11) { g.swipe('right'); prox = agora + Math.max(.06, (1 + .2 * r.n()) / (pf.taxa ?? 4.5)); } } if (p.st === 'air' && p.move === 'longleap' && p.vy < -450 && (g.level.floors[p.fi + 1]?.y ?? 0) < p.floor.y - 100 && p.rollAge < 0) g.swipe('down');
     if (obs && !feito && !falta) {
       if (obs.kind === 'd') { if (caindo(g, obs) < ALVO.d + tira) { feito = true; tG = agora; dirA = 'down'; g.swipe(errado ? 'up' : 'down'); } }
-      else if (p.st !== 'wall' && p.st !== 'slam' && p.timeTo(obs) < Math.max(.005, (ALVO[obs.tipo] ?? ALVO[obs.kind]) + tira)) { feito = true; tG = agora; dirA = obs.kind === 'b' ? 'down' : 'up'; g.swipe((obs.kind === 'b') !== errado ? 'down' : 'up'); }
+      else if (p.st !== 'wall' && p.st !== 'slam' && p.st !== 'balanco' && !p.tt && p.timeTo(obs) < Math.max(.005, (ALVO[obs.tipo] ?? ALVO[obs.kind]) + tira)) { feito = true; tG = agora; dirA = obs.kind === 'b' ? 'down' : 'up'; g.swipe((obs.kind === 'b') !== errado ? 'down' : 'up'); }
     }
-    const demora = () => Math.max(.15, pf.reacao * (1 + .3 * r.n()));
+    maos?.passo(g); const demora = () => Math.max(.15, pf.reacao * (1 + .3 * r.n()));
     if (p.st === 'wall') { if (parado <= 0) parado = demora(); if (p.t > parado) { g.swipe('up'); parado = 0; } }
     if (p.st === 'fall' && p.chance) { if (!queda) queda = demora(); if ((queda -= STEP) <= 0) { queda = 9; g.swipe('up'); } } else queda = 0;
     if (p.st === 'hang') { if (!pend) pend = demora(); if (p.t > pend) { pend = 9; g.swipe('up'); } } else pend = 0;

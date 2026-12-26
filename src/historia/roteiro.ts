@@ -20,7 +20,7 @@ export function liberada(s: Save, id: string) { const e = ROTEIRO.find(q => q.id
 // A cena que passa antes desta corrida, se houver. Quem já venceu a fase não é interrompido; e o prólogo é só para quem nunca correu
 export function cenaAntes(fase: string, s: Save | null): CenaId | null {
   const e = s && ROTEIRO.find(q => q.antes === fase); if (!e || vista(s, e.id) || venceu(s, fase)) return null;
-  return e.id === 'prologo' && (s.total.partidas > 0 || !!s.semFim?.partidas || !!Object.keys(s.desafios?.corridas ?? {}).length) ? null : e.id;
+  return e.id === 'prologo' && (s.total.partidas > 0 || !!s.semFim?.partidas || !!s.semFimT || !!Object.keys(s.desafios?.corridas ?? {}).length) ? null : e.id;
 }
 export const cenaDepois = (fase: string, s: Save | null): CenaId | null => { const e = s && ROTEIRO.find(q => q.depois === fase); return e && !vista(s, e.id) ? e.id : null; };
 export function anota(s: Save, id: string) { const h = s.historia ??= { vistas: [] }; if (!h.vistas.includes(id)) h.vistas.push(id); }

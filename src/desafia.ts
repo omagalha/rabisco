@@ -7,13 +7,14 @@ import { MUNDOS, mundoAberto } from './conteudo';
 import { personagens } from './estojo';
 import { PRESETS, presetOf } from './skin-presets';
 import type { FimSemFim } from './infinito/registro';
+import { tudoSemFim } from './infinito/temporadas';
 import type { ResultadoCorrida } from './resultado';
 import type { Save } from './save';
 import { PADRAO, type Skin } from './skins';
 import { eventoPedido } from './relogio';
 // Liga os desafios ao jogo salvo e ao que a corrida devolve. Quem chama grava depois.
 EVENTO_TESTE.id = eventoPedido;
-export const perfilDe = (s: Save): Perfil => { const f = Object.values(s.fases); return { fases: f.filter(q => q.vitorias > 0).length, tres: f.filter(q => q.vitorias > 0 && q.estrelas >= 3).length, cadernos: MUNDOS.filter(m => mundoAberto(m, s.fases)).length, alcance: s.semFim?.distancia ?? 0, ...gente(s) }; };
+export const perfilDe = (s: Save): Perfil => { const f = Object.values(s.fases); return { fases: f.filter(q => q.vitorias > 0).length, tres: f.filter(q => q.vitorias > 0 && q.estrelas >= 3).length, cadernos: MUNDOS.filter(m => mundoAberto(m, s.fases)).length, alcance: tudoSemFim(s)?.distancia ?? 0, ...gente(s) }; };
 const gente = (s: Save) => { const l = personagens(s); return { pessoas: l.length, grupos: [...new Set(l.map(i => PRESETS.find(p => p.id === i.id)?.grupo ?? ''))] }; };
 // O estado de hoje, já renovado. null: salvo por uma versão mais nova do jogo, ninguém mexe
 const lidos = new WeakMap<object, true>();

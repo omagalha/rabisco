@@ -38,7 +38,7 @@ export class Hud {
   // Sem fim: no lugar da barra de progresso, a faixa em que ele entrou e quanto falta para o próprio recorde
   private semFim(g: Game) {
     for (const a of g.avisos.splice(0)) {
-      if (a.tipo === 'faixa') { this.meta.innerHTML = `<b>${a.s}</b>`; this.meta.className = 'faixa'; this.metaT = g.tempo + 2.6; this.falta = ''; continue; }
+      if (a.tipo === 'faixa' || a.tipo === 'caderno') { this.meta.innerHTML = `<b>${a.s}</b>`; this.meta.className = 'faixa'; this.metaT = g.tempo + 2.6; this.falta = ''; continue; }
       this.news.innerHTML = `<div class="${a.tipo === 'recorde' ? 'top bateu' : 'km'}">${a.tipo === 'recorde' ? PINGOS : ''}<b>${a.s}</b>${RISCO}</div>`; const el = this.news.firstElementChild!; setTimeout(() => el.remove(), a.tipo === 'recorde' ? 1700 : 1300); sfx.flow(a.tipo === 'recorde' ? 3 : 1);
     }
     if (g.tempo < this.metaT) return; const d = this.recorde - Math.floor(g.percorrido / 60), s = this.recorde < 60 || g.over ? '' : d > 0 ? d <= 150 ? `faltam ${d} m para o recorde` : '' : d > -60 ? `recorde +${-d} m` : `recorde +${Math.floor(-d / 10) * 10} m`;

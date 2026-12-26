@@ -205,7 +205,34 @@ export function graficos(n: number) { if (n === nivel) return; if ((n === 2) !==
 function faixa(i: number, c: number) {
   const n = i * 3 + c; if (FAIXAS[n]) return FAIXAS[n]; const K = CAMADAS[i][c], Q = K.q * (nivel === 2 ? .6 : 1), cv = document.createElement('canvas'); cv.width = Math.round(K.w * Q); cv.height = Math.round(K.h * Q); const g = cv.getContext('2d')!, l = new Lapis(g, K.cor, K.fill, K.larg);
   for (const d of [-K.w, K.w, 0]) { g.setTransform(cv.width / K.w, 0, 0, Q, d * cv.width / K.w, 0); l.n = 0; K.pinta(l); } // o que sai de um lado entra pelo outro
-  g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); return FAIXAS[n] = cv;
+  desbota(g, K, cv, Q); return FAIXAS[n] = cv;
+}
+function desbota(g: CanvasRenderingContext2D, K: Camada, cv: HTMLCanvasElement, Q: number) { g.setTransform(1, 0, 0, Q, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; const G = g.createLinearGradient(0, 215, 0, 350); G.addColorStop(0, 'rgba(0,0,0,0)'); G.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = G; g.fillRect(0, 0, cv.width, K.h); } // perde força perto do chão
+// ——— Aos poucos ——— no modo sem fim, o cenário do próximo caderno é desenhado enquanto se corre neste, alguns traços por quadro.
+// A pintura de sempre roda uma vez sobre uma folha de mentira, que só anota os comandos; depois eles são repetidos na folha de verdade, em fatias de poucos milissegundos. O resultado é o mesmo, ponto por ponto
+type Comando = [string, unknown, boolean]; // nome, argumentos ou valor, é propriedade?
+const NA_HORA = new Set(['createLinearGradient', 'createRadialGradient', 'createPattern', 'measureText', 'getTransform', 'isPointInPath']);
+export function anotador(g: CanvasRenderingContext2D, fita: Comando[]): CanvasRenderingContext2D {
+  let est: Record<string, unknown> = {}; const pilha: Record<string, unknown>[] = []; return new Proxy({} as CanvasRenderingContext2D, {
+    get(_, k: string) { if (k === 'canvas') return g.canvas; if (k in est) return est[k]; const v = (g as unknown as Record<string, unknown>)[k]; if (typeof v !== 'function') return v; if (NA_HORA.has(k)) return v.bind(g); return (...a: unknown[]) => { if (k === 'save') pilha.push({ ...est }); else if (k === 'restore') est = pilha.pop() ?? {}; fita.push([k, a, false]); }; },
+    set(_, k: string, v) { est[k] = v; fita.push([k, v, true]); return true; } });
+}
+export function repete(g: CanvasRenderingContext2D, fita: readonly Comando[], i: number, ate: () => boolean): number { const q = g as unknown as Record<string, unknown>; for (; i < fita.length; i++) { const [k, a, p] = fita[i]; if (p) q[k] = a; else (q[k] as (...x: unknown[]) => void).apply(g, a as unknown[]); if ((i & 15) === 15 && ate()) return i + 1; } return i; }
+interface Obra { n: number; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; fita: Comando[]; i: number; volta: number; Q: number; K: Camada }
+let tarefa: Obra | null = null; const nasceu: number[] = []; let devagar = false;
+export const aosPoucos = (v: boolean) => { devagar = v; if (!v) { tarefa = null; nasceu.length = 0; } }; // ligado, uma camada que falta é pulada e depois surge, em vez de ser desenhada inteira no meio de um quadro
+export const faixasDe = (i: number) => [0, 1, 2].map(c => FAIXAS[i * 3 + c]).filter(Boolean); // para os testes
+export const falta = (i: number) => !!CAMADAS[i] && !paginaPronta(i);
+// Trabalha até o prazo. Devolve falso quando não há mais nada a fazer
+export function adianta(ms: number): boolean {
+  if (!kitPronto()) return true; const fim = performance.now() + ms, acabou = () => performance.now() >= fim;
+  if (tarefa && (FAIXAS[tarefa.n] || !temas.includes(Math.floor(tarefa.n / 3)) || !usa(tarefa.n % 3))) tarefa = null;
+  while (!acabou()) {
+    if (!tarefa) { let n = -1; for (const t of temas) { if (!CAMADAS[t]) continue; for (const c of [1, 2, 0]) if (n < 0 && usa(c) && !FAIXAS[t * 3 + c]) n = t * 3 + c; if (n >= 0) break; } if (n < 0) return temas.some(t => !CAMADAS[t]);
+      const K = CAMADAS[Math.floor(n / 3)][n % 3], Q = K.q * (nivel === 2 ? .6 : 1), cv = document.createElement('canvas'); cv.width = Math.round(K.w * Q); cv.height = Math.round(K.h * Q); const g = cv.getContext('2d')!, fita: Comando[] = []; K.pinta(new Lapis(anotador(g, fita), K.cor, K.fill, K.larg)); g.lineCap = g.lineJoin = 'round'; tarefa = { n, cv, g, fita, i: 0, volta: 0, Q, K }; continue; } // a do meio primeiro: é a que mais aparece
+    const o = tarefa, { g, K, cv } = o; if (!o.i) g.setTransform(cv.width / K.w, 0, 0, o.Q, [-K.w, K.w, 0][o.volta] * cv.width / K.w, 0); o.i = repete(g, o.fita, o.i, acabou); if (o.i < o.fita.length) return true;
+    o.i = 0; if (++o.volta < 3) continue; desbota(g, K, cv, o.Q); FAIXAS[o.n] = cv; tarefa = null;
+  } return true;
 }
 export const paginaPronta = (i: number) => !CAMADAS[i] || [0, 1, 2].every(c => !usa(c) || FAIXAS[i * 3 + c]);
 export const temaPronto = (i: number) => !!CAMADAS[i] && paginaPronta(i);
@@ -217,12 +244,13 @@ export function fundo(g: CanvasRenderingContext2D, i: number, W: number, H: numb
   g.save(); g.setTransform(s, 0, 0, s, 0, 0);
   CAMADAS[i].forEach((K, c) => {
     if (!usa(c) || (menu && c === 2)) return; // no menu, nada atrás do título
+    const n = i * 3 + c; if (devagar && !FAIXAS[n]) { nasceu[n] = tempo; return; } g.globalAlpha = nasceu[n] === undefined ? 1 : Math.min(1, (tempo - nasceu[n]) / .7);
     const im = faixa(i, c), o = x * K.f + c * 370, dy = Math.tanh(y / 420) * SOBRA * (.3 + .35 * c) - SOBRA + (c === 2 ? 20 : 0); let k = Math.floor(o / K.w); for (let X = k * K.w - o; X < vw; X += K.w) { const x0 = Math.max(0, X), x1 = Math.min(vw, X + K.w); const y0 = Math.max(0, -dy), y1 = Math.min(K.h, fim - dy); if (x1 > x0 && y1 > y0) g.drawImage(im, (x0 - X) / K.w * im.width, y0 * im.height / K.h, (x1 - x0) / K.w * im.width, (y1 - y0) * im.height / K.h, x0, dy + y0, x1 - x0, y1 - y0); }
     if (i === 1 && c === 1 && nivel < 2) for (const [gx, gy, br] of [[330, 120, 190], [1260, 160, 220]]) for (let r = -1; r < 2; r++) { // o gancho dos guindastes balança
       const X = gx + br * .62 + (k + r) * K.w - o; if (X < -40 || X > vw + 40) continue; const Y = gy + dy, a = Math.sin(tempo * .9 + gx) * .12, q = 74, hx = X + Math.sin(a) * q, hy = Y + Math.cos(a) * q; g.strokeStyle = K.cor; g.lineWidth = 1.8; g.beginPath(); g.moveTo(X, Y); g.lineTo(hx, hy); g.lineTo(hx - 22, hy + 14); g.moveTo(hx, hy); g.lineTo(hx + 22, hy + 14); g.rect(hx - 26, hy + 14, 52, 9); g.stroke();
     }
   });
-  if (nivel < 2) VIVAS[i]?.(g, vw, x, tempo);
+  g.globalAlpha = 1; if (nivel < 2) VIVAS[i]?.(g, vw, x, tempo);
   if (i === 0 && nivel < 2) for (let n = 0; n < 2; n++) { // aviões de papel planando
     const V = vw + 420, u = (tempo * (34 + n * 15) - x * (.34 + n * .1) + n * 560) % V, X = (u + V) % V - 150, Y = 84 + n * 62 + Math.sin(tempo * .8 + n * 2) * 16, r = Math.cos(tempo * .8 + n * 2) * .16; g.strokeStyle = '#a9a495'; g.lineWidth = 2; g.fillStyle = '#fffdf6';
     g.save(); g.translate(X, Y); g.rotate(r); g.beginPath(); aviao(g, 0, 0, .95 + n * .25); g.fill(); g.stroke(); g.setLineDash([7, 9]); g.globalAlpha = .6; g.beginPath(); g.moveTo(-40, 2); g.quadraticCurveTo(-80, 16, -124, 2); g.stroke(); g.restore();

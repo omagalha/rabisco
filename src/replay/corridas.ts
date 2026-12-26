@@ -1,5 +1,6 @@
 import { MUNDOS } from '../conteudo';
 import { curta } from '../desafios/datas';
+import { edicaoDe } from '../infinito/edicoes';
 import { pontos, relogio } from '../medidas';
 import type { Ficha } from './armazem';
 import { FAVORITAS, TETO, type Estante, type Papel } from './estante';
@@ -7,9 +8,9 @@ import type { Meta } from './formato';
 import type { Situacao } from './identidade';
 // Minhas Corridas: a lista em Meu Caderno. Só desenha; quem guarda é a estante
 export type Filtro = 'todas' | 'recordes' | 'favoritas' | 'duelos';
-const FILTROS: readonly [Filtro, string][] = [['todas', 'Todas'], ['recordes', 'Recordes'], ['favoritas', 'Favoritas'], ['duelos', 'Duelos']], PAPEL: Partial<Record<Papel, string>> = { tempo: 'melhor tempo', pontos: 'melhor pontuação', distancia: 'recorde', dia: 'melhor do dia', pista: 'melhor nesta pista' };
+const FILTROS: readonly [Filtro, string][] = [['todas', 'Todas'], ['recordes', 'Recordes'], ['favoritas', 'Favoritas'], ['duelos', 'Duelos']], PAPEL: Partial<Record<Papel, string>> = { tempo: 'melhor tempo', pontos: 'melhor pontuação', distancia: 'recorde', classico: 'recorde clássico', dia: 'melhor do dia', pista: 'melhor nesta pista' };
 export const cent = (s: number) => { const m = Math.floor(s / 60), r = (Math.floor((s - m * 60) * 100 + 1e-6) / 100).toFixed(2).padStart(5, '0').replace('.', ','); return `${m}:${r}`; }; // 1:02,34
-export function nomeDaCorrida(m: Meta): string { if (m.modo === 'infinito') return m.repete ? 'Sem Última Página, pista repetida' : 'Sem Última Página'; if (m.modo === 'dia') return `Corrida do Dia, ${curta(m.dia as never)}`; const w = MUNDOS.find(q => q.lista.includes(m.fase!)); return w ? `Fase ${w.ordem}-${w.lista.indexOf(m.fase!) + 1}` : 'Fase'; }
+export function nomeDaCorrida(m: Meta): string { if (m.modo === 'infinito') return `Sem Última Página${edicaoDe(m.pista) === 1 ? ' clássico' : ''}${m.repete ? ', pista repetida' : ''}`; if (m.modo === 'dia') return `Corrida do Dia, ${curta(m.dia as never)}`; const w = MUNDOS.find(q => q.lista.includes(m.fase!)); return w ? `Fase ${w.ordem}-${w.lista.indexOf(m.fase!) + 1}` : 'Fase'; }
 export const FIM = { win: 'chegou', caught: 'apagado', fell: 'caiu', parou: 'parou' } as const;
 const quando = (t: number) => { const d = new Date(t), h = new Date(), z = (n: number) => String(n).padStart(2, '0'); return d.toDateString() === h.toDateString() ? `hoje, ${z(d.getHours())}:${z(d.getMinutes())}` : `${z(d.getDate())}/${z(d.getMonth() + 1)}`; };
 export function lista(e: Estante, f: Filtro, armada: string, situacao: (m: Meta) => Situacao, cheio: boolean): string {

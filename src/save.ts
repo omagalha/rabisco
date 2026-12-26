@@ -2,6 +2,7 @@ import { PADRAO, type Skin } from './skins';
 import { migra, ESQUEMA, type Dados } from './migra';
 import type { Habilidades } from './habilidades';
 import type { SemFim } from './infinito/registro';
+import type { SemFimPorTemporada } from './infinito/temporadas';
 import type { EstadoConquistas } from './conquistas/tipos';
 import type { EstadoDesafios } from './desafios/tipos';
 import type { Economia } from './economia/carteira';
@@ -9,7 +10,7 @@ import type { Inventario } from './cosmeticos/inventario';
 import type { Historia } from './historia/roteiro';
 import { SALVA } from './relogio';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string } } // semFim só existe depois da primeira corrida do modo sem fim; conquistas, desafios, economia e itens, depois da primeira avaliação
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; semFimT?: SemFimPorTemporada; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string } } // semFim: os recordes clássicos, até a v0.26; semFimT: os de agora, por temporada. Só existem depois da primeira corrida; conquistas, desafios, economia e itens, depois da primeira avaliação
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean; fantasma: boolean } // fantasma: desenhar o adversário; desligado, ficam só os números
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }

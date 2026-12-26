@@ -12,6 +12,7 @@ import { encontradas, porVer } from './historia/roteiro';
 import { duelos, lista, type Filtro } from './replay/corridas';
 import type { Estante } from './replay/estante';
 import type { Meta } from './replay/formato';
+import { tudoSemFim } from './infinito/temporadas';
 import type { Situacao } from './replay/identidade';
 import { persist, type Save } from './save';
 import type { Skin } from './skins';
@@ -22,7 +23,7 @@ const km = (m: number) => m >= 10000 ? `${pontos(m / 1000)} km` : m >= 1000 ? `$
 // Tudo que a ficha mostra, tirado do jogo salvo
 const FASES = MUNDOS.flatMap(m => m.lista);
 export function numeros(s: Save) {
-  const f = FASES.map(id => s.fases[id]), T = s.total, q = s.semFim, e = economia(s), d = s.desafios, C = d?.contas, dias = Object.values(d?.corridas ?? {}), max = (...n: (number | null | undefined)[]) => Math.max(0, ...n.map(v => v ?? 0)), feitas = f.filter(x => (x?.vitorias ?? 0) > 0);
+  const f = FASES.map(id => s.fases[id]), T = s.total, q = tudoSemFim(s), e = economia(s), d = s.desafios, C = d?.contas, dias = Object.values(d?.corridas ?? {}), max = (...n: (number | null | undefined)[]) => Math.max(0, ...n.map(v => v ?? 0)), feitas = f.filter(x => (x?.vitorias ?? 0) > 0);
   return { metros: T.metros + (q?.metros ?? 0) + (e?.doDia.metros ?? 0), partidas: T.partidas + (q?.partidas ?? 0) + (e?.doDia.partidas ?? 0), tempo: T.tempo + (q?.segundos ?? 0) + (e?.doDia.tempo ?? 0), fases: feitas.length, estrelas: feitas.reduce((a, x) => a + x!.estrelas, 0), figurinhas: resumo(s.conquistas).obtidas,
     combo: max(q?.combo, ...f.map(x => x?.combo), ...dias.map(x => x.combo)), precisao: max(q?.precisao, ...feitas.map(x => x!.precisao), ...dias.map(x => x.precisao)), recorde: q?.distancia ?? 0, desafios: (C?.diarias ?? 0) + (C?.semanais ?? 0) + (C?.eventos ?? 0), corridas: C?.corridas ?? 0, dias: C?.dias ?? 0, erros: T.erros + (q?.erros ?? 0), perfeitos: T.perfeitos };
 }

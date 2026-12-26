@@ -18,6 +18,8 @@ const MIX = {
   // Pacote V4: Salto entre Paredes, grampo e descida (docs/sons-v4.md)
   tictac_apoio_01: [.5, .06], tictac_apoio_02: [.55, .06], tictac_impulso_01: [.44, .06], tictac_impulso_02: [.37, .06], tictac_escorrega: [.4, .2],
   grampo_agarra_01: [.42, .15], grampo_agarra_02: [.42, .15], grampo_solta_01: [.34, .15], grampo_solta_02: [.35, .15], descida_impulso: [.5, .2], descida_grafite_loop: [.34, 0],
+  // Pacote V5: virada, acerto e final dos Cadernos 6 e 7
+  virada_impossivel: [.32, .15], virada_margens: [.38, .15], impacto_impossivel: [.5, .08], impacto_margens: [.5, .08], fim_impossivel: [.5, 1], fim_margens: [.58, 1],
   // História (etapa 24): gravações por fazer, com som provisório por código. Lista em docs/etapa-24-roteiro-e-sons.md
   pencil_creation: [.5, .2], rabisco_awakening: [.6, .5], drawer_presence: [.6, .5], eraser_reveal: [.8, .5], dialogue_ink: [.3, .04], mystery_discovery: [.5, .4], chapter_reveal: [.6, .5], story_transition: [.5, .3],
 } satisfies Record<string, [number, number]>;
@@ -30,11 +32,12 @@ const PONTAS: Partial<Record<Som, [number, number]>> = {
 };
 // Pacote V4. O escorregão acaba cortado no arquivo: some em 30 ms de relógio (24 ms de gravação, porque toca a 0,8 da velocidade)
 const ESCORREGA = .8, SOME = .03;
-Object.assign(PONTAS, { tictac_apoio_01: [0, .005], tictac_apoio_02: [0, .005], tictac_impulso_01: [0, .005], tictac_impulso_02: [0, .005], tictac_escorrega: [0, SOME * ESCORREGA], grampo_agarra_01: [0, .005], grampo_agarra_02: [0, .005], grampo_solta_01: [0, .012], grampo_solta_02: [0, .008], descida_impulso: [0, .01] });
+Object.assign(PONTAS, { tictac_apoio_01: [0, .005], tictac_apoio_02: [0, .005], tictac_impulso_01: [0, .005], tictac_impulso_02: [0, .005], tictac_escorrega: [0, SOME * ESCORREGA], grampo_agarra_01: [0, .005], grampo_agarra_02: [0, .005], grampo_solta_01: [0, .012], grampo_solta_02: [0, .008], descida_impulso: [0, .01], virada_impossivel: [0, .01], virada_margens: [.05, .01], impacto_impossivel: [0, .012], impacto_margens: [0, .01], fim_impossivel: [0, .05], fim_margens: [0, .45] }); // o final das Margens acaba cortado: some aos poucos
 const EMENDA = .02; // o laço do lápis: o fim se mistura ao começo. O lápis bate a cada 75,5 ms e o arquivo tem 850: tirando 20, cada volta dá 11 batidas exatas e o ritmo não tropeça
 // Só baixam para quem vai usar. 1 = Caderno 2, 2 = Caderno 3, 0 = os dois (modo sem fim e laboratório)
 const PAREDE = ['tictac_apoio_01', 'tictac_apoio_02', 'tictac_impulso_01', 'tictac_impulso_02', 'tictac_escorrega'] as const, GRAMPO = ['grampo_agarra_01', 'grampo_agarra_02', 'grampo_solta_01', 'grampo_solta_02'] as const, DESCIDA = ['descida_impulso', 'descida_grafite_loop'] as const;
 const MANOBRAS: readonly Som[] = [...PAREDE, ...GRAMPO, ...DESCIDA], PECAS: readonly Som[] = ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'lapis_rola', 'regua_desliza', 'regua_para']; // os Cadernos 6 e 7 também têm mola, régua e lápis
+const IMPOSSIVEL: readonly Som[] = ['virada_impossivel', 'impacto_impossivel'], MARGENS: readonly Som[] = ['virada_margens', 'impacto_margens'];
 const PACOTES: readonly (readonly Som[])[] = [[], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'impacto_tecnico', 'virada_prancha', 'fim_prancha'], ['lapis_rola', 'regua_desliza', 'regua_para', 'impacto_gibi_01', 'impacto_gibi_02', 'impacto_gibi_03', 'virada_quadro', 'fim_gibi'],
   ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'lapis_rola', 'regua_desliza', 'regua_para'], ['mola_comprime', 'mola_solta_01', 'mola_solta_02', 'pagina_dobra_01', 'pagina_dobra_02', 'lapis_rola', 'regua_desliza', 'regua_para']];
 // Efeitos próprios dos Cadernos 4 e 5: hoje nascem por código (veja sfx.pagina, perfeito e conclusao). Chegou o arquivo? Escreva o nome em MUNDOS_PRONTOS e ele toca no lugar
@@ -50,10 +53,10 @@ const buf = new Map<Som, AudioBuffer>(), ultimo = new Map<Som, number>(), VOZES 
 // Baixa e decodifica uma vez só, ainda no carregamento. Se algo falhar, o jogo segue sem aquele som.
 const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
 export function carregar() {
-  const novos = new Set([...PACOTES.flat(), ...MANOBRAS, ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
+  const novos = new Set([...PACOTES.flat(), ...MANOBRAS, ...IMPOSSIVEL, ...MARGENS, 'fim_impossivel', 'fim_margens', ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
 }
-export function trazer(mundo: 0 | 1 | 2 | 3 | 4 | 5 | 6) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo] ?? [...PECAS, ...MANOBRAS], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
-export function trazManobras() { baixa(MANOBRAS); } // laboratório: os Cadernos 6 e 7 já pedem as delas em trazer
+export function trazer(mundo: 0 | 1 | 2 | 3 | 4 | 5 | 6) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo] ?? [...PECAS, ...MANOBRAS, ...(mundo === 5 ? [...IMPOSSIVEL, 'fim_impossivel' as const] : [...MARGENS, 'fim_margens' as const])], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazManobras() { baixa([...MANOBRAS, ...IMPOSSIVEL, ...MARGENS]); } // modo sem fim e laboratório. Os Cadernos 6 e 7 já pedem os deles em trazer
 export function trazHistoria() { baixa(HISTORIA_PRONTOS); }
 function baixa(l: readonly Som[]) {
   const nomes = [...new Set(l)].filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
@@ -87,11 +90,11 @@ function apply() { if (ac) { mus.gain.cancelScheduledValues(0); mus.gain.value =
 export function setVolume(musica: number, efeitos: number) { vol.musica = .6 * (musica / 5) ** 1.5; vol.efeitos = .6 * (efeitos / 5) ** 1.5; apply(); }
 
 interface Voz { s: AudioBufferSourceNode; g: GainNode }
-function tocar(n: Som, ganho = 1, tom = 1, espera = 0): Voz | null {
+function tocar(n: Som, ganho = 1, tom = 1, espera = 0, de = PONTAS[n]?.[0] ?? 0): Voz | null { // de: em que ponto da gravação começa
   const b = buf.get(n); if (!ac || !b || !pronto() || !vol.efeitos) return null;
   const t = ac.currentTime + espera, [base, folga] = MIX[n]; if (t - (ultimo.get(n) ?? -9) < folga || vozes >= VOZES) return null; ultimo.set(n, t);
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = tom; g.gain.value = base * ganho; s.connect(g).connect(bus);
-  vozes++; s.onended = () => { vozes--; g.disconnect(); }; s.start(espera ? t : 0, PONTAS[n]?.[0] ?? 0); return { s, g };
+  vozes++; s.onended = () => { vozes--; g.disconnect(); }; s.start(espera ? t : 0, de); return { s, g };
 }
 // Variações do mesmo som em rodízio: nunca a mesma duas vezes seguidas. Devolve falso se nenhuma carregou, e aí quem chamou usa o som feito por código
 const vez = new Map<Som, number>();
@@ -117,6 +120,7 @@ export const sfx = {
   pagina: (mundo = 0) => {
     if (mundo === 3) { if (varia(['virada_dobra'])) return; if (!varia(DOBRA, .85, .94)) chiado(700, 3400, .2, .3); for (const e of [.13, .25]) { chiado(5200, 2600, .045, .2, e); grave(900, 420, .03, .07, e + .02); } return; } // a folha dobra e a tesoura corta duas vezes
     if (mundo === 4) { if (varia(['virada_rasgo'])) return; chiado(3200, 620, .42, .34); chiado(1900, 420, .3, .2, .12); grave(120, 44, .34, .3, .1); return; } // rasgo comprido, com o peso da folha por baixo
+    if (mundo === 5 || mundo === 6) { if (varia([mundo === 5 ? 'virada_impossivel' : 'virada_margens'])) return; }
     if (mundo === 5) { for (const [i, f] of [523, 659, 494, 740].entries()) grave(f, f * 1.004, .13, .08, i * .06); chiado(1400, 4200, .2, .16); return; } // quatro notas que não chegam a lugar nenhum
     if (mundo === 6) { chiado(420, 1500, .5, .3); chiado(900, 300, .5, .2, .22); grave(196, 294, .34, .07, .08); return; } // o vento vira a folha do mapa
     if (!varia(mundo === 1 ? ['virada_prancha'] : mundo === 2 ? ['virada_quadro'] : [])) tocar('page_turn', .7); },
@@ -134,6 +138,7 @@ export const sfx = {
   perfeito: (combo: number, forca = 1, mundo = 0) => {
     if (mundo === 3) { if (varia(['impacto_dobra'], forca, 1 + .006 * Math.min(combo, 14))) return; chiado(2400, 6200, .07, .2 * forca); grave(520, 760, .06, .1 * forca); mundo = 0; } // vinco seco, por cima do acerto de sempre
     if (mundo === 4) { if (varia(['impacto_rasgo'], forca, 1 + .006 * Math.min(combo, 14))) return; chiado(1900, 560, .1, .22 * forca); grave(176, 74, .1, .24 * forca); mundo = 0; } // estalo de papel velho
+    if (mundo === 5 || mundo === 6) { if (varia([mundo === 5 ? 'impacto_impossivel' : 'impacto_margens'], forca, 1 + .006 * Math.min(combo, 14))) return; }
     if (mundo === 5) { grave(880, 1318, .07, .1 * forca); grave(659, 659, .1, .07 * forca, .03); mundo = 0; } // um sino curto, de vidro
     if (mundo === 6) { chiado(700, 2600, .12, .2 * forca); grave(220, 330, .09, .13 * forca); mundo = 0; } // uma lufada
     if (mundo && varia(mundo === 1 ? ['impacto_tecnico'] : GIBI, forca, 1 + .006 * Math.min(combo, 14))) return; tocar('perfect', forca, (forca < .6 ? .89 : 1) + .012 * Math.min(combo, 14)); }, // ÓTIMO soa mais baixo e mais grave
@@ -182,6 +187,9 @@ export const sfx = {
   conclusao: (mundo: number, calmo: boolean) => {
     if (mundo === 3) { final_ = buf.has('fim_dobras') ? tocar('fim_dobras') : null; if (final_) return; if (!calmo) { for (const [i, e] of [.2, .62, 1.04].entries()) { chiado(900, 3400 + 500 * i, .16, .24, e); grave(180, 300 + 40 * i, .08, .14, e + .1); } chiado(500, 2600, 1, .2, 1.5); } for (const [i, f] of [392, 494, 587, 784].entries()) grave(f, f, .5, .1, (calmo ? 0 : 2.1) + i * .1); return; } // três vincos, o avião decola, quatro notas
     if (mundo === 4) { final_ = buf.has('fim_rasgada') ? tocar('fim_rasgada') : null; if (final_) return; if (!calmo) { chiado(2600, 300, 1.1, .36, .1); grave(96, 34, .9, .5, .15); chiado(3400, 700, .5, .22, .7); grave(70, 30, .7, .5, .9); chiado(420, 1900, 1.2, .12, 1.4); } for (const [i, f] of [220, 330, 440, 554].entries()) grave(f, f, .9, .1, (calmo ? 0 : 2.3) + i * .16); return; } // a página inteira cede; depois, longe, outros cadernos
+    // O ponto mais forte da gravação cai com o carimbo (2,6 s no Caderno 6 e 2,8 s no 7). Sem animação, começa logo antes dele
+    if (mundo === 5 && buf.has('fim_impossivel')) { final_ = tocar('fim_impossivel', 1, 1, 0, calmo ? 2.6 : .38); return; }
+    if (mundo === 6 && buf.has('fim_margens')) { final_ = tocar('fim_margens', 1, 1, calmo ? 0 : .52, calmo ? 2 : 0); return; }
     if (mundo === 5) { final_ = null; if (!calmo) for (let i = 0; i < 9; i++) grave([262, 330, 392, 494, 440, 554, 659, 831, 988][i], [262, 330, 392, 494, 440, 554, 659, 831, 988][i], .3, .09, .25 + i * .2); for (const [i, f] of [494, 740, 988, 1480].entries()) grave(f, f, .9, .08, (calmo ? 0 : 2.2) + i * .09); return; } // uma escada que sobe trocando de tom, e fecha
     if (mundo === 6) { final_ = null; if (!calmo) { chiado(300, 1200, 1.4, .3, .1); chiado(1200, 380, 1.3, .22, 1.1); } for (const [i, f] of [196, 294, 392, 494, 587].entries()) grave(f, f, 1.1, .09, (calmo ? 0 : 2.3) + i * .15); return; } // vento, e um acorde aberto
      final_ = mundo === 1 ? tocar('fim_prancha', 1, 1, calmo ? 0 : .79) : mundo === 2 ? tocar('fim_gibi', 1, 1, calmo ? 0 : .42) : null; },

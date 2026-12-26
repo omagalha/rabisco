@@ -39,7 +39,7 @@ export const caindo = (g: Game, o: Obs) => { const p = g.p; if (p.x <= o.x0) ret
 
 // Segundo gesto do grampo, ↓ antes da descida e os saltos entre paredes. Sorteio à parte: as fases antigas continuam com exatamente os mesmos dados
 export const NOVAS = new Set<string>(['grampo', 'ladeira', 'fresta', 'chamine']);
-class Maos {
+export class Maos {
   private r; private o: Obs | null = null; private solta = 0; private falta = false; private desce = false; private solto = false; private t = 0; private n = -1; private tt: unknown = null; private erros = 0;
   constructor(private pf: Perfil, semente: number, private vai: (d: Dir) => void) { this.r = dado(semente * 31 + 5); }
   passo(g: Game) {

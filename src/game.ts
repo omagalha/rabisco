@@ -53,10 +53,11 @@ export class Game {
   // ——— Modo sem fim ———
   private fonte: Fonte | null = null; private monta: Montador | null = null; private faxina = 0; aoDeslocar: ((d: number) => void) | null = null;
   faixaMax = 0; faixa(f: number, nome: string) { this.faixaMax = Math.max(this.faixaMax, f); this.ato({ t: 'faixa', faixa: f }); this.avisos.push({ s: nome, tipo: 'faixa' }); }
-  avisos: { s: string; tipo: 'marco' | 'recorde' | 'faixa' }[] = []; // o painel lê e apaga
+  avisos: { s: string; tipo: 'marco' | 'recorde' | 'faixa' | 'caderno' }[] = []; // o painel lê e apaga
+  cadernos = 1; private vistos = 0; caderno(e: number, nomes: readonly string[]) { this.vistos ||= 1 << this.level.estilos![0]; this.vistos |= 1 << e; this.cadernos = [0, 1, 2, 3, 4, 5, 6].filter(i => this.vistos >> i & 1).length; this.avisos.push({ s: nomes[e], tipo: 'caderno' }); } // entrou no papel de outro caderno
   marco(m: number) { this.ato({ t: 'marco', metros: m }); this.avisos.push({ s: m < 1000 ? `${m} m` : `${m / 1000} km`, tipo: 'marco' }); }
   bateu(m: number) { this.ato({ t: 'distancia', metros: m }); this.avisos.push({ s: 'Novo recorde!', tipo: 'recorde' }); this.tatil = [22, 45, 22, 45, 60]; }
-  get infinito() { return !!this.fonte; } get base() { return this.p.base; } get percorrido() { return this.p.base + this.p.x; }
+  get infinito() { return !!this.fonte; } get proximoPapel() { return this.fonte?.proximo; } get base() { return this.p.base; } get percorrido() { return this.p.base + this.p.x; }
   get estilo() { return this.estiloDe(this.folhaAt(this.p.x)); } estiloDe(folha: number) { const l = this.level; return l.estilos ? l.estilos[folha] ?? 0 : l.estilo; }
   // Um trecho por passo, bem antes de aparecer; o que ficou para trás é solto. O tamanho da pista na memória não depende da distância
   private segue() {
@@ -70,7 +71,7 @@ export class Game {
   }
   private desloca(d: number) {
     const lv = this.level; for (const f of lv.floors) { f.x0 -= d; f.x1 -= d; } for (const o of lv.obs) { o.x0 -= d; o.x1 -= d; } lv.pages = lv.pages.map(x => x - d); for (const q of lv.bilhetes) q.x -= d; for (const q of lv.marcas) q.x -= d;
-    this.monta!.x -= d; this.p.desloca(d); this.was.x -= d; this.era.desloca(d); this.erWas.x -= d; this.erWas.wiped -= d; this.er.x -= d; this.er.wiped -= d; this.ondaX -= d; for (const l of [this.parts, this.pops, this.fxs, this.onos]) for (const q of l) q.x -= d; lv.versao++; this.aoDeslocar?.(d);
+    this.monta!.x -= d; this.p.desloca(d); this.was.x -= d; this.era.desloca(d); this.erWas.x -= d; this.erWas.wiped -= d; this.er.x -= d; this.er.wiped -= d; this.ondaX -= d; for (const l of [this.parts, this.pops, this.fxs, this.onos, this.riscos]) for (const q of l) q.x -= d; lv.versao++; this.aoDeslocar?.(d);
   }
   // Avança o tempo real em passos fixos e devolve o jogador interpolado entre os dois últimos
   // Cada gesto entra no passo da física em que o dedo de fato o fez, e não no começo do próximo quadro: 30 ou 120 quadros dão o mesmo resultado
