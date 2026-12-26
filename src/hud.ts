@@ -20,8 +20,8 @@ export class Hud {
     const f = g.flow;
     if (g.score !== this.pts) { const up = this.pts >= 0; this.pts = g.score; this.ePts.textContent = pontos(g.score); if (up) this.ePts.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' }); }
     if (g.infinito) this.semFim(g);
-    const m = metros(g.infinito ? g.percorrido : Math.min(g.p.x, g.level.end)); if (m !== this.m) { this.m = m; this.eDist.textContent = pontos(m) + ' m'; }
-    const pr = Math.round(Math.max(0, Math.min(1, g.p.x / g.level.end)) * 300) / 300; if (pr !== this.prog) { this.prog = pr; this.feito.style.clipPath = `inset(-6px ${(1 - pr) * 100}% -6px 0)`; this.aqui.style.left = pr * 100 + '%'; }
+    const m = metros(g.infinito ? g.percorrido : Math.min(g.p.marco, g.level.end)); if (m !== this.m) { this.m = m; this.eDist.textContent = pontos(m) + ' m'; }
+    const pr = Math.round(Math.max(0, Math.min(1, g.p.marco / g.level.end)) * 300) / 300; if (pr !== this.prog) { this.prog = pr; this.feito.style.clipPath = `inset(-6px ${(1 - pr) * 100}% -6px 0)`; this.aqui.style.left = pr * 100 + '%'; }
     const fase = g.era.on && !g.over ? g.era.fase : 0; if (fase !== this.fase) { this.fase = fase; this.perigo.dataset.f = this.hud.dataset.f = String(fase); }
     if (f.combo !== this.combo) {
       const up = f.combo > this.combo, marco = up && MARCOS.includes(f.combo); this.box.getAnimations().forEach(a => a.cancel());

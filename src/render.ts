@@ -15,7 +15,7 @@ import { Stick } from './stick';
 import * as corrida from './supercorrida-desenho';
 import { por } from './cosmeticos/carga';
 
-export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string; f: 0 | 1 | 2 | 3 | 4 } // f = família: 0 caderno, 1 papel técnico, 2 quadrinhos, 3 papel dobrado, 4 papel velho
+export interface Theme { paper: string; grid: string; ink: string; accent: string; fill: string; soft: string; f: 0 | 1 | 2 | 3 | 4 | 5 | 6 } // f = família: 0 caderno, 1 papel técnico, 2 quadrinhos, 3 papel dobrado, 4 papel velho, 5 papel isométrico, 6 mapa
 export const THEMES: Theme[] = [
   { paper: '#f7f3e6', grid: '#c3d8e8', ink: '#1c1c22', accent: '#d6322c', fill: '#fffdf6', soft: '#b9b4a6', f: 0 },
   { paper: '#1b4b86', grid: '#2f639f', ink: '#f1f6ff', accent: '#ffb703', fill: '#255a99', soft: '#6e9acb', f: 1 },
@@ -26,6 +26,10 @@ export const THEMES: Theme[] = [
   { paper: '#fbe5d2', grid: '#f4d6be', ink: '#2a1f40', accent: '#0a7a80', fill: '#fffdf6', soft: '#d0a48c', f: 3 },
   { paper: '#3c201e', grid: '#4a2a26', ink: '#fbeedb', accent: '#ffb238', fill: '#5b3029', soft: '#a06c58', f: 4 },
   { paper: '#cfb892', grid: '#bfa67d', ink: '#1c1310', accent: '#ad1f16', fill: '#ecdcb9', soft: '#93754f', f: 4 },
+  { paper: '#ebe7f6', grid: '#d5cdeb', ink: '#1d1740', accent: '#d6246e', fill: '#fdfbff', soft: '#a79cc9', f: 5 },
+  { paper: '#2a2152', grid: '#3a2f6b', ink: '#f4f0ff', accent: '#ffc53d', fill: '#40357a', soft: '#8b7fc4', f: 5 },
+  { paper: '#ffbf8f', grid: '#f7ab78', ink: '#2c1233', accent: '#b3123f', fill: '#fff1e0', soft: '#c98264', f: 6 },
+  { paper: '#0f3f3c', grid: '#18514c', ink: '#f1fbf4', accent: '#ff8a5c', fill: '#1c5a52', soft: '#66a697', f: 6 },
 ];
 // Cenário desenhado uma vez só: cada trecho de chão, obstáculo e rabisco vira um Path2D reaproveitado
 interface Chunk { x0: number; x1: number; y: number; dx: number; line: Path2D; hatch: Path2D } // dx = quanto as coordenadas andaram desde que foi desenhado
@@ -38,6 +42,10 @@ function trama(g: CanvasRenderingContext2D, t: Theme) {
     g.fillStyle = t.grid; for (const p of [[0, 0, 240, 0, 0, 240], [480, 480, 240, 480, 480, 240], [240, 240, 480, 0, 480, 240], [240, 240, 0, 480, 0, 240]]) { g.globalAlpha = .5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.fill(); }
     g.globalAlpha = .8; g.strokeStyle = t.fill; g.lineWidth = 2; g.beginPath(); for (const p of [[0, 0, L, L], [L, 0, 0, L], [240, 0, 240, L], [0, 240, L, 240]]) { g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); } g.stroke(); g.globalAlpha = 1; return;
   }
+  // papel isométrico: três direções de linha, que fecham em 480 sem emenda
+  if (t.f === 5) { g.strokeStyle = t.grid; g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= L; x += 40) { g.moveTo(x, 0); g.lineTo(x, L); } for (let y = -L; y <= L * 2; y += 48) { g.moveTo(0, y); g.lineTo(L, y + 288); g.moveTo(0, y); g.lineTo(L, y - 288); } g.stroke(); return; }
+  // mapa: curvas de nível. Senos de período 480 fecham sozinhos dos dois lados
+  if (t.f === 6) { const W = Math.PI * 2 / L; g.strokeStyle = t.grid; for (let i = -2; i < 14; i++) { g.lineWidth = i % 4 ? 1.6 : 3; g.beginPath(); for (let x = -8; x <= L + 8; x += 8) { const y = i * 40 + 34 * Math.sin(W * x + i * Math.PI / 6) + 16 * Math.sin(W * 2 * x + i * Math.PI / 3); if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); } return; }
   const N = 5, q = L / N, at = (i: number, j: number) => { const a = (i + N) % N, b = (j + N) % N; return [i * q + (hash(a * 7 + b * 13) - .5) * q * .7, j * q + (hash(a * 11 + b * 17 + 5) - .5) * q * .7]; };
   for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1), s = (i + N) % N * 3 + (j + N) % N * 5; for (const [k, p] of [[0, [A, B, C]], [1, [B, D, C]]] as const) { const v = hash(s + k * 9); g.globalAlpha = .55 * v; g.fillStyle = v > .5 ? t.grid : t.paper; g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.fill(); } g.globalAlpha = .55; g.strokeStyle = t.grid; g.lineWidth = 1.6; g.beginPath(); g.moveTo(B[0], B[1]); g.lineTo(A[0], A[1]); g.lineTo(C[0], C[1]); g.stroke(); }
   g.globalAlpha = .5; g.strokeStyle = t.soft; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 40; i++) { const x = 10 + 455 * hash(i * 3 + 1), y = 6 + 465 * hash(i * 5 + 2); g.moveTo(x, y); g.lineTo(x + 7 * hash(i), y + 5 * (hash(i * 7) - .5)); } g.stroke(); g.globalAlpha = 1;
@@ -124,7 +132,7 @@ export class Renderer {
   // Anotação solta na página: alguém escreveu, e não foi o Rabisco
   private bilhete(q: { x: number; y: number; s: string; d?: boolean }, t: Theme, estilo = 0) { if (q.d) { this.recado(q, t, estilo); return; } // ~palavra~ sai riscada; na prancha é uma tira de fita, no gibi uma legenda
     const g = this.g, risco = q.s.includes('~'), s = risco ? q.s.replace(/~/g, '') : q.s; g.save(); g.translate(q.x, -q.y - 224); g.rotate(-.035); g.font = "27px 'Caveat Brush'"; g.textAlign = 'left';
-    if (estilo) { const l = g.measureText(s).width, r = estilo !== 2; if (r) g.translate(0, -8); g.fillStyle = ['', '#dfe8ec', '#ffe594', '#fffdf6', '#ecd9b6'][estilo]; g.strokeStyle = r ? t.paper : t.ink; g.lineWidth = r ? 0 : 3.4; g.beginPath(); g.moveTo(-16, -27); g.lineTo(l + 16, -29); if (r) for (let i = 1; i < 5; i++) g.lineTo(l + 16 + (i & 1 ? -5 : 0), -29 + i * 10); else g.lineTo(l + 15, 13); g.lineTo(l + 16, 13); g.lineTo(-15, 14); if (r) for (let i = 1; i < 4; i++) g.lineTo(-15 + (i & 1 ? 5 : 0), 14 - i * 10); g.closePath(); g.fill(); if (!r) g.stroke(); t = { ...t, ink: '#17131c', accent: '#d6322c' }; }
+    if (estilo) { const l = g.measureText(s).width, r = estilo !== 2; if (r) g.translate(0, -8); g.fillStyle = ['', '#dfe8ec', '#ffe594', '#fffdf6', '#ecd9b6', '#fdfbff', '#fff1e0'][estilo]; g.strokeStyle = r ? t.paper : t.ink; g.lineWidth = r ? 0 : 3.4; g.beginPath(); g.moveTo(-16, -27); g.lineTo(l + 16, -29); if (r) for (let i = 1; i < 5; i++) g.lineTo(l + 16 + (i & 1 ? -5 : 0), -29 + i * 10); else g.lineTo(l + 15, 13); g.lineTo(l + 16, 13); g.lineTo(-15, 14); if (r) for (let i = 1; i < 4; i++) g.lineTo(-15 + (i & 1 ? 5 : 0), 14 - i * 10); g.closePath(); g.fill(); if (!r) g.stroke(); t = { ...t, ink: '#17131c', accent: '#d6322c' }; }
     else { g.lineWidth = 7; g.strokeStyle = t.paper; g.strokeText(s, 0, 0); } g.globalAlpha = estilo ? .92 : .72; g.fillStyle = t.ink; g.fillText(s, 0, 0); g.globalAlpha = .8; g.strokeStyle = t.accent; g.lineWidth = 2.4; const w = s.length * 10.4; g.beginPath(); if (!estilo) { g.moveTo(-2, 9); g.quadraticCurveTo(w * .5, 4, w, 8); }
     if (risco) { const [a, m] = q.s.split('~'), x = g.measureText(a).width, l = g.measureText(m).width; for (const d of [0, 6]) { g.moveTo(x - 4, -5 - d); g.lineTo(x + l + 5, -13 + d); } } g.stroke(); g.restore();
   }
@@ -177,6 +185,10 @@ export class Renderer {
     let n = lv.pages.length - 1; while (n > 0 && x < lv.pages[n]) n--; const pg = lv.temas[n], r = hash(x);
     if (pg === 5 || pg === 6) { // folhas coladas: a linha de corte e as abas dobradas
       if (x + 12 < x1) this.line(x, y + 13, x + 12, y + 13, x, .4, h); if (Math.round(x / 22) % 5 === 0 && x + 66 < x1) { this.line(x, y + 30, x + 33, y + 52, x, .5, h); this.line(x + 33, y + 52, x + 66, y + 30, x + 1, .5, h); if (r > .5) this.line(x + 33, y + 52, x + 33, y + 30, x + 2, .4, h); } return; }
+    if (pg === 9 || pg === 10) { // blocos isométricos empilhados, vistos de lado
+      const k = Math.round(x / 22); if (k % 2 === 0 && x + 44 < x1) { this.line(x, y + 20, x + 22, y + 32, x, .4, h); this.line(x + 22, y + 32, x + 44, y + 20, x + 1, .4, h); this.line(x + 22, y + 32, x + 22, y + 54, x + 2, .4, h); if (r > .5) { this.line(x, y + 44, x + 22, y + 56, x + 3, .4, h); this.line(x + 22, y + 56, x + 44, y + 44, x + 4, .4, h); } } if (k % 2 && x + 10 < x1) this.line(x, y + 9, Math.max(x0, x - 7), y + 13, x, .3, h); return; }
+    if (pg === 11 || pg === 12) { // camadas de terra, como num corte de mapa
+      if (x + 22 <= x1) { const c = (q: number, s: number) => y + s + 6 * Math.sin(q * .021 + s); this.line(x, c(x, 15), x + 22, c(x + 22, 15), x, .4, h); this.line(x, c(x, 34), x + 22, c(x + 22, 34), x + 1, .4, h); if (r > .45) this.line(x, c(x, 58), x + 22, c(x + 22, 58), x + 2, .4, h); } if (r > .76 && x + 12 < x1) { h.moveTo(x + 9, y + 26); h.arc(x + 6, y + 26, 3, 0, 7); } return; }
     if (pg === 7 || pg === 8) { // fibra do papel velho: riscos soltos e lascas
       const l = 8 + r * 22; this.line(x, y + 6 + 5 * r, Math.max(x0, x - l * .4), y + 8 + l, x, 1.6, h); if (r > .72 && x + 40 < x1) { this.line(x, y + 40, x + 14, y + 30 + 9 * r, x + 1, 1.2, h); this.line(x + 14, y + 30 + 9 * r, x + 38, y + 44, x + 2, 1.2, h); } return; }
     if (pg === 3) { // concreto em corte: feixes de três riscos a 45° e a armadura embaixo
@@ -358,7 +370,7 @@ export class Renderer {
   }
   private obstacle(o: Obs, t: Theme, top: number, gm: Game) {
     const g = this.g, w = o.x1 - o.x0, y = -o.y; g.strokeStyle = t.ink; g.lineWidth = 3.5;
-    if (o.tipo === 'grampo') lab2.grampo(g, o, t, top, gm, this.time, this.nivel < 2); else if (o.tipo === 'ladeira') lab2.ponta(g, o, t, gm, this.time, this.nivel < 2);
+    if (o.tipo === 'grampo') lab2.grampo(g, o, t, top, gm, this.time, this.nivel < 2); else if (o.tipo === 'ladeira') lab2.ponta(g, o, t, gm, this.time, this.nivel < 2); else if (o.tipo === 'fresta' || o.tipo === 'chamine') lab2.fresta(g, o, t, top, gm, this.time, this.nivel < 2);
     else if (o.tipo === 'mola') this.molaDesenho(o, t, gm); else if (o.tipo === 'pagina-dobrada') this.dobraDesenho(o, t); else if (o.tipo === 'regua-desce' || o.tipo === 'regua-sobe') this.reguaDesenho(o, t, top, gm); else if (o.tipo === 'lapis-rolante') this.lapisDesenho(o, t, gm);
     else if (o.kind === 'h') {
       if (o.hit) { // a caixa se desfaz em pedaços em vez de ser atravessada

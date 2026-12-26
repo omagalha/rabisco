@@ -27,4 +27,6 @@ export const LAB2: readonly Fase[] = [
   exp(15, 'descida', 'Ladeira abaixo', 'escolar', 1, 118, '900 r320 1200 r340 1200 r360 1100', [[6, '↓ para deslizar'], [38, 'quanto antes, mais rápido']], false),
   exp(16, 'ladeiras', 'Folhas em queda', 'quadrinhos', 3, 162, '800 r340 900 h 460 r360 760 b 520 r350 700 g170 560 r380 1100'),
   exp(17, 'misto2', 'Linha contínua', ['escolar', 'planta', 'quadrinhos'], 4, 256, '700 n380 640 h 420 r340 760 n400 520 b 480 P 460 n420 560 w120 620 r360 820 g160 460 n400 320 P 300 r380 700 n440 520 k 480 n420 1000'),
+  exp(18, 'fresta', 'Entre duas folhas', 'planta', 1, 66, '900 x250 1000 x230 1000 v420 1100', [[4, '↑ em cada parede'], [26, 'o toque é a hora certa'], [41, 'mais alto agora']], false),
+  exp(19, 'chamine', 'Chaminé de papel', 'escolar', 4, 93, '800 v420 700 h 460 v560 760 b 460 x250 640 g160 520 v700 1000'),
 ];

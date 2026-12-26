@@ -28,7 +28,7 @@ export class Stick {
       if (dt > 0) this.room += (target - this.room) * Math.min(1, dt * 20);
     } else this.room = 1;
     const up = Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y);
-    this.cloth.vento = this.vento; this.cloth.estica = this.estica; this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
+    this.cloth.vento = this.vento; this.cloth.estica = this.estica; this.cloth.update(acc === 'faixa' ? { x: r.head.x - Math.cos(up) * 9 * (r.vira ?? 1) + Math.sin(up) * 3, y: r.head.y + Math.sin(up) * 9 + Math.cos(up) * 3 } : r.neck, r, lv, dt);
   }
   // O fantasma: o mesmo corpo, vazado, como um traço a lápis que ninguém pintou. Sem pano no nível mais leve
   silhueta(g: CanvasRenderingContext2D, r: Rig, tinta: string, papel: string, cor: string, pano: boolean) {
@@ -52,7 +52,7 @@ export class Stick {
     if (corpo) { g.strokeStyle = g.fillStyle = t.paper; body(5); g.strokeStyle = g.fillStyle = t.ink; body(0); }
     if (enfeite && (acc === 'cachecol' || acc === 'capa' || (acc === 'bone' && S.lenco))) { const a = Math.atan2(r.neck.x - r.hip.x, r.neck.y - r.hip.y), x = Math.cos(a) * 5, y = -Math.sin(a) * 5; g.strokeStyle = S.lenco ? hexOf(S) : cor; poly([{ x: r.neck.x - x, y: r.neck.y - y + 1 }, { x: r.neck.x + x, y: r.neck.y + y + 1 }], 7); }
     if (enfeite && (acc === 'faixa' || acc === 'bone')) {
-      g.save(); g.translate(r.head.x, -r.head.y); g.rotate(Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y)); g.fillStyle = cor;
+      g.save(); g.translate(r.head.x, -r.head.y); g.rotate(Math.atan2(r.head.x - r.neck.x, r.head.y - r.neck.y)); if ((r.vira ?? 1) !== 1) g.scale(r.vira!, 1); g.fillStyle = cor;
       if (acc === 'faixa') { g.beginPath(); g.rect(-R, -6, R * 2, 5.5); g.fill(); }
       else { g.strokeStyle = t.ink; g.lineWidth = 2; g.beginPath(); g.arc(0, -2, R + 1, Math.PI, 0); g.lineTo(R + 11, -1); g.quadraticCurveTo(R + 10, 3, R, 2); g.lineTo(-R - 1, 0); g.closePath(); g.fill(); g.stroke(); }
       g.restore();

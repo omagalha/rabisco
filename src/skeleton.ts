@@ -7,7 +7,7 @@ import type { Golpe, Player, State } from './physics';
 // A cinemática inversa só entra nos contatos (pé no chão, mão na caixa ou na parede), com peso que sobe e desce suavemente.
 // Eixo y para cima. F = lado da frente, B = lado de trás.
 export interface Pt { x: number; y: number }
-export interface Rig { hip: Pt; mid: Pt; neck: Pt; head: Pt; armF: Pt[]; armB: Pt[]; legF: Pt[]; legB: Pt[]; planted: [boolean, boolean]; pins: (Pt & { w: number })[] }
+export interface Rig { hip: Pt; mid: Pt; neck: Pt; head: Pt; armF: Pt[]; armB: Pt[]; legF: Pt[]; legB: Pt[]; planted: [boolean, boolean]; vira?: number; entre?: [number, number]; pins: (Pt & { w: number })[] }
 
 // Canais: 0 quadril, 1 tronco, 2 cabeça, 3 braçoF, 4 cotoveloF, 5 braçoB, 6 cotoveloB, 7 coxaF, 8 joelhoF, 9 coxaB, 10 joelhoB, 11 péF, 12 péB, 13 coluna
 type Ch = Float64Array; type Key = [number, Ch]; const N = 14;
@@ -84,8 +84,12 @@ const TOMBO: Record<Exclude<Golpe, 'canela'>, Key[]> = {
 // Laboratório 2.0. Alcançar o grampo; e o voo depois de soltar: sai com os pés na frente, recolhe e se abre para pousar
 const ALCANCA: Key[] = [[0, pose(18, 104, 50, -40, 48, 78, 84, -32, 14, 49, -2)], [.45, pose(14, 138, 26, 96, 34, 58, 66, -36, 42, 48, -2)], [1, pose(24, 146, 10, 134, 14, 8, 44, -30, 58, 46, -4)]];
 const LACHE: Key[] = [[0, pose(-34, 158, 14, 146, 18, 88, 16, 74, 26, 46, -4)], [.22, pose(-14, 142, 18, 128, 22, 98, 40, 84, 56, 46, 0)], [.5, pose(12, 104, 26, 60, 34, 82, 62, 44, 84, 47, 4)], [.78, pose(14, 74, 36, -20, 46, 58, 34, 4, 58, 48, 3)], [1, AIR[3][1]]];
+// Salto entre Paredes. Tudo pensado de frente para a parede: quem vira de lado é o corpo inteiro (Rig.vira). Empurra, recolhe no giro, alcança
+const APOIO = pose(10, 82, 50, -34, 58, 84, 92, 46, 78, 46, 3), AGARRA = pose(2, 104, 40, 92, 48, 72, 70, 34, 50, 46, 1);
+const QUICA: Key[] = [[0, pose(-6, 96, 40, -70, 40, 74, 34, 40, 40, 46, -3)], [.22, pose(-12, 150, 20, 40, 40, 46, 22, 2, 34, 48, -5)], [.52, pose(6, 138, 44, 84, 56, 66, 92, 30, 98, 48, 3)], [.8, pose(4, 106, 40, 12, 60, 98, 78, 58, 66, 47, 2)], [1, APOIO]];
+const CHEGA: Key[] = [[0, pose(16, 112, 58, -44, 46, 74, 80, -30, 12, 49, -2)], [.55, pose(8, 116, 40, -20, 56, 96, 84, 10, 52, 49, 1)], [1, APOIO]];
 const GROUND: Partial<Record<State, 1>> = { run: 1, stumble: 1, prep: 1 };
-const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, salva: 26, hang: 22, prep: 24, stick: 22, fall: 14, balanco: 19, descida: 15 };
+const RATE: Partial<Record<State, number>> = { air: 19, vault: 20, slide: 21, roll: 24, climb: 20, stumble: 17, run: 15, slam: 30, wall: 12, salva: 26, hang: 22, prep: 24, stick: 22, fall: 14, balanco: 19, descida: 15, quica: 26, apoio: 24 };
 const pt = (): Pt => ({ x: 0, y: 0 });
 
 export class Animator {
@@ -97,7 +101,7 @@ export class Animator {
   private residual = 0; private resT = 1; private hipX = 0; private hx = 0; private hv = 0;
   private lock = [0, 0]; private lift = [0, 0]; private stance = [false, false]; private swap = false; private pushT = 1; private pe = true; private y0 = 0; private low = [0, 0];
   private c = 0; private cv = 0; private lean = 12; private lv2 = 0; // molas: flexão das pernas e tronco
-  private medo = 0; private esforco = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
+  private vira = 1; private medo = 0; private esforco = 0; private lg: Leg = { thigh: 0, knee: 0, foot: 0, toeX: 0, toeY: 0 };
 
   desloca(d: number) { this.px -= d; this.hipX -= d; this.lock[0] -= d; this.lock[1] -= d; }
   // p é o jogador já interpolado entre dois passos da física; medo vai de 0 a 1 conforme a borracha chega perto
@@ -142,6 +146,7 @@ export class Animator {
     const w = RATE[p.st] ?? 18, e = Math.exp(-w * dt);
     for (let i = 0; i < N; i++) { const j = this.ov[i] + this.off[i] * w; this.off[i] = (this.off[i] + j * dt) * e; this.ov[i] = (this.ov[i] - j * w * dt) * e; Q[i] = T[i] + this.off[i]; }
     this.resT += dt; this.rot = rot + this.residual * (1 - ease(clamp(this.resT / .16)));
+    { const q = p.tt, s = p.st, k = (a: number, b: number, t: number) => -Math.cos(Math.PI * ease(ramp(t, a, b))); this.rig.entre = q && s !== 'air' ? [q.o.x0 - REGRAS.paredes.vao, q.o.x0] : s === 'wall' ? [-1e9, p.floor.x1] : undefined; if (!q) this.vira = 1; else if (s === 'apoio') this.vira = q.lado; else if (s === 'quica') { const u = p.t / q.t; if (q.n === 1 && !q.cai) this.vira = 1; else if (q.cai) this.vira = q.lado > 0 ? 1 : k(0, .7, u); else this.vira = q.lado * k(.14, .62, u); } else if (s === 'air') this.vira = k(.02, .2, p.t); else if (s !== 'caught') this.vira = 1; }
     this.solve(p, ground, changed, dt); return this.rig;
   }
 
@@ -170,7 +175,7 @@ export class Animator {
         if (p.move === 'grampo') { if (p.pega) keys(o, ALCANCA, clamp(1 - (p.pega.x - p.x) / Math.max(60, p.pega.x - p.pega.o.x0 + 60))); else keys(o, LACHE, clamp((p.v0 - p.vy) / (2 * p.v0))); if (p.trick) mix(o, o, TUCK, Math.sin(Math.PI * clamp((p.t - .04) / .56)) ** .8 * .9); return; }
         keys(o, p.move === 'longleap' ? LEAP : p.move === 'precision' ? PRECISION : p.move === 'mola' ? MOLA : p.move === 'dobra' ? DOBRA : p.move === 'barreira' ? BARREIRA : AIR, p.move === 'longleap' ? clamp(p.t / p.salto.voo) : clamp((p.v0 - p.vy) / (2 * p.v0))); if (this.swap) swapSides(o);
         const k = p.move === 'longleap' ? 0 : ramp(-p.vy, 480, 860); o[3] += 44 * k; o[5] += 62 * k; o[1] -= 5 * k; // queda longa levanta os braços
-        const wl = p.lv.floors[p.fi + 1]; if (wl && wl.x0 === p.floor.x1 && wl.y > p.y && p.move !== 'mola') mix(o, o, POSES.wall, ramp(p.x, wl.x0 - 105, wl.x0 - 22)); // prepara pernas e braços para receber a parede
+        const wl = p.lv.floors[p.fi + 1]; if (wl && wl.x0 === p.floor.x1 && wl.y > p.y && p.move !== 'mola' && !p.tt) mix(o, o, POSES.wall, ramp(p.x, wl.x0 - 105, wl.x0 - 22)); // prepara pernas e braços para receber a parede
         const tuck = p.trick ? Math.sin(Math.PI * clamp((p.t - .04) / .56)) ** .8 : p.rollAge >= 0 ? ramp(p.rollAge, 0, .24) * .62 : 0; if (tuck) mix(o, o, TUCK, tuck); return;
       }
       case 'vault': {
@@ -186,6 +191,10 @@ export class Animator {
         const f = p.floor, g = (x: number) => subida(f, p.x + x) - subida(f, p.x), s = Math.atan2(g(-12) - g(12), 24) / D, v = clamp((p.speed - 335) / 300), q = Math.sin(p.t * 11) * (1 - v * .4), h = 31 - 5 * v; o.set(SLIDE);
         o[0] = h - this.c * .5; o[1] = s * .75 + 24 + 9 * v + 1.5 * q; o[2] = -6 - s * .3; o[3] = 62 - s * .5 + 7 * q; o[4] = 24; o[5] = -88 - 22 * v - 9 * q; o[6] = 22 + 6 * q; o[7] = 60; o[9] = 10; o[13] = 5;
         this.legTo(o, 0, 25, g(25) - h + 7); this.legTo(o, 1, -17, g(-17) - h + 8); o[11] = -s; o[12] = -s - 12; return;
+      }
+      case 'quica': { const q = p.tt!, u = clamp(p.t / q.t); if (q.cai) { o.set(FALL); o[1] = -6; return; } keys(o, q.n === 1 ? CHEGA : QUICA, u); return; }
+      case 'apoio': { // encolhe com a pancada, arma o próximo salto; se demora, agarra com as duas mãos e escorrega
+        const t = p.t, k = ramp(t, REGRAS.paredes.firme, REGRAS.paredes.firme + .16), z = Math.sin(t * 46) * k; mix(o, APOIO, AGARRA, k); o[1] += 7 * Math.exp(-t * 13) - 22 * k * ramp(this.medo, .2, .7) + z; o[2] -= 30 * k * ramp(this.medo, .2, .7); o[3] += 2 * z; o[5] -= 3 * z - 26 * ramp(t, .02, .2) * (1 - k) * -1; return;
       }
       case 'slide': o.set(SLIDE); return;
       case 'roll': { const f = clamp(p.t / p.dur); o.set(ROLL); if (f > .62) { this.run(this.tmp, fast); mix(o, o, this.tmp, ramp(f, .62, 1)); } return; }
@@ -241,6 +250,15 @@ export class Animator {
     const footTo = (i: number, x: number, y: number, w: number) => { const l = legs[i][0], dx = x - l.x, dy = y - l.y; this.legTo(Q, i, dx * cs - dy * sn, dy * cs + dx * sn, w); fkLeg(i); };
     const handTo = (i: number, x: number, y: number, w: number) => { const l = arms[i][0], dx = x - l.x, dy = y - l.y; this.armTo(Q, i, dx * cs - dy * sn, dy * cs + dx * sn, w); fkArm(i); };
     const pin = (i: number, x: number, y: number, w: number) => { const l = arms[i][0], k = w * (1 - ramp(Math.hypot(x - l.x, y - l.y), 34, 66)); if (k > .001) { handTo(i, x, y, k); const q = r.pins[i]; q.x = x; q.y = y; q.w = k; } };
+    if (st === 'quica' || st === 'apoio') { // de frente para a face mais perto: a de onde saiu, até a metade do voo; depois, a de chegada
+      const q = p.tt!, w = REGRAS.paredes, u = clamp(p.t / q.t), F = q.o.x0, B = F - w.vao, alvo = q.lado > 0 ? F : B, de = q.n === 1 || q.cai && q.lado > 0 ? F : q.lado > 0 ? B : F, tenta = st === 'quica', X = p.x + Math.abs((tenta && u < .5 && !q.cai ? de : alvo) - p.x), k = tenta ? 0 : ramp(p.t, w.firme, w.firme + .16);
+      const c = tenta ? 0 : Math.exp(-p.t * 15) * Math.sin(Math.min(1, p.t * 14) * Math.PI) * 8, perto = tenta ? q.n === 1 ? ramp(u, .4, 1) : Math.max(1 - ramp(u, 0, .32), ramp(u, .68, 1)) : 1; hx = p.x - 9 * sn + (X - (35 - c - 5 * k) - p.x) * perto + (changed ? 0 : 0); if (changed) { this.hx = clamp(this.hipX - hx, -26, 26); this.hv = 0; } hx += this.hx; hx = Math.min(hx, X - 12); torso(); fkLeg(0); fkLeg(1); fkArm(0); fkArm(1); for (let i = 0; i < 4; i++) r.pins[i].w = 0; this.stance[0] = this.stance[1] = false;
+      const pes = tenta ? q.cai ? 0 : q.n === 1 ? ramp(u, .8, 1) : Math.max(1 - ramp(u, .02, .2), ramp(u, .84, 1)) : 1; if (pes > .001) for (let i = 0; i < 2; i++) { const y = p.y + (i ? 11 : 33) - (tenta && u < .5 ? (p.y - (this.y0 || p.y)) * 1 : 0); footTo(i, X - 6, y, pes); Q[11 + i] = lerp(Q[11 + i], i ? 58 : 66, pes); fkLeg(i); const z = r.pins[2 + i]; z.x = X; z.y = y; z.w = pes; }
+      if (!tenta) { this.y0 = p.y; pin(0, X - 3, neck.y + 4 + 8 * k, ramp(p.t, 0, .05)); if (k > .01) pin(1, X - 3, neck.y - 9, k); } else if (u > .5 && !q.cai) pin(0, X - 3, neck.y + 4, ramp(u, .86, 1));
+      for (const l of [...legs, ...arms]) for (let j = 1; j < l.length; j++) if (l[j].x > X - 2) l[j].x = X - 2; r.head.x = Math.min(r.head.x, X - 12);
+      this.fecha(p, hip, neck, R, cs, dt); return;
+    }
+    if (st === 'air' && p.tt && p.t < .11) { const l = REGRAS.paredes, X = p.x + Math.abs(p.x - (p.tt.o.x0 - l.vao)), k = 1 - ramp(p.t, .01, .11); torso(); fkLeg(0); fkLeg(1); if (this.vira < 0) for (let i = 0; i < 2; i++) footTo(i, X - 6, p.y + (i ? 11 : 33) - (p.y - this.y0), k); }
     const box = ahead, desnivel = (x: number) => cur.rampa || cur.desce ? subida(cur, x) - subida(cur, p.x) : 0; // na página dobrada, cada pé pisa na altura do seu ponto
     // Limite horizontal: parede à frente ou frente da caixa. Some aos poucos quando o membro passa da altura do topo.
     const wallX = (y: number, rad: number) => wall ? wall.x0 - rad + 70 * ramp(y, wall.y - 7, wall.y + 5) : box && hx < box.x0 + 30 ? box.x0 - rad + (ground ? 0 : 90 * ramp(y, box.y + box.h - 14, box.y + box.h + 3)) : 1e9;
@@ -313,9 +331,13 @@ export class Animator {
       if (bar && y + 4 > bar.y + bar.h) { if (p.x < bar.x0 - 8) x = Math.min(x, bar.x0 - 5); else if (x > bar.x0 - 5 && x < bar.x1 + 5) y = bar.y + bar.h - 4; } if (x !== a.x || y !== a.y) handTo(i, x, y, 1);
     }
 
-    const la = (Q[1] + R) * D, m = r.mid; m.x = (hip.x + neck.x) / 2 - Q[13] * Math.cos(la); m.y = (hip.y + neck.y) / 2 + Q[13] * Math.sin(la);
+    this.fecha(p, hip, neck, R, cs, dt);
+  }
+  private fecha(p: Player, hip: Pt, neck: Pt, R: number, cs: number, dt: number) {
+    const Q = this.Q, r = this.rig, la = (Q[1] + R) * D, m = r.mid; m.x = (hip.x + neck.x) / 2 - Q[13] * Math.cos(la); m.y = (hip.y + neck.y) / 2 + Q[13] * Math.sin(la);
     // Guarda o resultado real, já com contatos, para a próxima transição partir dele
     const o = this.out; Q[0] = hip.y - p.y - 9 + 9 * cs; if (dt > 0) for (let i = 0; i < N; i++) { this.vel[i] = (Q[i] - o[i]) / dt; } o.set(Q); this.hipX = hip.x;
+    const s = r.vira = this.vira; if (s === 1) return; const c = p.x; for (const l of [r.armF, r.armB, r.legF, r.legB, r.pins]) for (const a of l) a.x = c + (a.x - c) * s; for (const a of [hip, m, neck, r.head]) a.x = c + (a.x - c) * s; // meia-volta: o corpo gira em torno do próprio eixo
   }
   private bar(lv: Level, x: number) { for (const o of lv.bars) if (!o.hit && x > o.x0 - 70 && x < o.x1 + 70) return o; return null; }
 }

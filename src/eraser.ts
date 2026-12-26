@@ -53,7 +53,7 @@ export class Eraser implements Pose {
   catch() { this.end = 0; this.ph = 2.35; this.f = 2.7; /* mesmo compasso sempre: as passadas abrem espaço para ver o corpo e o acessório sumirem */ this.mode('fim'); this.lag = 0; }
 
   update(p: Player, dt: number) {
-    if (!this.on) return; const dx = p.x - this.px; this.px = p.x; if (dx > 20) this.lag += dx; this.lag *= Math.exp(-dt * 5); // renasceu à frente? ela alcança correndo, não teleporta
+    if (!this.on) return; const dx = p.cam - this.px; this.px = p.cam; if (dx > 20) this.lag += dx; this.lag *= Math.exp(-dt * 5); // renasceu à frente? ela alcança correndo, não teleporta
     this.tModo += dt; this.tFase += dt;
     if (this.end < 0) {
       if (this.hold >= 0) this.gap = this.hold;
@@ -81,7 +81,7 @@ export class Eraser implements Pose {
     this.lean += ((fim ? 12 : bote ? 26 : arma ? 34 : golpe ? T < .13 ? 40 : -4 : bate ? T < .3 ? 30 : 2 : hes ? -16 : recua ? -12 : r[3]) - this.lean) * (1 - Math.exp(-dt * 8));
     const s0 = Math.cos(this.ph); this.ph += this.f * 2 * Math.PI * dt; const s = Math.sin(this.ph); if (s0 * Math.cos(this.ph) < 0) this.onRub(fim ? 1 : .15 + .85 * this.danger);
     this.ov += (-this.off * 90 - this.ov * 13) * dt; this.off += this.ov * dt; this.base += ((p.st === 'fall' ? p.floor.y : p.y) + 62 - this.base) * (1 - Math.exp(-dt * 6));
-    let tx = p.x - this.lag - this.seen(this.dist) + this.off - this.ax * (1 - s), ty = this.base + this.ay * s + 14 * Math.sin(this.ph * .27), w = 22 + 5 * this.f;
+    let tx = p.cam - this.lag - this.seen(this.dist) + this.off - this.ax * (1 - s), ty = this.base + this.ay * s + 14 * Math.sin(this.ph * .27), w = 22 + 5 * this.f;
     // Ergue-se antes de bater, e desce de uma vez: o tempo parado no alto é o aviso
     const alvo = arma ? 74 + 6 * Math.sin(T * 5) : golpe && T < .13 ? 96 : bate && T < .3 ? 58 : 0; this.alto += (alvo - this.alto) * (1 - Math.exp(-dt * (alvo ? 9 : 34))); ty += this.alto;
     this.sombra += ((arma ? 1 : golpe && T < .2 ? 1 : 0) - this.sombra) * (1 - Math.exp(-dt * (arma ? 4 : 12)));

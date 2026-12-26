@@ -7,7 +7,7 @@ import type { Corrida, Gesto } from '../replay/formato';
 export type Veredito = 'cedo' | 'tarde' | 'nada' | 'trocado' | 'embalo' | 'outro';
 export interface Falha { passo: number; x: number; tipo: TipoId | null; veredito: Veredito; ms: number | null; titulo: string; dica: string }
 interface Visto { passo: number; d: Gesto; alvo: Obs | null; tt: number; st: string; ang: number; giro: number }
-const NOMES: Partial<Record<TipoId, string>> = { 'caixa-baixa': 'Caixa', 'caixa-larga': 'Caixa larga', 'caixa-alta': 'Caixa alta', 'regua-desce': 'Régua móvel', 'regua-sobe': 'Régua móvel', regua: 'Régua', buraco: 'Buraco', parede: 'Parede', queda: 'Queda', mola: 'Mola', 'pagina-dobrada': 'Dobra', 'lapis-rolante': 'Lápis', precipicio: 'Precipício', 'precipicio-alto': 'Precipício', 'precipicio-baixo': 'Precipício', grampo: 'Grampo', ladeira: 'Descida' };
+const NOMES: Partial<Record<TipoId, string>> = { 'caixa-baixa': 'Caixa', 'caixa-larga': 'Caixa larga', 'caixa-alta': 'Caixa alta', 'regua-desce': 'Régua móvel', 'regua-sobe': 'Régua móvel', regua: 'Régua', buraco: 'Buraco', parede: 'Parede', queda: 'Queda', mola: 'Mola', 'pagina-dobrada': 'Dobra', 'lapis-rolante': 'Lápis', precipicio: 'Precipício', 'precipicio-alto': 'Precipício', 'precipicio-baixo': 'Precipício', grampo: 'Grampo', ladeira: 'Descida', fresta: 'Paredes', chamine: 'Paredes' };
 const seg = (ms: number) => `${(Math.abs(ms) / 1000).toFixed(2).replace('.', ',')} s`, MARGEM = 60 * 1000 / 120 / 1000; // até meio segundo depois do erro, o gesto ainda é o dele: chegou tarde
 const ideal = (o: Obs) => { const j = REGRAS.janelas[o.tipo] ?? REGRAS.janelas[o.kind]; return (j.perfeito[0] + j.perfeito[1]) / 2; };
 
@@ -31,6 +31,10 @@ export class Olheiro {
     if (o.tipo === 'grampo') {
       const s = [...this.g1].reverse().find(v => v.alvo === o && v.st === 'balanco' && v.d === 'up'); if (s) { const meio = (REGRAS.grampo.perfeito[0] + REGRAS.grampo.perfeito[1]) / 2, ms = Math.round((meio - s.ang) / Math.max(1, s.giro) * 1000); return { ...f, veredito: 'cedo', ms, titulo: 'Grampo: soltou cedo', dica: `Faltavam ${seg(ms)}. Espere o corpo passar por baixo e subir até o arco vermelho.` }; }
       const a = this.g1.find(v => v.alvo === o && v.d === 'up'); if (a && a.tt >= REGRAS.grampo.cedo) return { ...f, veredito: 'cedo', ms: Math.round((a.tt - .2) * 1000), titulo: 'Grampo: ↑ cedo demais', dica: 'Longe assim é só um pulo. Deslize ↑ já perto da beirada.' }; this.aguarda(f, o, 'up'); return { ...f, veredito: 'nada', titulo: 'Grampo: não agarrou', dica: 'Deslize ↑ perto da beirada para alcançar a barra.' };
+    }
+    if (o.tipo === 'fresta' || o.tipo === 'chamine') { // perdeu o apoio no meio da subida, ou bateu sem pular
+      if (p.tt) { this.aguarda(f, o, 'up'); return { ...f, veredito: 'nada', ms: null, titulo: 'Paredes: perdeu o apoio', dica: 'Os pés seguram só um instante. Deslize ↑ assim que tocar em cada parede.' }; }
+      const a = this.g1.find(v => v.alvo === o && v.d === 'up'); if (!a) { this.aguarda(f, o, 'up'); return { ...f, veredito: 'nada', titulo: 'Paredes: sem gesto', dica: 'Deslize ↑ chegando perto, e outra vez a cada parede.' }; }
     }
     if (o.tipo === 'ladeira') {
       if (this.deslizou < 0) return { ...f, veredito: 'embalo', titulo: 'Descida: faltou deslizar', dica: 'Correndo não dá velocidade. Deslize ↓ na entrada da folha.' };

@@ -36,6 +36,7 @@ export class Cloth {
       const q = N[i], dx = q.x - r.head.x, dy = q.y - r.head.y, d = Math.hypot(dx, dy); if (d < 13 && d > .1) { q.x = r.head.x + dx / d * 13; q.y = r.head.y + dy / d * 13; }
       const hx = r.hip.x, hy = r.hip.y, bx = r.neck.x - hx, by = r.neck.y - hy, u = Math.max(0, Math.min(.8, ((q.x - hx) * bx + (q.y - hy) * by) / (bx * bx + by * by || 1))), cx = q.x - hx - bx * u, cy = q.y - hy - by * u, c = Math.hypot(cx, cy);
       if (c < 9 && c > .1 && i > 2) { const m = (9 - c) / c * .5; q.x += cx * m; q.y += cy * m; } // escorrega para fora do tronco
+      const e = r.entre; if (e && (q.x > e[1] - 4 || q.x < e[0] + 4)) { q.x = Math.max(e[0] + 4, Math.min(e[1] - 4, q.x)); q.px = q.x; } // o pano não atravessa a parede
       const s = lv ? topAt(lv, q.x) : -1e9; if (q.y < s + 4 && q.y > s - 40) { q.y = s + 4; q.px += (q.x - q.px) * .3; }
     }
   }

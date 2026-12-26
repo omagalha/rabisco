@@ -44,7 +44,7 @@ const W = window as unknown as { webkitAudioContext?: typeof AudioContext; webki
 export function carregar() {
   const novos = new Set([...PACOTES.flat(), ...CORRIDA, ...DOS_MUNDOS, ...DA_HISTORIA]); baixa((Object.keys(MIX) as Som[]).filter(n => !novos.has(n)));
 }
-export function trazer(mundo: 0 | 1 | 2 | 3 | 4) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
+export function trazer(mundo: 0 | 1 | 2 | 3 | 4 | 5 | 6) { baixa(mundo ? mundo > 2 ? [...PACOTES[mundo] ?? [], ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS] : PACOTES[mundo] : [...PACOTES.flat(), ...CORRIDA_PRONTOS, ...MUNDOS_PRONTOS]); } // pode chamar quantas vezes quiser: cada arquivo é pedido uma vez, e de novo só se falhou
 export function trazHistoria() { baixa(HISTORIA_PRONTOS); }
 function baixa(l: readonly Som[]) {
   const nomes = l.filter(n => !pedidos.has(n)), Off = window.OfflineAudioContext ?? W.webkitOfflineAudioContext; if (!Off || !nomes.length) return; const dec = new Off(1, 1, 48000);
@@ -102,6 +102,8 @@ export const sfx = {
   pagina: (mundo = 0) => {
     if (mundo === 3) { if (varia(['virada_dobra'])) return; if (!varia(DOBRA, .85, .94)) chiado(700, 3400, .2, .3); for (const e of [.13, .25]) { chiado(5200, 2600, .045, .2, e); grave(900, 420, .03, .07, e + .02); } return; } // a folha dobra e a tesoura corta duas vezes
     if (mundo === 4) { if (varia(['virada_rasgo'])) return; chiado(3200, 620, .42, .34); chiado(1900, 420, .3, .2, .12); grave(120, 44, .34, .3, .1); return; } // rasgo comprido, com o peso da folha por baixo
+    if (mundo === 5) { for (const [i, f] of [523, 659, 494, 740].entries()) grave(f, f * 1.004, .13, .08, i * .06); chiado(1400, 4200, .2, .16); return; } // quatro notas que não chegam a lugar nenhum
+    if (mundo === 6) { chiado(420, 1500, .5, .3); chiado(900, 300, .5, .2, .22); grave(196, 294, .34, .07, .08); return; } // o vento vira a folha do mapa
     if (!varia(mundo === 1 ? ['virada_prancha'] : mundo === 2 ? ['virada_quadro'] : [])) tocar('page_turn', .7); },
   passo: (v: number) => { if (agora() - chaoT < .09) return; tocar(PASSOS[passo++ % 3], .8 + .3 * v, .97 + Math.random() * .06); }, // logo após pousar, o pouso já é o passo
   pulo: (baixo: boolean) => { tocar('jump', baixo ? .7 : 1); },
@@ -117,6 +119,8 @@ export const sfx = {
   perfeito: (combo: number, forca = 1, mundo = 0) => {
     if (mundo === 3) { if (varia(['impacto_dobra'], forca, 1 + .006 * Math.min(combo, 14))) return; chiado(2400, 6200, .07, .2 * forca); grave(520, 760, .06, .1 * forca); mundo = 0; } // vinco seco, por cima do acerto de sempre
     if (mundo === 4) { if (varia(['impacto_rasgo'], forca, 1 + .006 * Math.min(combo, 14))) return; chiado(1900, 560, .1, .22 * forca); grave(176, 74, .1, .24 * forca); mundo = 0; } // estalo de papel velho
+    if (mundo === 5) { grave(880, 1318, .07, .1 * forca); grave(659, 659, .1, .07 * forca, .03); mundo = 0; } // um sino curto, de vidro
+    if (mundo === 6) { chiado(700, 2600, .12, .2 * forca); grave(220, 330, .09, .13 * forca); mundo = 0; } // uma lufada
     if (mundo && varia(mundo === 1 ? ['impacto_tecnico'] : GIBI, forca, 1 + .006 * Math.min(combo, 14))) return; tocar('perfect', forca, (forca < .6 ? .89 : 1) + .012 * Math.min(combo, 14)); }, // ÓTIMO soa mais baixo e mais grave
   maximo: () => { // acorde que sobe em quatro notas, com a trilha abrindo espaço por um instante
     if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setValueAtTime(vol.musica * .35, t); mus.gain.linearRampToValueAtTime(vol.musica, t + .9);
@@ -144,7 +148,9 @@ export const sfx = {
   dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
   rasga: () => { chiado(2600 + 1800 * Math.random(), 900 + 600 * Math.random(), .09, .16); },
   regua: (dura: number) => { if (varia(['regua_desliza'], 1, Math.max(.8, Math.min(1.1, .32 / dura)))) return; chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
-  // Laboratório 2.0: provisórios, feitos com amostras que já existem, até os sons do Muse chegarem
+  // Tic-tac: dois toques alternados, que sobem de tom a cada apoio
+  apoio: (n: number) => { chaoT = agora(); tocar(n % 2 ? 'footstep_01' : 'footstep_02', 1, .84 + .05 * Math.min(6, n)); grave(150 + 22 * n, 70, .07, .2); }, empurra: (n: number, bem: boolean) => { chiado(900 + 160 * n, 2600 + 260 * n, .12, bem ? .2 : .12); grave(120 + 20 * n, 240 + 34 * n, .09, bem ? .22 : .14); },
+  // Grampo e descida: provisórios, feitos com amostras que já existem, até os sons do Muse chegarem
   grampo: () => { if (!varia(['regua_para'], .8)) sfx.mover('wall_climb'); }, solta: () => { sfx.pulo(true); }, raspa: (f: number) => { tocar('eraser_rub', .1 + .16 * f); },
   reguaPara: () => { varia(['regua_para']); },
   perto: () => { tocar('eraser_near'); },
@@ -154,6 +160,8 @@ export const sfx = {
   conclusao: (mundo: number, calmo: boolean) => {
     if (mundo === 3) { final_ = buf.has('fim_dobras') ? tocar('fim_dobras') : null; if (final_) return; if (!calmo) { for (const [i, e] of [.2, .62, 1.04].entries()) { chiado(900, 3400 + 500 * i, .16, .24, e); grave(180, 300 + 40 * i, .08, .14, e + .1); } chiado(500, 2600, 1, .2, 1.5); } for (const [i, f] of [392, 494, 587, 784].entries()) grave(f, f, .5, .1, (calmo ? 0 : 2.1) + i * .1); return; } // três vincos, o avião decola, quatro notas
     if (mundo === 4) { final_ = buf.has('fim_rasgada') ? tocar('fim_rasgada') : null; if (final_) return; if (!calmo) { chiado(2600, 300, 1.1, .36, .1); grave(96, 34, .9, .5, .15); chiado(3400, 700, .5, .22, .7); grave(70, 30, .7, .5, .9); chiado(420, 1900, 1.2, .12, 1.4); } for (const [i, f] of [220, 330, 440, 554].entries()) grave(f, f, .9, .1, (calmo ? 0 : 2.3) + i * .16); return; } // a página inteira cede; depois, longe, outros cadernos
+    if (mundo === 5) { final_ = null; if (!calmo) for (let i = 0; i < 9; i++) grave([262, 330, 392, 494, 440, 554, 659, 831, 988][i], [262, 330, 392, 494, 440, 554, 659, 831, 988][i], .3, .09, .25 + i * .2); for (const [i, f] of [494, 740, 988, 1480].entries()) grave(f, f, .9, .08, (calmo ? 0 : 2.2) + i * .09); return; } // uma escada que sobe trocando de tom, e fecha
+    if (mundo === 6) { final_ = null; if (!calmo) { chiado(300, 1200, 1.4, .3, .1); chiado(1200, 380, 1.3, .22, 1.1); } for (const [i, f] of [196, 294, 392, 494, 587].entries()) grave(f, f, 1.1, .09, (calmo ? 0 : 2.3) + i * .15); return; } // vento, e um acorde aberto
      final_ = mundo === 1 ? tocar('fim_prancha', 1, 1, calmo ? 0 : .79) : mundo === 2 ? tocar('fim_gibi', 1, 1, calmo ? 0 : .42) : null; },
   calaConclusao: () => { solta(final_, .08); final_ = null; },
   recomeca: () => { solta(fim, .15); solta(final_, .08); fim = final_ = null; }, // nova corrida não começa com o fim da anterior tocando

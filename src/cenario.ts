@@ -15,8 +15,9 @@ export interface Estilo {
 }
 export interface Cena { camadas: Camada[]; estilo: Estilo; viva?: (g: CanvasRenderingContext2D, vw: number, x: number, tempo: number) => void } // viva: o que se mexe no fundo, desenhado a cada quadro. Some no Baixo
 const CENAS: Record<number, () => Promise<{ CENA: Cena }>> = { 3: () => import('./cenas/tecnico'), 4: () => import('./cenas/gibi'),
-  5: () => import('./cenas/dobras'), 6: () => import('./cenas/dobras').then(m => ({ CENA: m.CENA_B })), 7: () => import('./cenas/rasgada'), 8: () => import('./cenas/rasgada').then(m => ({ CENA: m.CENA_B })) };
-export const ESTILO_DO_TEMA = [0, 1, 2, 1, 2, 3, 3, 4, 4], VIVAS: Cena['viva'][] = []; // a que jeito de mundo cada tema pertence
+  5: () => import('./cenas/dobras'), 6: () => import('./cenas/dobras').then(m => ({ CENA: m.CENA_B })), 7: () => import('./cenas/rasgada'), 8: () => import('./cenas/rasgada').then(m => ({ CENA: m.CENA_B })),
+  9: () => import('./cenas/impossivel'), 10: () => import('./cenas/impossivel').then(m => ({ CENA: m.CENA_B })), 11: () => import('./cenas/margens'), 12: () => import('./cenas/margens').then(m => ({ CENA: m.CENA_B })) };
+export const ESTILO_DO_TEMA = [0, 1, 2, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6], VIVAS: Cena['viva'][] = []; // a que jeito de mundo cada tema pertence
 export const ESTILOS: (Estilo | undefined)[] = []; // pelo estilo do mundo: 1 prancha técnica, 2 quadrinhos. 3 dobras, 4 página rasgada. 0 é o desenho de sempre
 function traz(t: number) { const c = CENAS[t]; if (!c || CAMADAS[t] || pedidos.has('t' + t)) return; pedidos.add('t' + t); kitPend++; c().then(m => { CAMADAS[t] = m.CENA.camadas; ESTILOS[ESTILO_DO_TEMA[t]] = m.CENA.estilo; VIVAS[t] = m.CENA.viva; }).catch(() => { pedidos.delete('t' + t); }).finally(() => { kitPend--; }); } // sem rede, a página fica só com o papel e tenta de novo na próxima corrida
 let temas: number[] = [];

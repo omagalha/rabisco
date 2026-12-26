@@ -10,6 +10,10 @@ export const TEMAS = {
   recortes: { indice: 6, nome: 'Colagem de recortes', arte: '' },
   rasgada: { indice: 7, nome: 'Página rasgada', arte: '' },
   grafite: { indice: 8, nome: 'Folha velha de grafite', arte: '' },
+  isometrica: { indice: 9, nome: 'Papel isométrico', arte: '' },
+  impossivel: { indice: 10, nome: 'Geometria impossível', arte: '' },
+  poente: { indice: 11, nome: 'Mapa ao poente', arte: '' },
+  noturna: { indice: 12, nome: 'Mapa noturno', arte: '' },
 } as const;
 export type TemaId = keyof typeof TEMAS;
 export const TRILHAS = { rabisco: 'Trilha gerada por código, que cresce com o Flow (audio.ts)' } as const;

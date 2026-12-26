@@ -44,7 +44,7 @@ export const REGRAS = {
     lapis: .45,                                                               // o lápis vem ao encontro a esta fração da velocidade do corredor
     mola: { antes: 150, sobra: 46 },                                          // a mola fica 150 antes da parede e joga 46 acima do topo
   },
-  // Laboratório 2.0. Grampo: um balanço de verdade, com o corpo como pêndulo. Descida: a altura perdida vira velocidade
+  // Expansão do Parkour (v0.26). Grampo: um balanço de verdade, com o corpo como pêndulo. Descida: a altura perdida vira velocidade
   grampo: {
     apoio: 130, altura: 150, raio: 69, quadril: 46,                           // onde o grampo fica, a partir da beirada; do grampo ao quadril; do quadril aos pés
     entrada: -.9, peso: 750, giro: [2.5, 3.3], embala: .8,                    // ângulo em que ele agarra, gravidade do balanço, velocidade de giro na chegada, amplitude que ele mesmo mantém com as pernas
@@ -53,6 +53,14 @@ export const REGRAS = {
     salto: [0, 470, 540, 600], cai: [0, 34, 66, 92], vel: [280, 640],         // força de saída e onde pousa depois da beirada, por nota
   },
   descida: { largura: 560, altura: 230, embalo: 620, inercia: 1.5, antes: .75, cedo: .3 }, // tamanho da rampa; quanto da altura vira velocidade; quão depressa o embalo some no plano; a partir de quando o ↓ já vale; ↑ antes disto é só um pulinho
+  // Salto entre Paredes: cada gesto empurra para o apoio do outro lado, mais alto. Os tempos são os do toque na parede: antes dele o gesto fica guardado
+  paredes: {
+    vao: 150, folha: 46, pe: 14.5, barra: 140,                                          // distância entre as duas faces, largura da folha pendurada, do centro do corpo à face, altura da barra da folha
+    primeiro: 64, sobe: 126, sai: 120, sobra: 46,                             // altura do primeiro apoio; quanto sobe por salto, no máximo; de quanto abaixo do topo já dá para sair, e quanto passa da quina
+    cedo: .42, tempo: .36,                                                    // até quanto antes da parede o gesto vale; duração de cada travessia
+    perfeito: [-.07, .13], otimo: [-.15, .28],                                // em volta do instante do toque
+    firme: .2, escorre: 480, larga: .85, folego: .4,                          // quanto tempo os pés seguram; depois ele escorrega, solta, e a borracha chega
+  },
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };
 export type Borracha = typeof REGRAS.borracha; // o que uma fase pode mudar

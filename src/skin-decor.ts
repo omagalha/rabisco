@@ -24,14 +24,14 @@ function arc(g:Ctx,x:number,y:number,r:number,a:number,b:number,c:string,w:numbe
 }
 export function torso(g:Ctx,r:Rig) {
   g.translate(r.mid.x,-r.mid.y);
-  g.rotate(Math.atan2(r.neck.x-r.hip.x,r.neck.y-r.hip.y));
+  g.rotate(Math.atan2(r.neck.x-r.hip.x,r.neck.y-r.hip.y)); if((r.vira??1)!==1)g.scale(r.vira!,1);
 }
 export function head(g:Ctx,r:Rig,s:Skin,room:number) {
   g.translate(r.head.x,-r.head.y);
   g.rotate(Math.atan2(r.head.x-r.neck.x,r.head.y-r.neck.y));
   // Base head radius varies with original stroke setting; keep ornaments consistent.
   const scale=(.7+.3*widthOf(s))*(.86+.14*room);
-  g.scale(scale,scale);
+  g.scale(scale*(r.vira??1),scale);
 }
 function pack(g:Ctx,w:number,h:number,c:string,t:Theme) {
   g.fillStyle=c;g.strokeStyle=t.ink;g.lineWidth=1.7;

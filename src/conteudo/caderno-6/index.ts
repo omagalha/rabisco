@@ -1,0 +1,11 @@
+import { FASE_01 } from './fase-01';
+import { FASE_02 } from './fase-02';
+import { FASE_03 } from './fase-03';
+import { FASE_04 } from './fase-04';
+import { FASE_05 } from './fase-05';
+import { FASE_06 } from './fase-06';
+import { FASE_07 } from './fase-07';
+import { FASE_08 } from './fase-08';
+import { FASE_09 } from './fase-09';
+import { FASE_10 } from './fase-10';
+export const FASES = [FASE_01, FASE_02, FASE_03, FASE_04, FASE_05, FASE_06, FASE_07, FASE_08, FASE_09, FASE_10];

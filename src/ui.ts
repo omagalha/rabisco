@@ -7,7 +7,7 @@ import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
-import { POR_FOLHA, bobina, cadeado, capa, estrelas, mapa, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
+import { POR_FOLHA, bobina, cadeado, capa, estrelas, figuraAbre, mapa, mapaSegue, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
 import { FAIXAS } from './infinito/faixas';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
 import type { Progresso, Registro } from './progresso';
@@ -34,10 +34,11 @@ import { sfx } from './audio';
 import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
+const POR_PRATELEIRA = 4; // cadernos por prateleira da estante
 export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo';
 export type { Pose } from './vitrine';
-export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[] } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { treinando(): boolean; corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null>; treina(i: number): void } | null; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
+export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[]; treina?: boolean; erros?: Falha[]; dominou?: string } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
 const AVIAO = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 19L35 6L27 34L18 24zM18 24L35 6M18 24L17 34L22 28"/></svg>'; // o aviãozinho de papel
 const FANTASMA = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><circle cx="23" cy="8" r="5"/><path d="M21 13L17 24L24 29L22 37M17 24L11 29L5 27M20 16L28 20L33 16M20 16L12 19"/></svg>';
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
@@ -52,7 +53,7 @@ export class UI {
   screen: Screen = ''; draft: Skin = { ...PADRAO }; pose: Pose = 'correr';
   private target = -1;       // slot do jogo novo (-1 = editando o jogo atual)
   private armed = '';        // ação perigosa esperando confirmação
-  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private espera = ''; private falhou = '';
+  private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private prateleira = 0; private espera = ''; private falhou = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
     el.addEventListener('click', e => {
@@ -69,7 +70,7 @@ export class UI {
   private doDia: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null; ganhou: Recibo | null; duelo?: Duelo | null } | null = null;
   fimDia(q: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null; ganhou: Recibo | null; duelo?: Duelo | null }) { this.doDia = q; this.show('fimdia'); }
   fimSemFim(q: { r: FimSemFim; reg: RegistroSemFim | null; ganhou: Recibo | null; duelo?: Duelo | null; repete?: boolean }) { this.inf = q; this.show('fimsf'); }
-  end(r: Resultado) { this.res = r; this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
+  end(r: Resultado) { this.res = r; if (r.treina) setTimeout(() => { if (this.res === r && this.screen === 'end') void this.diagnostica(); }, 950); this.show(r.fase.final && r.reg?.primeira ? 'caderno' : 'end'); }
   private get p(): Progresso { return active()?.fases ?? {}; }
   private feita(f: Fase) { return (this.p[f.id]?.vitorias ?? 0) > 0; }
   private seguinte(): Fase | null { const l = this.hk.fases(), n = l[l.findIndex(f => f.id === this.res?.fase.id) + 1]; return n && faseAberta(n, this.p) ? n : null; }
@@ -113,6 +114,7 @@ export class UI {
 
   // Trocar de tela vira a página: a nova já está pronta por baixo e responde na hora, enquanto a antiga sai
   show(s: Screen) {
+    if (s === 'mundos' && this.screen !== 'mundos') { const m = this.screen === 'mapa' ? this.mundo : mundoAtual(this.p).id; this.prateleira = Math.max(0, Math.floor(MUNDOS.findIndex(q => q.id === m) / POR_PRATELEIRA)); }
     if (this.screen === 'vitrine' && s !== 'vitrine') { this.vitrine?.sai(); this.hk.pose('correr'); }
     if (s === 'home' && saldoDe(active())?.acerto) s = 'acerto'; // recompensas por progresso antigo: um recado, uma vez
     const velha = this.tela, antes = this.screen; this.verConta = false; clearTimeout(this.sobeN); this.screen = s; this.armed = ''; this.tutMsg = false; this.tela = null; clearInterval(this.conta);
@@ -137,7 +139,9 @@ export class UI {
       case 'duelo-sai': if (this.contraDe === 'end' || this.contraDe === 'fimdia') this.show(this.contraDe); else if (this.contra.onde === 'dia') void this.abreAgenda('corrida'); else { this.sel = this.contra.fase?.id ?? ''; this.show('mapa'); } return;
       case 'repete': this.garanteLivre(); this.que = 'semfim'; this.hk.corridas.repete(v || this.hk.corridas.veio()?.id || ''); return;
       case 'nada': return;
-      case 'treina': this.hk.lab2?.treina(i); return;
+      case 'treina': this.hk.treino.treina(i); return;
+      case 'treinar': void this.diagnostica().then(l => { if (this.screen === 'end' && l.length) this.hk.treino.treina(l.length - 1); }); return;
+      case 'erros': if (this.res) { this.res.falhas = this.res.falhas ? undefined : this.res.erros; this.render(); } return;
       case 'laudo': this.recado = 'Refazendo a corrida…'; this.dado = null; this.show('laudo'); void this.hk.lab2?.abre(v).then(d => { this.laudo(d, d ? '' : 'Esta corrida não dá mais para refazer.'); }); return;
       case 'desafia': void this.abreEnvio(v || this.hk.corridas.gravada()); return;
       case 'vale': if (this.envio) { this.envio.vale = v as Tipo; this.envio.e = this.envio.m.prepara(this.envio.c, this.envio.vale); this.envio.diz = ''; this.render(); } return;
@@ -161,6 +165,7 @@ export class UI {
       case 'jogar': { if (!v && this.externo) { this.hk.corridas.revanche(); return; } if (!v && this.que === 'semfim') { const q = this.hk.corridas.veio(); if (q?.onde === 'infinito') this.hk.corridas.repete(q.id); else this.hk.semFim(); return; } if (!v && this.que === 'dia') { this.hk.dia(true); return; } this.que = 'fase'; const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
       case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
       case 'mundo': { const m = mundoDe(v); if (!m || !mundoAberto(m, this.p)) { this.sel = this.sel === v ? '' : v; this.render(); return; } const fim = this.screen === 'end'; void this.vai(v, () => { this.sel = ''; if (fim) { this.folha = 0; this.hk.quit('mapa'); } else this.mapa(); }); return; }
+      case 'prateleira': this.prateleira = Math.max(0, Math.min(Math.ceil(MUNDOS.length / POR_PRATELEIRA) - 1, this.prateleira + i)); this.sel = ''; this.render(); return;
       case 'virar': { const n = Math.ceil(this.lista.length / POR_FOLHA); this.folha = Math.max(0, Math.min(n - 1, this.folha + i)); this.sel = ''; this.render(); return; }
       case 'lab': this.recado = ''; this.show('lab'); return;
       case 'mapa': if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.mundo = this.hk.atual().mundo; this.folha = Math.floor((this.hk.atual().ordem - 1) / POR_FOLHA); this.hk.quit('mapa'); } else this.mapa(); return;
@@ -320,7 +325,7 @@ export class UI {
   private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem > 12 ? f.ordem - 12 : f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
-    if (this.hk.lab2?.treinando()) return `<section class="solta pausa"><small>Treino</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Repetir o trecho</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="sair">Encerrar o treino</button></section>`;
+    if (this.hk.treino.treinando()) return `<section class="solta pausa"><small>Treino</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Repetir o trecho</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="sair">Encerrar o treino</button></section>`;
     if (this.hk.historia.noPrologo()) return `<section class="solta pausa"><small>Prólogo</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="pula-prologo">Pular o prólogo</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="sair">Voltar ao menu</button></section>`;
     if (this.que === 'semfim') return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
     if (this.que === 'dia') return `<section class="solta pausa"><small>Corrida do Dia</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="desafios:corrida">Voltar aos desafios</button></section>`;
@@ -330,15 +335,19 @@ export class UI {
 
   // ——— Campanha ———
   private mundosPanel() {
-    const t = this.tudo();
-    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos" style="--n:${MUNDOS.length}">
-      ${MUNDOS.map((m, i) => { const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div></div>`;
+    const t = this.tudo(), n = Math.ceil(MUNDOS.length / POR_PRATELEIRA);
+    return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos" style="--n:${Math.min(POR_PRATELEIRA, MUNDOS.length)}">
+      ${MUNDOS.map((m, i) => { if (Math.floor(i / POR_PRATELEIRA) !== this.prateleira) return ''; const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div>${n > 1 ? `<nav class="folhas"><button data-a="prateleira:-1" ${this.prateleira ? '' : 'disabled'} aria-label="Cadernos anteriores">‹</button><span>${this.prateleira + 1} de ${n}</span><button data-a="prateleira:1" ${this.prateleira < n - 1 ? '' : 'disabled'} aria-label="Próximos cadernos">›</button></nav>` : ''}</div>`;
   }
   // Mesa de testes das mecânicas novas (?lab)
   private abaLab = 1; // 0 = mecânicas da etapa 15, 1 = Supercorrida
   // ——— Laboratório 2.0 ———
   private dado: { nome: string; falhas: Falha[] } | null = null;
   laudo(d: { nome: string; falhas: Falha[] } | null, diz = '') { this.dado = d; this.recado = diz; this.show('laudo'); }
+  // Derrota na campanha: o que houve no último erro, e um botão discreto para treinar só aquele trecho. Só mede depois que a tela já apareceu
+  private async diagnostica(): Promise<Falha[]> { const q = this.res; if (!q?.treina) return []; if (!q.erros) { const l = await this.hk.treino.examina(); q.erros = l; } if (this.res === q && this.screen === 'end') { const el = this.tela?.querySelector('#diag'); if (el) el.innerHTML = this.diag(q); } return q.erros; }
+  private diag(q: Resultado) { const l = q.erros, f = l?.[l.length - 1]; return q.dominou ? `<b class="bom">${q.dominou}</b><span>Agora, a corrida inteira.</span>` : f ? `<b>${f.titulo}</b><span>${f.dica}</span>${l!.length > 1 ? `<button data-a="erros">ver os ${l!.length} erros</button>` : ''}` : ''; }
+  fimDoTreino(diz: string) { if (this.res) { this.res.dominou = diz || this.res.dominou; this.res.falhas = undefined; } this.show('end'); }
   private falhas(l: readonly Falha[]) { return `<div class="dados falhas"><h3>${l.length ? 'O que houve' : 'Nenhum erro'}</h3><ul class="rola">${l.map((f, i) => `<li><span><b>${f.titulo}</b>${f.dica}</span><button data-a="treina:${i}">Treinar</button></li>`).join('') || '<li><span>Corrida limpa. Não há o que treinar aqui.</span></li>'}</ul></div>`; }
   private laudoPanel() { const d = this.dado; return `<section class="solta laudo"><small>${d?.nome ?? 'Treino'}</small>${this.recado ? `<p class="recado-d" role="status">${this.recado}</p>` : ''}${d ? this.falhas(d.falhas) : ''}<footer><button data-a="lab">Laboratório</button></footer></section>`; }
   private lab2Panel() {
@@ -365,7 +374,7 @@ export class UI {
   // Fim do caderno: a capa fecha, a borracha fica para trás, o carimbo bate. Um toque pula para o resultado
   private cadernoPanel() {
     this.mundo = this.hk.atual().mundo; const m = this.m, q = this.soma(), t = this.lista.reduce((a, f) => { const p = this.p[f.id]; return p ? { n: a.n + p.partidas, s: a.s + (p.tempo ?? 0), pr: a.pr + (p.precisao ?? 0) } : a; }, { n: 0, s: 0, pr: 0 }), dado = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`;
-    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro e${m.estilo}">${m.estilo === 1 ? pranchaDobra(m) : m.estilo === 2 ? paginaGibi() : m.estilo === 3 ? folhaVoa() : m.estilo === 4 ? paginaCede() : `<span class="miolo"></span><span class="frente">${capa(m)}</span>`}<svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${seloDe(m.ordem)}</svg></span></button>
+    return `<button class="fecho" data-a="resultado" aria-label="Continuar"><canvas class="foge"></canvas><span class="livro e${m.estilo}">${m.estilo === 1 ? pranchaDobra(m) : m.estilo === 2 ? paginaGibi() : m.estilo === 3 ? folhaVoa() : m.estilo === 4 ? paginaCede() : m.estilo === 5 ? figuraAbre() : m.estilo === 6 ? mapaSegue() : `<span class="miolo"></span><span class="frente">${capa(m)}</span>`}<svg class="bate" viewBox="-112 -56 224 112" aria-hidden="true">${seloDe(m.ordem)}</svg></span></button>
       <section class="saldo"><h2>${m.fim[0]}</h2><p>${m.nome} · ${q.n} fases</p><div class="quatro">${dado(`${q.estrelas} de ${q.n * 3}`, 'Estrelas')}${dado(`${q.desafios} de ${q.todos}`, 'Desafios')}${dado(String(t.n), 'Tentativas')}${dado(Math.round(t.pr / q.n) + '%', 'Precisão média')}</div><p class="fio">${m.fim[1]}</p><button class="tinta verm" data-a="resultado"><b>Continuar</b></button></section>`;
   }
 
@@ -449,8 +458,8 @@ export class UI {
         ${venceu ? (caderno ? `<div class="abriu">${cadeado(true)}<span>Caderno ${caderno.ordem} aberto<b>${caderno.nome}</b></span></div>` : liberou ? `<div class="abriu">${cadeado(true)}<span>Fase ${liberou.ordem} aberta<b>${liberou.nome}</b></span></div>` : '') : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% da fase</span></div>`}${reg && !(venceu && (caderno || liberou)) ? `<div class="apos">${duelo ? '' : this.apos(fase.id)}${duelo?.nome ? '' : this.desafiar(venceu)}</div>` : ''}${duelo?.nome ? this.foraDaConta() : ''}</div>
       ${this.res!.falhas ? this.falhas(this.res!.falhas) : this.verConta ? this.conta_() : duelo ? placar(duelo) : `<div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>
-        <ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul></div>`}
-      ${this.faixa()}${duelo?.nome ? this.pesDoDuelo(venceu) : `<footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${duelo && prox ? `<button data-a="jogar:${prox.id}">Próxima fase</button>` : venceu && !duelo && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${duelo ? '<button class="tinta verm" data-a="jogar"><b>Revanche</b><small>ou deslize ↑</small></button>' : prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`}`;
+        ${this.res!.treina ? `<p id="diag" class="diag" role="status">${this.diag(this.res!)}</p>` : ''}${this.res!.treina ? '' : `<ul class="feitos">${venceu && n < 3 ? `<li class="meta">${estrelas(0, 1, 77)}${descreve(fase.estrelas[n])}</li>` : ''}${fase.desafios.map(d => { const ja = !!p?.desafios.includes(d.id), agora = !!reg?.desafios.includes(d.id); return `<li class="${ja ? 'on' : ''} ${agora ? 'agora' : ''}">${visto(ja)}${d.nome}</li>`; }).join('')}</ul>`}</div>`}
+      ${this.faixa()}${duelo?.nome ? this.pesDoDuelo(venceu) : `<footer><button data-a="mapa">${reg ? 'Mapa' : 'Outros testes'}</button>${this.res!.falhas && this.res!.treina ? '<button data-a="erros">Resultado</button>' : this.res!.treina && !venceu ? '<button data-a="treinar">Treinar o trecho</button>' : ''}${duelo && prox ? `<button data-a="jogar:${prox.id}">Próxima fase</button>` : venceu && !duelo && (prox || fase.final) ? `<button data-a="jogar">Jogar de novo</button>` : ''}${duelo ? '<button class="tinta verm" data-a="jogar"><b>Revanche</b><small>ou deslize ↑</small></button>' : prox ? `<button class="tinta verm" data-a="jogar:${prox.id}"><b>Próxima fase</b><small>ou deslize ↑</small></button>` : `<button class="tinta verm" data-a="${venceu && fase.final ? novo ? `mundo:${novo.id}` : 'mundos' : 'jogar'}"><b>${venceu && fase.final ? novo ? `Abrir ${novo.nome}` : 'Ver os cadernos' : venceu ? 'Jogar de novo' : 'Tentar de novo'}</b>${venceu && fase.final ? '' : '<small>ou deslize ↑</small>'}</button>`}</footer></section>`}`;
   }
   // Pontuação subindo até o total. Dá para jogar de novo a qualquer momento, sem esperar.
   private sobe(total: number) {
