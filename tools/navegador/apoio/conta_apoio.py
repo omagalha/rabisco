@@ -19,14 +19,16 @@ SAVE="localStorage['rabisco.saves']"; bt=lambda a:f'.tela:not(.sai) [data-a="per
 def nova(b,s,**k):
     p=ctx(b,s,porta=PORTA,**k); fecha(p); p.pedidos=[]; p.on('request',lambda r:p.pedidos.append(r.url) if r.url.startswith(API) else None); return p
 def meu(p): p.click('[data-a=perfil]'); p.wait_for_selector('.aluno,.agenda'); p.wait_for_timeout(300)
-def aba(p): p.click('[data-a="perfil-aba:conta"]'); p.wait_for_selector('.conta')
+def aba(p): p.click('[data-a="perfil-aba:conta"]'); p.wait_for_selector('.conta'); dados_(p)
+def dados_(p): # a aba abre no jogo salvo; os dados da conta ficam ao lado
+    if p.query_selector('.tela:not(.sai) [data-a="perfil-conta-secao:dados"]'): p.click('.tela:not(.sai) [data-a="perfil-conta-secao:dados"]')
 def casa(p): p.click('header [data-a=home]'); p.wait_for_selector('.menu'); p.wait_for_timeout(350)
 def pronto(p,t=16000): p.wait_for_function("!document.querySelector('.tela:not(.sai) [data-a^=perfil-conta][disabled]')",timeout=t); p.wait_for_timeout(120)
 def texto(p): return p.inner_text('.tela:not(.sai)')
 def entra(p,mail,nick=''):
     n=len(cartas(mail)); p.fill(CAMPO,mail); p.click(bt('pede')); p.wait_for_selector(bt('confirma'),timeout=15000); pronto(p); p.fill(CAMPO,codigo(mail,n)); p.keyboard.press('Enter')
-    p.wait_for_selector(bt('assina') if nick else '.conta.dentro',timeout=15000); pronto(p)
-    if nick: p.fill(CAMPO,nick); p.click(bt('assina')); p.wait_for_selector('.conta.dentro',timeout=15000); pronto(p)
+    p.wait_for_selector(bt('assina') if nick else '.conta.dentro',timeout=15000); pronto(p); dados_(p)
+    if nick: p.fill(CAMPO,nick); p.click(bt('assina')); p.wait_for_selector('.conta.dentro',timeout=15000); pronto(p); dados_(p)
 FORA="""()=>{const S=stage.getBoundingClientRect(),m=[];for(const e of document.querySelectorAll('.tela:not(.sai) .conta button,.tela:not(.sai) .conta input,.tela:not(.sai) .abas button,.tela:not(.sai) .cracha *')){const r=e.getBoundingClientRect(),q=e.closest('.rola');if(!r.width)continue;if(r.left<S.left-1||r.right>S.right+1||(!q&&(r.top<S.top-1||r.bottom>S.bottom+1)))m.push((e.dataset.a||e.className||e.tagName)+[r.left,r.top,r.right,r.bottom].map(Math.round));if(e.closest('.conta')&&Math.min(r.width,r.height)<43.5)m.push('pequeno '+(e.dataset.a||e.className)+[r.width,r.height].map(Math.round))}
  const a=[...document.querySelectorAll('.tela:not(.sai) .abas button')].map(e=>e.getBoundingClientRect());for(let i=1;i<a.length;i++)if(!rab.gira&&a[i].left<a[i-1].right-1&&Math.abs(a[i].top-a[i-1].top)<9)m.push('abas encostadas '+i);const P=document.querySelector('.tela:not(.sai) .pagina-a');if(P&&P.scrollWidth>P.clientWidth+1)m.push('página vaza '+P.scrollWidth+'>'+P.clientWidth);return m}"""
 def corrida(p):

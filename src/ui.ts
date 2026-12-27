@@ -102,7 +102,7 @@ export class UI {
   // Meu Caderno também só baixa quando alguém abre
   private meu: MeuCaderno | null = null; private semMeu = false;
   async abrePerfil() {
-    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas, () => this.hk.abriu()); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
   }
   // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa

@@ -9,8 +9,9 @@ import type { Economia } from './economia/carteira';
 import type { Inventario } from './cosmeticos/inventario';
 import type { Historia } from './historia/roteiro';
 import { SALVA } from './relogio';
+import type { Vinculo } from './conta/jogo';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; semFimT?: SemFimPorTemporada; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string } } // semFim: os recordes clássicos, até a v0.26; semFimT: os de agora, por temporada. Só existem depois da primeira corrida; conquistas, desafios, economia e itens, depois da primeira avaliação
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; semFimT?: SemFimPorTemporada; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string }; nuvem?: Vinculo } // nuvem: de qual conta é e o que já foi guardado lá; sem ela, é um jogo de visitante. semFim: os recordes clássicos, até a v0.26; semFimT: os de agora, por temporada. Só existem depois da primeira corrida; conquistas, desafios, economia e itens, depois da primeira avaliação
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean; fantasma: boolean } // fantasma: desenhar o adversário; desligado, ficam só os números
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }
@@ -35,4 +36,7 @@ export const slots = () => data.slots;
 export const active = (): Save | null => data.slots[data.active] ?? null;
 export function choose(i: number) { data.active = i; persist(); }
 export function create(i: number, skin: Skin) { data.slots[i] = { skin, record: 0, pct: 0, combo: 0, runs: 0, tut: false, fases: {}, total: novoTotal() }; choose(i); }
+export const versoes = () => ({ v: data.v ?? PONTUACAO, esquema: data.esquema ?? ESQUEMA });
+// Troca um jogo inteiro de uma vez. Se o aparelho não conseguir gravar, volta ao que era
+export function poeNoLugar(i: number, s: Save): boolean { const antes = data.slots[i], era = data.active; data.slots[i] = s; data.active = i; persist(); if (!gravacao.falhou) return true; data.slots[i] = antes; data.active = era; persist(); return false; }
 export function erase(i: number) { data.slots[i] = null; if (data.active === i) data.active = data.slots.findIndex(Boolean); persist(); }

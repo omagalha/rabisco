@@ -28,6 +28,8 @@ export function traduz(e: unknown): Falha {
   if (c === 'over_email_send_rate_limit' || c === 'over_request_rate_limit' || c === 'PT429' && m === 'devagar') return recado('Muitos pedidos seguidos. Espere um pouco e tente de novo.');
   if (m === 'apelido_recente') return recado('O apelido só muda uma vez por dia.');
   if (m === 'apelido_reservado' || c === '23505') return recado('Este apelido já tem dono. Tente outro.');
+  const J: Record<string, string> = { nuvem_cheia: 'Sua conta já guarda três jogos. Tire um da nuvem, em Restaurar progresso.', jogo_de_outra_conta: 'Este jogo pertence a outra conta.', conflito: 'Outro aparelho guardou agora mesmo. Tente de novo para comparar.', sumiu: 'Este jogo saiu da nuvem. Guarde de novo para mandar uma cópia nova.', jogo_antigo: 'A nuvem tem um jogo de uma versão mais nova. Atualize a página antes de guardar.', jogo_grande: 'Este jogo ficou grande demais para a nuvem. Ele continua salvo aqui.', jogo_invalido: 'A nuvem não aceitou este jogo. Ele continua salvo aqui.' };
+  if (Object.hasOwn(J, m)) return recado(J[m]);
   if (c === '23514') return recado('Só letras, números e _ no apelido.');
   if (c === 'otp_expired') return recado('Código errado ou vencido. Confira, ou peça outro.');
   if (c === 'email_address_not_authorized') return recado('Este e-mail ainda não está liberado nesta versão de teste.');

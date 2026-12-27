@@ -2,16 +2,17 @@
 """Testes no navegador (Chromium, sem tela). Uso, na raiz do projeto:
   python3 tools/navegador/roda.py                 roda todos, menos conta e desempenho (uns 10 a 15 minutos)
   python3 tools/navegador/roda.py sem_fim_2 replays   só esses
-  python3 tools/navegador/roda.py conta conta_telas   precisa de Docker e de `npx supabase start` antes
+  python3 tools/navegador/roda.py conta conta_telas conta_nuvem conta_nuvem_telas   precisa de Docker e de `npx supabase start` antes
 Antes, uma vez: pip install -r tools/navegador/requisitos.txt && python3 -m playwright install chromium
 No Windows, troque python3 por py.
 Compara com versões antigas do jogo: baixa do git e compila em .versoes/ (fora do repositório). Fotos e sons de conferência caem em .versoes/saida."""
 import os, re, subprocess, sys, tarfile, io, time
+from concurrent.futures import ThreadPoolExecutor
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); V = os.path.join(RAIZ, '.versoes'); SAIDA = os.path.join(V, 'saida')
-ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724')}
-USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301])
-TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'sons_da_viagem', 'virada', 'estabilidade', 'conta', 'conta_telas', 'desempenho']
-quais = sys.argv[1:] or TODOS[:-3] # conta e desempenho, só pedindo pelo nome
+ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724'), 4327: ('0.27.1', 'a48ba75')}
+USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301], conta_nuvem=[4327])
+TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'sons_da_viagem', 'virada', 'estabilidade', 'conta', 'conta_telas', 'conta_nuvem', 'conta_nuvem_telas', 'desempenho']
+quais = sys.argv[1:] or TODOS[:-5] # conta e desempenho, só pedindo pelo nome
 for q in quais:
     if q not in TODOS: sys.exit(f'não conheço "{q}". Existem: {", ".join(TODOS)}')
 os.makedirs(SAIDA, exist_ok=True); compila = lambda pasta: subprocess.run(['node', os.path.join(RAIZ, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], cwd=pasta, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -27,7 +28,7 @@ try:
     for q in quais:
         for n in USA.get(q, []): portas[n] = antiga(*ANTIGAS[n])
     extra = {}
-    if 'conta' in quais or 'conta_telas' in quais: # o jogo compilado com a conta ligada, apontando para o Supabase local
+    if any(q.startswith('conta') for q in quais): # o jogo compilado com a conta ligada, apontando para o Supabase local
         t = subprocess.run(['npx', 'supabase', 'status', '-o', 'env'], cwd=RAIZ, capture_output=True, text=True).stdout; L = dict(re.findall(r'^(\w+)="(.*)"$', t, re.M))
         if 'API_URL' not in L: sys.exit('o Supabase local não está rodando: npx supabase start')
         P = os.path.join(V, 'conta'); subprocess.run(['node', os.path.join(RAIZ, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--outDir', P, '--emptyOutDir'], cwd=RAIZ, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, 'VITE_SUPABASE_URL': L['API_URL'], 'VITE_SUPABASE_PUBLISHABLE_KEY': L['PUBLISHABLE_KEY']})
@@ -36,7 +37,7 @@ try:
     time.sleep(1.5); mortos = [n for n, s in zip(portas, S) if s.poll() is not None]
     if mortos: sys.exit(f'porta ocupada: {mortos}. Feche o que estiver usando e tente de novo.')
     amb = {**os.environ, **extra, 'PYTHONUTF8': '1', 'RABISCO_RAIZ': RAIZ, 'PYTHONPATH': os.pathsep.join([os.path.join(AQUI, 'apoio'), AQUI])}
-    for q in quais:
+    def roda(q):
         t = time.time()
         try: r = subprocess.run([sys.executable, os.path.join(AQUI, q + '.py')], cwd=SAIDA, env=amb, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=900); s, cod = r.stdout, r.returncode
         except subprocess.TimeoutExpired as e: s, cod = (e.stdout or b'').decode() if isinstance(e.stdout, bytes) else e.stdout or '', 'tempo'
@@ -45,6 +46,10 @@ try:
         if q == 'desempenho': print(s)
         for l in f[:5]: print('      ', l[:300])
         if not bem: ruins.append(q)
+    juntos = [q for q in quais if q.startswith('conta')] # estes passam o tempo esperando o servidor: rodam ao mesmo tempo, cada um com as suas contas
+    with ThreadPoolExecutor(4) as T: list(T.map(roda, juntos))
+    for q in quais:
+        if q not in juntos: roda(q)
 finally:
     for s in S: s.terminate()
 print('Tudo certo' if not ruins else f'Com problema: {", ".join(ruins)}'); sys.exit(bool(ruins))
