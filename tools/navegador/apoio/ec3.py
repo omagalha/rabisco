@@ -1,5 +1,5 @@
 from ec1 import *
-import sys,re
+import os,sys,re
 R=[]
 def ok(n,v,x=''): R.append(v); print('OK   ' if v else 'FALHA',n,x if not v else '',flush=True)
 RAPIDO="""(m)=>{const g=rab.game,q=g.p,T={h:.142,b:.185,w:.2,g:.05,m:.075};g.hints=false;let n=0;const d=rab.view.draw;rab.view.draw=()=>{};while(rab.mode==='play'&&!g.over&&n++<200000&&g.percorrido<m*60){const o=q.nextObs();if(q.st==='wall'&&q.t>.3)g.swipe('up');else if(o&&!o._f&&(q.st==='run'||q.st==='roll')&&o.kind!=='d'&&q.timeTo(o)<T[o.kind]){o._f=1;g.swipe(o.kind==='b'?'down':'up')}else if(o&&!o._f&&o.kind==='d'&&q.st==='air'&&q.vy<-420){o._f=1;g.swipe('down')}rab.tick(1/60)}rab.view.draw=d}"""
@@ -10,7 +10,7 @@ def fecha(p):
 def ctx(b,sv=None,porta=4199,q='?test=1',w=844,h=390):
     c=b.new_context(viewport=dict(width=w,height=h),has_touch=True); 
     c.add_init_script(("if(!localStorage['rabisco.saves'])localStorage['rabisco.saves']="+json.dumps(json.dumps(sv))+";" if sv else '')+"localStorage['rabisco.visto']='1'")
-    p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); p.on('console',lambda m:p.errs.append(m.text) if m.type=='error' else None); p.goto(f'http://localhost:{porta}/{q}'); sobe(p); return p
+    p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); p.on('console',lambda m:p.errs.append(m.text) if m.type=='error' else None); p.goto(f'http://{os.environ.get("CASA_IP","localhost")}:{porta}/{q}'); sobe(p); return p
 def sobe(p,of=True):
     p.wait_for_function("window.rab"); p.wait_for_timeout(500)
     if of: p.evaluate("rab.oficial=true")

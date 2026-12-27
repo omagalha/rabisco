@@ -11,6 +11,8 @@
 
 **Para quê:** deixar você entrar, levar o progresso para outro aparelho e proteger o serviço contra abuso. Não vendemos dados e não os usamos para propaganda.
 
+**Multiplayer (em teste):** quem está na sala vê seu apelido, sua aparência e sua corrida. A sala some quando todos saem; nada da corrida fica guardado. O servidor das salas vê o endereço de internet de quem entra, como todo servidor.
+
 **Quem trata os dados por nós:** Supabase (contas e banco), Brevo (envio do código por e-mail) e Vercel (site). Eles registram dados técnicos, como o endereço de internet. Os dados podem ficar em servidores fora do Brasil.
 
 **Por quanto tempo:** enquanto a conta existir. Ao excluí-la, apagamos a ficha, os jogos, as cópias da nuvem, o perfil, as corridas e as marcas. Cópias de segurança e registros técnicos dos fornecedores somem depois, no prazo de cada um.

@@ -43,6 +43,7 @@ npm run build        confere os tipos e compila
 npm test             testes do motor, sem navegador (uns 2 a 4 minutos)
 npm run navegador    testes no Chromium (veja tools/navegador/roda.py)
 npm run validar      confere as fases
+npm run sala         multiplayer em casa: jogo e servidor das salas neste computador
 npm run conferente   refaz o motor do servidor: rode ao mudar física, fase ou gerador
 npm run infinito2 -- robo | perfis | variedade | viradas | longo | trechos | pista <semente>
 ```
@@ -54,5 +55,5 @@ Se `npm test` acusar mudança em `tools/fisica.json`, quase sempre é a sua muda
 
 ## Código
 - 60 unidades = 1 metro. A simulação anda em passos fixos de 1/120 s e tem de dar o mesmo resultado em qualquer aparelho: nada de `Math.random`, relógio ou quadros dentro dela.
-- `physics.ts` movimento · `game.ts` corrida · `eraser.ts` borracha · `infinito/` modo sem fim · `conteudo/` fases · `replay/` gravações e desafios · `cenario.ts` e `render.ts` desenho · `audio.ts` sons · `save.ts` e `migra.ts` jogos salvos · `ui.ts` telas
+- `physics.ts` movimento · `game.ts` corrida · `eraser.ts` borracha · `infinito/` modo sem fim · `conteudo/` fases · `replay/` gravações e desafios · `salas/` multiplayer (o servidor fica em `salas/` na raiz) · `cenario.ts` e `render.ts` desenho · `audio.ts` sons · `save.ts` e `migra.ts` jogos salvos · `ui.ts` telas
 - Nomes, comentários e commits em português, como no resto do projeto.

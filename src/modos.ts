@@ -33,6 +33,12 @@ export const TREINO: Modo = {
   prepara() { throw new Error('o treino recebe um jogo já em andamento'); },
   registra: () => null,
 };
+// Corrida de sala, no multiplayer. A pista e o fim vêm do servidor; nada é guardado
+export const SALA: Modo = {
+  id: 'sala', nome: 'Multiplayer',
+  prepara() { throw new Error('a sala entrega a pista pronta'); },
+  registra: () => null,
+};
 // Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/temporadas.ts, longe do progresso da campanha.
 // Uma corrida nova é sempre da edição atual; as antigas pedem a edição em que foram feitas
 export const INFINITO: Modo = {

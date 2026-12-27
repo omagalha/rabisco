@@ -4,6 +4,7 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
+| 0.30.0 (alfa, prévia) | 27/12/2026 | Multiplayer privado de 2 a 4: salas por código, Corrida e Sobrevivência, com a corrida refeita no servidor. [Detalhes](etapa-30-multiplayer.md) |
 | 0.29.0 (prévia) | 27/12/2026 | Comunidade: perfil público opcional, cartão de jogador e rankings com a corrida refeita no servidor. [Detalhes](etapa-29-comunidade.md) |
 | 0.28.3 (prévia) | 27/12/2026 | Papel rasgado com erro fatal, sinalização e ruptura; Sem Última Página edição 3. [Detalhes](etapa-28-3-papel-rasgado.md) |
 | 0.28.2 (prévia) | 27/12/2026 | Sincronização automática, fila sem internet, conflitos, recuperação de jogos estragados e projeto do online. [Detalhes](etapa-28-2-sincronizacao.md) |

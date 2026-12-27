@@ -20,6 +20,7 @@ export class Nuvem {
   async confirma(email: string, q: { codigo: string } | { link: string }) { const { error } = await this.c.auth.verifyOtp('link' in q ? { token_hash: q.link, type: 'email' } : { email, token: q.codigo, type: 'email' }); if (error) throw error; }
   // Quem está dentro. null = ninguém. Sessão vencida é renovada aqui; se não der, o erro diz por quê
   async quem() { const { data, error } = await this.c.auth.getSession(); if (error) throw error; const u = data.session?.user; return u ? { id: u.id, email: u.email ?? '' } : null; }
+  async passe() { const { data, error } = await this.c.auth.getSession(); if (error) throw error; return data.session?.access_token ?? ''; } // para o servidor das salas conferir quem é. Vale uma hora, e só viaja na hora de entrar
   async ficha(eu: { id: string; email: string }): Promise<Ficha | null> { const { data, error, status } = await this.c.from('jogadores').select(CAMPOS).eq('id', eu.id).maybeSingle<DaFicha>(); if (error) throw falha(error, status); return data && { id: data.id, codigo: data.codigo, apelido: data.apelido, criado: data.criado_em, email: eu.email }; }
   async cria(apelido: string, aparencia: Aparencia) { const { error, status } = await this.c.from('jogadores').insert({ apelido, aparencia }); if (error) throw falha(error, status); }
   async muda(id: string, q: { apelido?: string; aparencia?: Aparencia }) { const { error, status } = await this.c.from('jogadores').update(q).eq('id', id); if (error) throw falha(error, status); }

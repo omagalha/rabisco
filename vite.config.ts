@@ -7,4 +7,4 @@ function confereChaves(modo: string) {
     if (/sb_secret_|postgres(ql)?:\/\//.test(v) || papel === 'service_role' || nome === 'VITE_SUPABASE_PUBLISHABLE_KEY' && v && !v.startsWith('sb_publishable_')) throw new Error(`${nome} não é uma chave pública. Use só a chave que começa com sb_publishable_. Nada foi compilado.`);
   }
 }
-export default defineConfig(({ mode }) => { confereChaves(mode); return { define: { __VERSAO__: JSON.stringify(pacote.version) } }; });
+export default defineConfig(({ mode }) => { confereChaves(mode); return { define: { __VERSAO__: JSON.stringify(pacote.version), __PREVIA__: JSON.stringify(process.env.VERCEL_ENV === 'preview') } }; });

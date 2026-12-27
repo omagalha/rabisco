@@ -1,11 +1,13 @@
 {
-  "name": "rabisco-prova-salas",
+  "name": "rabisco-salas",
   "private": true,
   "type": "module",
-  "description": "Prova de conceito do multiplayer. Fora do jogo: nada em src/ importa daqui e nada disto vai para a Vercel",
+  "description": "Servidor das salas do multiplayer. Programa à parte: não vai para a Vercel nem para dentro do jogo",
   "scripts": {
     "monta": "node monta.mjs",
-    "prova": "node monta.mjs && node prova.mjs"
+    "prova": "node monta.mjs tudo && node prova.mjs",
+    "tipos": "tsc -p .",
+    "start": "node dist/servidor/servidor.js"
   },
   "dependencies": {
     "@colyseus/core": "0.18.31",

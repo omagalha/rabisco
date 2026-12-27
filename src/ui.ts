@@ -35,6 +35,8 @@ import { saldoDe, type Recibo } from './paga';
 import { LIGADA, conta } from './conta';
 import { valendo } from './comunidade/valendo';
 import type { Comunidade } from './comunidade';
+import type { Palco, Salas } from './salas';
+import { ABERTO } from './salas/endereco';
 import { seguro } from './conta/regras';
 import { emDia, faltamHoje } from './desafia';
 import { sfx } from './audio';
@@ -42,10 +44,10 @@ import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
 const POR_PRATELEIRA = 4; // cadernos por prateleira da estante
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo' | 'comunidade';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo' | 'comunidade' | 'salas';
 export type { Pose } from './vitrine';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[]; treina?: boolean; erros?: Falha[]; dominou?: string } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; retrato(s: Skin): HTMLCanvasElement; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase; edicao?: Edicao }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
+interface Hooks { palco: Palco; play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; retrato(s: Skin): HTMLCanvasElement; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase; edicao?: Edicao }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
 const AVIAO = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 19L35 6L27 34L18 24zM18 24L35 6M18 24L17 34L22 28"/></svg>'; // o aviãozinho de papel
 const FANTASMA = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><circle cx="23" cy="8" r="5"/><path d="M21 13L17 24L24 29L22 37M17 24L11 29L5 27M20 16L28 20L33 16M20 16L12 19"/></svg>';
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
@@ -67,13 +69,13 @@ export class UI {
     el.addEventListener('submit', e => { e.preventDefault(); }); // Enter num campo aciona o botão principal, sem sair da página
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('comum-')) { this.comum?.act(a.slice(6), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('sala-')) { const s = this.salas; if (!s) return; s.act(a.slice(5), v); if (a === 'sala-fica') this.show(''); return; } if (a.startsWith('comum-')) { this.comum?.act(a.slice(6), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
   // O que ele veste agora: a roupa do provador, a do jogo novo ou a que ele pode mesmo usar
   get skin(): Skin { return this.screen === 'skin' ? this.draft : this.screen === 'vitrine' && this.vitrine ? this.vitrine.skin : vestido(active()?.skin ?? this.draft, active()); }
   // Deslizar para cima no resultado faz a ação principal: seguir em frente se venceu, tentar de novo se não
-  again() { if (this.externo) { this.hk.corridas.revanche(); return; } if (this.que === 'semfim') { this.garanteLivre(); if (this.inf?.repete && this.hk.corridas.veio()) this.hk.corridas.repete(this.hk.corridas.veio()!.id); else this.hk.semFim(); return; } if (this.que === 'dia') { this.hk.dia(true); return; } if (this.res?.duelo) { this.hk.play(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
+  again() { if (this.screen === 'salas') { this.salas?.denovo(); return; } if (this.externo) { this.hk.corridas.revanche(); return; } if (this.que === 'semfim') { this.garanteLivre(); if (this.inf?.repete && this.hk.corridas.veio()) this.hk.corridas.repete(this.hk.corridas.veio()!.id); else this.hk.semFim(); return; } if (this.que === 'dia') { this.hk.dia(true); return; } if (this.res?.duelo) { this.hk.play(); return; } const n = this.res?.reg?.concluiu || (this.res && !this.res.reg && this.res.r.fim === 'win') ? this.seguinte() : null; this.hk.play(n ?? undefined); }
   private que: 'fase' | 'semfim' | 'dia' = 'fase'; private inf: { r: FimSemFim; reg: RegistroSemFim | null; ganhou: Recibo | null; duelo?: Duelo | null; repete?: boolean } | null = null; // que = de onde é a corrida em andamento
   private garanteLivre() { if (!active()) create(Math.max(0, slots().findIndex(s => !s)), { ...PADRAO }); }
   private doDia: { r: ResultadoCorrida; dia: Dia; saldo: Saldo | null; ganhou: Recibo | null; duelo?: Duelo | null } | null = null;
@@ -110,6 +112,12 @@ export class UI {
   async abreComunidade() {
     const onde = this.screen; if (!this.comum) { try { const m = await import('./comunidade'); this.comum ??= new m.Comunidade(active, () => this.skin, () => { if (this.screen === 'comunidade') this.render(); }, this.hk); } catch { this.semComum = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semComum = false; this.show('comunidade'); this.comum.entra(); this.render();
+  }
+  // Multiplayer: o código e a biblioteca da conexão só baixam quando alguém abre
+  salas: Salas | null = null; private semSalas = false;
+  async abreSalas(codigo = '') {
+    const onde = this.screen; if (!this.salas) { try { const m = await import('./salas'); this.salas ??= new m.Salas(active, () => this.skin, () => { if (this.screen === 'salas') this.render(); }, this.hk.palco); } catch { this.semSalas = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    this.semSalas = false; this.show('salas'); this.salas.entra(codigo); this.render();
   }
   async abrePerfil(aba?: 'conta') {
     const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
@@ -173,7 +181,7 @@ export class UI {
       case 'pula-prologo': this.hk.historia.pula(); return;
       case 'aba-lab': this.abaLab = i; this.render(); return;
       case 'perfil': void this.abrePerfil(v === 'conta' ? v : undefined); return;
-      case 'comunidade': void this.abreComunidade(); return;
+      case 'comunidade': void this.abreComunidade(); return; case 'salas': void this.abreSalas(); return;
       case 'acerto-ok': { const e = active()?.economia; if (e?.acerto) { e.acerto.visto = true; persist(); } this.show('home'); return; }
       case 'conta': this.verConta = !this.verConta; this.hk.mudou(this.verConta ? 'caderno' : this.screen); this.render(); return; // com a conta aberta, os papeizinhos esperam
       case 'encerrar': this.hk.encerra(); return;
@@ -241,7 +249,7 @@ export class UI {
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'duelo': return this.dueloPanel(); case 'confronto': return this.confrontoPanel(); case 'enviar': return this.enviarPanel(); case 'receber': return this.receberPanel(); case 'laudo': return this.laudoPanel(); case 'acerto': return this.acertoPanel(); case 'comunidade': return this.comum?.html() ?? '';
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'duelo': return this.dueloPanel(); case 'confronto': return this.confrontoPanel(); case 'enviar': return this.enviarPanel(); case 'receber': return this.receberPanel(); case 'laudo': return this.laudoPanel(); case 'acerto': return this.acertoPanel(); case 'salas': return this.salas?.html() ?? ''; case 'comunidade': return this.comum?.html() ?? '';
     }
     return '';
   }
@@ -254,7 +262,7 @@ export class UI {
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>O Primeiro<br>Traço</small></button>`}
         <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
-        <button class="linha" data-a="semfim">Sem Última Página<small>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDaEdicao(s, ATUAL))}</small></button>
+        ${ABERTO ? `<div class="meia dupla">` : ''}<button class="linha" data-a="semfim">Sem Última Página<small${ABERTO ? ' hidden' : ''}>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDaEdicao(s, ATUAL))}</small></button>${ABERTO ? `<button class="linha" data-a="salas">Multiplayer${this.semSalas ? '<small>sem conexão</small>' : ''}</button></div>` : ''}
         <div class="meia ${LIGADA ? 'tres' : 'igual'}"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button>${LIGADA ? album : ''}</div>
         <div class="meia tres">${LIGADA ? `<button class="linha" data-a="comunidade">Comunidade${this.semComum ? '<small>sem conexão</small>' : ''}</button>` : album}<button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
       </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : resgate === 'perdido' ? ' · <b>um jogo salvo não abriu; o original ficou guardado</b>' : resgate ? ' · <b>um jogo salvo foi recuperado da cópia</b>' : ''}</p>`;

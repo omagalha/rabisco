@@ -1,15 +1,12 @@
 import { conta } from '../conta';
-import { aparenciaDe, seguro, traduz } from '../conta/regras';
+import { seguro, traduz } from '../conta/regras';
 import type { Nuvem } from '../conta/nuvem';
 import { cartoes } from '../conquistas';
 import { ABERTAS, MUNDOS, abreMundo, buscaFase, mundoAberto, pista, saldo } from '../conteudo';
 import { trazPintor } from '../cosmeticos/pintor';
-import { ITENS, item } from '../cosmeticos/catalogo';
 import { diaDe, curta } from '../desafios/datas';
 import { receita } from '../desafios/percurso';
 import { nivelDe } from '../economia/niveis';
-import { VAGAS } from '../cosmeticos/tipos';
-import { vagaDe } from '../estojo';
 import { ATUAL, regraDaEdicao } from '../infinito/edicoes';
 import { manda } from '../cartaz';
 import { pontos } from '../medidas';
@@ -18,9 +15,10 @@ import { BANCADA, agora } from '../relogio';
 import { FISICA, impressao } from '../replay/identidade';
 import { cent } from '../replay/duelo';
 import type { Save } from '../save';
-import { ACESSORIOS, CORES, PADRAO, TRACOS, type Skin } from '../skins';
+import type { Skin } from '../skins';
 import { cartao, favoritas, type Perfil } from './cartao';
 import { valendo } from './valendo';
+import { veste } from './veste';
 // Comunidade: rankings, o meu perfil e a busca de jogadores. Só baixa quando alguém abre, e só pede alguma coisa a quem tem conta.
 // Tudo que vem do servidor foi escrito por outras pessoas: passa por seguro() ou por veste() antes de ir para a tela.
 type Aba = 'rankings' | 'perfil' | 'jogadores'; type Onde = 'sempre' | 'semana' | 'dia' | 'fase'; type Criterio = 'distancia' | 'pontos' | 'tempo' | 'precisao';
@@ -31,11 +29,6 @@ const PARTES: readonly [string, string][] = [['nivel', 'Nível'], ['campanha', '
 interface Linha { apelido: string; codigo: string; aparencia: Record<string, string>; valor: number; eu: boolean; ordem: string; em: string }
 interface Folha { linhas: Linha[]; meu: { valor: number; pos: number } | null; periodo: string; mais: boolean }
 const valor = (c: Criterio, v: number) => c === 'distancia' ? `${pontos(v)} m` : c === 'tempo' ? cent(v / 120) : c === 'precisao' ? `${v}%` : pontos(v);
-// A aparência de outra pessoa: só peças que este jogo conhece, cada uma no seu lugar. O resto é ignorado
-export function veste(a: unknown): Skin {
-  const q = aparenciaDe(a && typeof a === 'object' ? a : {}), tem = (l: readonly { id: string }[], id: string | undefined, d: string) => l.some(i => i.id === id) ? id! : d, s: Skin = { acc: tem(ACESSORIOS, q.acc, PADRAO.acc), cor: tem(CORES, q.cor, PADRAO.cor), traco: tem(TRACOS, q.traco, PADRAO.traco) };
-  if (q.preset && ITENS.some(i => i.id === q.preset && i.classe === 'personagem')) s.preset = q.preset; for (const v of VAGAS) { const i = item(q[v]); if (i && vagaDe(i) === v) s[v] = i.id; } return s;
-}
 export class Comunidade {
   private aba: Aba = 'rankings'; private onde: Onde = 'sempre'; private crit: Criterio = 'distancia'; private fase = ''; private folha: Folha | null = null; private pilha: (object | null)[] = [null]; private carrega = false; private recado = ''; private vez = 0;
   private meu: Perfil | null | undefined; private outro: Perfil | null = null; private lista: Linha[] | null = null; private busca = ''; private escolhendo = false; private imagem: { chave: string; cv: HTMLCanvasElement; foto: Promise<Blob | null> } | null = null; private fazendo = '';

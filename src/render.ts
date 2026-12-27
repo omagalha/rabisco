@@ -50,6 +50,8 @@ function trama(g: CanvasRenderingContext2D, t: Theme) {
   for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1), s = (i + N) % N * 3 + (j + N) % N * 5; for (const [k, p] of [[0, [A, B, C]], [1, [B, D, C]]] as const) { const v = hash(s + k * 9); g.globalAlpha = .55 * v; g.fillStyle = v > .5 ? t.grid : t.paper; g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.fill(); } g.globalAlpha = .55; g.strokeStyle = t.grid; g.lineWidth = 1.6; g.beginPath(); g.moveTo(B[0], B[1]); g.lineTo(A[0], A[1]); g.lineTo(C[0], C[1]); g.stroke(); }
   g.globalAlpha = .5; g.strokeStyle = t.soft; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 40; i++) { const x = 10 + 455 * hash(i * 3 + 1), y = 6 + 465 * hash(i * 5 + 2); g.moveTo(x, y); g.lineTo(x + 7 * hash(i), y + 5 * (hash(i * 7) - .5)); } g.stroke(); g.globalAlpha = 1;
 }
+export interface Espectro { rig: Rig; dx: number; alfa: number; cor: string; nome?: string } // dx: do lugar do rig até o lugar na página de agora
+interface Lado { stick: Stick; rx: number }
 export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
   alivio = 0; get carga() { return cargaDe(this.nivel, this.alivio, this.calmo); } // alivio: no Auto, os efeitos dos cosméticos cedem antes do cenário
@@ -92,7 +94,7 @@ export class Renderer {
     });
     const th = THEMES[gm.pageAt(p.x)];
 
-    if (this.rival) this.espectro(this.rival, gm, s, left, right, top, dt);
+    if (this.rival) this.espectro(this.rival, this.lado0, gm, s, left, right, dt); for (let i = 0; i < this.vivos.length; i++) this.espectro(this.vivos[i], this.lados[i] ??= { stick: new Stick(), rx: NaN }, gm, s, left, right, dt);
     const caiu = p.st === 'fall' && gm.p.landed < 0; if (caiu) this.splat(p.x, -p.y, th.ink, gm.cor);
     g.save();
     if (I.e) corrida.vento(g, gm, hexOf(this.skin), th, time, por(this.carga, 20, 12, 6), this.calmo);
@@ -123,11 +125,13 @@ export class Renderer {
   }
 
   // ——— Fantasma ——— desenhado inteiro à parte e só depois posto na página, para a transparência não mostrar as emendas do corpo
-  rival: { rig: Rig; dx: number; alfa: number; cor: string } | null = null; private outro = new Stick(); private lencol: HTMLCanvasElement | null = null; private rx = NaN;
-  private espectro(R: NonNullable<Renderer['rival']>, gm: Game, s: number, left: number, right: number, top: number, dt: number) {
-    const L = 88, h = R.rig.hip, x = h.x + R.dx, y = -h.y - 12; if (x < left - L || x > right + L || R.alfa <= 0) { this.rx = NaN; return; } const t = THEMES[gm.pageAt(x)], pano = this.nivel < 2, c = this.lencol ??= document.createElement('canvas'), z = Math.min(s, [9, 1.6, 1][this.nivel] ?? 1), w = Math.ceil(L * 2 * z), q = c.getContext('2d')!;
-    if (c.width !== w) c.width = c.height = w; else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, w); } if (pano) { if (!(Math.abs(h.x - this.rx) < 60)) this.outro.reset(); this.rx = h.x; this.outro.step(R.rig, null, dt); }
-    q.setTransform(z, 0, 0, z, (L - h.x) * z, (L + 12 + h.y) * z); q.lineCap = q.lineJoin = 'round'; this.outro.silhueta(q, R.rig, t.ink, t.paper, R.cor, pano); const g = this.g; g.save(); g.globalAlpha = .52 * R.alfa; g.drawImage(c, x - L, y - L, L * 2, L * 2); g.restore(); void top;
+  rival: Espectro | null = null; private lado0: Lado = { stick: new Stick(), rx: NaN }; private lencol: HTMLCanvasElement | null = null;
+  vivos: Espectro[] = []; private lados: Lado[] = []; // quem corre agora, no multiplayer: até três, cada um com o seu pano
+  private espectro(R: Espectro, o: Lado, gm: Game, s: number, left: number, right: number, dt: number) {
+    const L = 88, h = R.rig.hip, x = h.x + R.dx, y = -h.y - 12; if (x < left - L || x > right + L || R.alfa <= 0) { o.rx = NaN; return; } const t = THEMES[gm.pageAt(x)], pano = this.nivel < 2, c = this.lencol ??= document.createElement('canvas'), z = Math.min(s, [9, 1.6, 1][this.nivel] ?? 1), w = Math.ceil(L * 2 * z), q = c.getContext('2d')!;
+    if (c.width !== w) c.width = c.height = w; else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, w); } if (pano) { if (!(Math.abs(h.x - o.rx) < 60)) o.stick.reset(); o.rx = h.x; o.stick.step(R.rig, null, dt); }
+    q.setTransform(z, 0, 0, z, (L - h.x) * z, (L + 12 + h.y) * z); q.lineCap = q.lineJoin = 'round'; o.stick.silhueta(q, R.rig, t.ink, t.paper, R.cor, pano); const g = this.g; g.save(); g.globalAlpha = .52 * R.alfa; g.drawImage(c, x - L, y - L, L * 2, L * 2);
+    if (R.nome) { g.globalAlpha = Math.min(1, .8 * R.alfa); g.font = "19px 'Caveat Brush'"; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = t.paper; g.fillStyle = t.ink; g.strokeText(R.nome, x, y - 74); g.fillText(R.nome, x, y - 74); } g.restore();
   }
   // Anotação solta na página: alguém escreveu, e não foi o Rabisco
   private bilhete(q: { x: number; y: number; s: string; d?: boolean }, t: Theme, estilo = 0) { if (q.d) { this.recado(q, t, estilo); return; } // ~palavra~ sai riscada; na prancha é uma tira de fita, no gibi uma legenda

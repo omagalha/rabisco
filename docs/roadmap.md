@@ -32,7 +32,7 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 | 0.28.2 | Sincronização automática e segurança: em prévia, à espera de autorização |
 | 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos: em prévia, à espera de autorização |
 | 0.29.0 | Perfis públicos e rankings, com a corrida conferida no servidor: em prévia, à espera de autorização |
-| 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus: [estudo e prova prontos](estudo-multiplayer.md), nada no jogo |
+| 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus: alfa pronta para o teste em casa, sem servidor contratado: [como testar](etapa-30-multiplayer.md) |
 | 0.31.0 | Caminhos alternativos e fragmentos secretos |
 | 0.32.0 | Oficina do Desenhista e criação de pistas |
 | 0.33.0 em diante | Expansão para pelo menos 100 fases |

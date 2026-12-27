@@ -1,6 +1,6 @@
 # Estudo: multiplayer privado de 2 a 4 (v0.30.0)
 
-**Estudo e prova de conceito. Nada disto está no jogo, nada foi contratado.** O multiplayer só começa com autorização do Thales. O projeto geral do online está em `online-futuro.md`.
+**Estudo feito antes da v0.30.0, guardado como estava.** O que existe hoje está em [etapa-30-multiplayer.md](etapa-30-multiplayer.md): a prova saiu de `provas/salas` para `salas/`, e alguns números mudaram. O projeto geral do online está em `online-futuro.md`.
 
 ## Resposta curta
 Dá para fazer, com a física de hoje **sem mudar nada nela**. Quatro corredores simulados, cada um com o seu relógio e uma internet ruim, correram a mesma pista; servidor e aparelhos chegaram ao mesmo resultado passo a passo. Falta decidir a hospedagem (é paga) e fazer as telas.
@@ -21,7 +21,7 @@ Dá para fazer, com a física de hoje **sem mudar nada nela**. Quatro corredores
 **Quem guarda o quê.** Colyseus: a sala viva, que some no fim. Supabase: contas e, no futuro, o resultado final gravado pelo servidor da sala. O código da física é o mesmo arquivo dos dois lados, em TypeScript.
 
 ## O que a prova mediu
-`cd provas/salas && npm install && npm run prova`. Tudo neste computador, com atraso, variação e quedas de mentira. **Não foi testado em celular nem pela internet de verdade.** 35 verificações, todas certas.
+`cd salas && npm install && npm run prova`. Tudo neste computador, com atraso, variação e quedas de mentira. **Não foi testado em celular nem pela internet de verdade.** 35 verificações, todas certas.
 
 | Rede (ida e volta) | Diferença na largada | Erro da posição do outro | Atraso com que ele aparece |
 |---|---|---|---|
