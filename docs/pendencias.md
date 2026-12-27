@@ -12,6 +12,7 @@ Atualizado em 27/12/2026, com a v0.27.1 em produção. Nada daqui começa sem au
 - **Papel rasgado fatal (v0.28.3, em prévia):** jogar 5-1, 5-5 e 7-4 e dizer se a dificuldade ficou boa. Na simulação, o casual conclui de 13 a 20 pontos a menos nessas três ([tabela](etapa-28-3-papel-rasgado.md)).
 - **Sem Última Página, edição 3:** a regra nova abriu uma tabela de recordes nova; os da 2.0 ficam guardados. Aprovar junto com a v0.28.3.
 - **Comunidade (v0.29.0, em prévia):** decidir quem modera apelidos e corridas em revisão; se visitante sem conta pode ver os rankings (hoje não); se o botão no menu fica onde está. Ranking público só depois do [que ainda passa](etapa-29-comunidade.md).
+- **Multiplayer (v0.30.0):** cinco decisões no fim de [estudo-multiplayer.md](estudo-multiplayer.md); a primeira é onde hospedar e quanto gastar.
 - **Antes de abrir contas ao público:** Turnstile, `rabisco-prod`, política de privacidade e o resto do checklist em `docs/producao.md`.
 - **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 4 das pistas.
 - **Chapéu do Natal** (`chifres-rena`): o item depende do evento de Natal, que está desligado. Hoje ninguém consegue ganhá-lo. Ligar o Natal em 2027 ou dar outro caminho?

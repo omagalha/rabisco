@@ -42,7 +42,7 @@ Tabelas separadas por pista e física: `infinito/s3/f2`, `dia/<pista>/f1`, `fase
 - Um robô que jogue com variação parecida com a humana.
 - Câmera lenta: a pessoa joga devagar e envia a gravação. O servidor só confere se passou tempo suficiente, não se passou tempo demais.
 - Treinar a pista sorteada: ela vale por 24 h antes do envio.
-- Copiar um desafio de amigo com retoques grandes.
+- Copiar um desafio de amigo com retoques grandes. Ou sem retoque nenhum, se o amigo ainda não enviou a corrida dele: entra quem mandar primeiro.
 - Várias contas da mesma pessoa.
 - Nível, estrelas e carimbos do perfil, que são declarados.
 - Corridas acima de 30 minutos não entram (é limite, não trapaça).
