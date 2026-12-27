@@ -28,7 +28,7 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 | Versão | Etapa |
 |---|---|
 | 0.28.0 | Contas: em prévia, à espera de autorização |
-| 0.28.1 | Guardar o jogo na nuvem, à mão |
+| 0.28.1 | Guardar o jogo na nuvem, à mão: em prévia, à espera de autorização |
 | 0.28.2 | Sincronização automática |
 | 0.29 | Perfis públicos e rankings mundiais |
 | 0.30 | Multiplayer em tempo real |

@@ -52,7 +52,9 @@ Funções: `exportar_meus_dados()` e `excluir_minha_conta(código)`. O e-mail fi
 - Limites: apelido uma vez por dia, aparência a cada 2 segundos, e os do próprio Supabase para pedir e errar códigos.
 - O painel do Supabase mostra dois avisos sobre `rls_auto_enable`. É uma função que o próprio Supabase criou no projeto, do tipo gatilho de evento, que não roda por chamada direta. Não é nossa e não foi mexida.
 
-## Sincronização: projetada, não ativada
+## Sincronização: o projeto de então
+> A v0.28.1 guarda na nuvem à mão e **não junta** os dois lados: `docs/etapa-28-1-nuvem.md`.
+
 Três gavetas que nunca se misturam:
 
 | Gaveta | O quê | Regra |

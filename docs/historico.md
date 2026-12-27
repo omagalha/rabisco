@@ -4,6 +4,7 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
+| 0.28.1 (prévia) | 27/12/2026 | Jogos salvos na nuvem, à mão: guardar, comparar, restaurar e cópias de segurança. [Detalhes](etapa-28-1-nuvem.md) |
 | 0.28.0 (prévia) | 26/12/2026 | Contas opcionais: e-mail, código e apelido no Meu Caderno. O progresso continua no aparelho. [Detalhes](etapa-28-contas.md) |
 | **0.27.1** (produção) | 26/12/2026 | Auditoria e estabilização: câmera que mostra os obstáculos mais cedo, correções na animação, evento de Ano-Novo testado de ponta a ponta. [Detalhes](etapa-27-1-estabilizacao.md) |
 | 0.27.0 | 26/12/2026 | Sem Última Página 2.0, recordes por temporada, sons V5 |
