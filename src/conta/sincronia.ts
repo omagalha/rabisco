@@ -10,7 +10,7 @@ import { acha, acorda, anota, cansou, falhou, le, para, pode, quando, tira, type
 export type Andamento = 'sincronizado' | 'pendente' | 'sincronizando' | 'offline' | 'conflito' | 'erro' | 'desligado';
 const ONDE = 'rabisco.nuvem.fila', JUNTA = 2500, LOGO = 400, DEMORA = 6e4, ENTRE = 12e3, OUTRO = 2300, LISTA = 6e5; // junta o que mudou por 2,5 s; quem corre sem parar há mais de 1 min sobe logo; 12 s entre dois envios do mesmo jogo
 export class Sincronia {
-  readonly cofre: Cofre; mudou: () => void = () => {}; enviando = ''; private fila: Fila = []; private t = 0; private sujo = 0; private precisaLista = true; private olhadas = 0; private ultimo = { jogo: '', t: 0 }; private saiuEm = 0; private aberta = false;
+  readonly cofre: Cofre; mudou: () => void = () => {}; enviando = ''; private fila: Fila = []; private t = 0; private t2 = 0; private sujo = 0; private precisaLista = true; private olhadas = 0; private ultimo = { jogo: '', t: 0 }; private saiuEm = 0; private aberta = false;
   constructor(private c: Conta) {
     this.fila = le(this.lido()); const k = this.cofre = new Cofre(c); k.parado = () => !this.correndo; k.trocou = () => c.trouxe(); k.olhou = () => { this.precisaLista = false; this.olhadas = Date.now(); this.confere(); }; k.subiu = (d, j) => { this.poe(tira(this.fila, d, j)); };
     const s = c.saiu, a = c.apagou; c.saiu = () => { s(); clearTimeout(this.t); this.precisaLista = true; c.marca(''); }; c.apagou = d => { a(d); this.poe(this.fila.filter(p => p.dono !== d)); };
@@ -26,11 +26,12 @@ export class Sincronia {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.saiuEm = Date.now(); void this.despede(); } else { this.indo(false); if (Date.now() - this.saiuEm > 3e5) this.precisaLista = true; if (!this.correndo) this.agenda(); } }); addEventListener('pagehide', () => { void this.despede(); });
     this.poe(acorda(this.fila, this.cofre.eu, false)); this.sujo = Date.now(); this.confere(); this.tela(this.c.naTela);
   }
-  private tela(s: string) { if (this.correndo) { clearTimeout(this.t); return; } if (this.cofre.adiado) { this.cofre.adiado = false; persist(); } if (s === 'home' && Date.now() - this.olhadas > LISTA) this.precisaLista = true; this.agenda(); }
+  private tela(s: string) { if (this.correndo) { clearTimeout(this.t); clearTimeout(this.t2); return; } if (this.cofre.adiado) { this.cofre.adiado = false; persist(); } if (s === 'home' && Date.now() - this.olhadas > LISTA) this.precisaLista = true; this.agenda(); }
   // Marca a próxima vez. Sem nada a fazer, não marca
   private agenda(ms = -1) {
-    clearTimeout(this.t); if (!this.vale || !this.ligado || this.correndo) return; const t = Date.now(), q = quando(this.fila, this.cofre.eu, t), algo = this.sujo || this.precisaLista || this.traz().length; if (!algo && q === null) return;
-    let d = ms >= 0 ? ms : algo ? this.sujo && t - this.sujo > DEMORA ? LOGO : JUNTA : q!; const u = this.ultimo, p = this.proximo(true); d = Math.max(d, u.t + (p && p.jogo !== u.jogo ? OUTRO : ENTRE) - t); if (this.fila.some(x => x.dono === this.cofre.eu && x.tentativas) && !this.sujo && q !== null) d = Math.max(d, q);
+    clearTimeout(this.t); clearTimeout(this.t2); if (this.vale && this.sujo && !this.correndo) this.t2 = window.setTimeout(() => { if (this.sujo && !this.correndo) this.confere(); }, 600); // a fila é gravada logo, mesmo que o envio ainda espere
+    if (!this.vale || !this.ligado || this.correndo) return; const t = Date.now(), q = quando(this.fila, this.cofre.eu, t), algo = this.sujo || this.precisaLista || this.traz().length; if (!algo && q === null) return;
+    const u = this.ultimo, p = this.proximo(true), desde = Math.min(this.sujo || t, p?.desde ?? t); let d = ms >= 0 ? ms : algo || p && !p.tentativas ? t - desde > DEMORA ? LOGO : JUNTA : q!; d = Math.max(d, u.t + (p && p.jogo !== u.jogo ? OUTRO : ENTRE) - t); if (this.fila.some(x => x.dono === this.cofre.eu && x.tentativas) && !this.sujo && q !== null) d = Math.max(d, q);
     this.t = window.setTimeout(() => void this.roda(), Math.min(d, 2e9));
   }
   // Compara cada jogo desta conta com o que ela sabe da nuvem e acerta a fila. Não usa a rede
@@ -70,7 +71,7 @@ export class Sincronia {
   }
   recado(s = active()) { const v = s?.nuvem; return v ? acha(this.fila, v.dono, v.jogo)?.recado ?? '' : ''; }
   get falta() { return this.fila.some(p => p.dono === this.cofre.eu); }
-  private mostra() { const a = this.vale ? this.andamento() : null; this.c.marca(a === 'pendente' || a === 'offline' || a === 'conflito' || a === 'erro' ? a : ''); this.mudou(); }
+  private mostra() { const a = this.vale ? this.andamento() : null, v = active()?.nuvem, p = v && acha(this.fila, v.dono, v.jogo); this.c.marca(a === 'pendente' && p?.tentativas || a === 'offline' || a === 'conflito' || a === 'erro' ? a : ''); this.mudou(); } // no menu, a espera normal de alguns segundos não aparece: só quando algo falhou
   alterna() { cfg.sozinho = !this.ligado; if (this.ligado) { this.sujo ||= Date.now(); this.agenda(300); } else clearTimeout(this.t); this.mostra(); }
   denovo() { this.poe(acorda(this.fila, this.cofre.eu, true)); this.precisaLista = true; void this.roda(); }
 }

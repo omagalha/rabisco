@@ -34,7 +34,7 @@ export class Conta {
     catch (e) { if (!vale()) return; const q = traduz(e); this.rede = q.tipo === 'rede' ? 'sem' : 'ok'; if (q.tipo === 'sessao') this.venceu(); else if (mudo) return; else if (q.tipo === 'recado') this.recado = q.texto; else if (!calado) this.recado = 'Sem conexão agora. O jogo continua normal; tente de novo mais tarde.'; }
     finally { if (vale()) { this.ocupada = this.calada = false; if (!mudo || this.passo === 'vencida') this.mudou(); } acabou(); }
   }
-  private venceu() { this.n?.encerra(); this.n = null; poe(SESSAO, null); this.trocando = false; this.passo = this.ficha || this.email ? 'vencida' : 'visitante'; }
+  private venceu() { this.n?.encerra(); this.n = null; poe(SESSAO, null); this.trocando = false; this.passo = this.ficha || this.email ? 'vencida' : 'visitante'; this.marcou(); }
   private async carrega(n: Nuvem, vale: () => boolean) {
     const eu = await n.quem(); if (!vale()) return; if (!eu) { if (this.passo !== 'visitante' && this.passo !== 'codigo') this.venceu(); return; }
     const f = await n.ficha(eu); if (!vale()) return; if (!f && lido(APAGANDO) === eu.id) { this.foi(eu.id); return; } // apagou, e só a resposta se perdeu
