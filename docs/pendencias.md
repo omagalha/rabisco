@@ -1,6 +1,6 @@
 # Pendências e decisões em aberto
 
-Atualizado em 27/12/2026, com a v0.27.1 em produção. Nada daqui começa sem autorização do Thales.
+Atualizado em 27/12/2026, com a v0.27.1 em produção. Nada daqui começa sem autorização do Thales. Resumo da última noite de trabalho: [relatórios](relatorio-noite-2026-12-27.md).
 
 ## Prioridade 1: conferir no aparelho
 - **Jogar a v0.27.1 num celular de verdade**, principalmente quedas altas e o Caderno 7. O Claude só testa em simulação e no Chromium sem placa de vídeo.
