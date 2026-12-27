@@ -32,7 +32,9 @@ import type { Falha } from './treino/diagnostico';
 import type { Envio } from './replay/envio';
 import type { Corrida } from './replay/formato';
 import { saldoDe, type Recibo } from './paga';
-import { conta } from './conta';
+import { LIGADA, conta } from './conta';
+import { valendo } from './comunidade/valendo';
+import type { Comunidade } from './comunidade';
 import { seguro } from './conta/regras';
 import { emDia, faltamHoje } from './desafia';
 import { sfx } from './audio';
@@ -40,10 +42,10 @@ import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
 const POR_PRATELEIRA = 4; // cadernos por prateleira da estante
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo' | 'comunidade';
 export type { Pose } from './vitrine';
 export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[]; treina?: boolean; erros?: Falha[]; dominou?: string } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
-interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase; edicao?: Edicao }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
+interface Hooks { play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; retrato(s: Skin): HTMLCanvasElement; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase; edicao?: Edicao }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
 const AVIAO = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 19L35 6L27 34L18 24zM18 24L35 6M18 24L17 34L22 28"/></svg>'; // o aviãozinho de papel
 const FANTASMA = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><circle cx="23" cy="8" r="5"/><path d="M21 13L17 24L24 29L22 37M17 24L11 29L5 27M20 16L28 20L33 16M20 16L12 19"/></svg>';
 const mesma = (a: Skin, b: Skin) => a.acc === b.acc && a.cor === b.cor && a.traco === b.traco && (a.preset ?? '') === (b.preset ?? '');
@@ -61,11 +63,11 @@ export class UI {
   private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private prateleira = 0; private espera = ''; private falhou = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
-    conta.marcou = () => this.poeNuvem(); conta.trouxe = () => { this.hk.abriu(); if (this.screen === 'home') this.show('home'); }; // o jogo salvo foi trocado por um mais novo
+    conta.marcou = () => this.poeNuvem(); valendo.mudou = () => { if (this.screen === 'semfim') this.render(); else if (this.screen === 'comunidade') this.comum?.conferiu(); }; conta.trouxe = () => { this.hk.abriu(); if (this.screen === 'home') this.show('home'); }; // o jogo salvo foi trocado por um mais novo
     el.addEventListener('submit', e => { e.preventDefault(); }); // Enter num campo aciona o botão principal, sem sair da página
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
-      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
+      const [a, v = ''] = b.dataset.a!.split(':'); if (a.startsWith('album-')) { this.album?.act(a.slice(6), v); return; } if (a.startsWith('vitrine-')) { this.vitrine?.act(a.slice(8), v); return; } if (a.startsWith('perfil-')) { this.meu?.act(a.slice(7), v); return; } if (a.startsWith('comum-')) { this.comum?.act(a.slice(6), v); return; } if (a.startsWith('agenda-')) { this.agenda?.act(a.slice(7), v); if (v === 'corrida') this.hk.preparaDia(); return; } if (this.screen === 'album') this.album?.sai(); this.act(a, v);
     });
   }
   // O que ele veste agora: a roupa do provador, a do jogo novo ou a que ele pode mesmo usar
@@ -103,9 +105,15 @@ export class UI {
   }
   // Meu Caderno também só baixa quando alguém abre
   private meu: MeuCaderno | null = null; private semMeu = false;
-  async abrePerfil() {
+  // Comunidade: só para quem tem conta, e só baixa quando alguém abre
+  private comum: Comunidade | null = null; private semComum = false;
+  async abreComunidade() {
+    const onde = this.screen; if (!this.comum) { try { const m = await import('./comunidade'); this.comum ??= new m.Comunidade(active, () => this.skin, () => { if (this.screen === 'comunidade') this.render(); }, this.hk); } catch { this.semComum = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    this.semComum = false; this.show('comunidade'); this.comum.entra(); this.render();
+  }
+  async abrePerfil(aba?: 'conta') {
     const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
-    this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
+    this.semMeu = false; this.meu.entra(aba); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
   }
   // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa
   vitrine: Vitrine | null = null; private semLoja = '';
@@ -164,7 +172,8 @@ export class UI {
       case 'revanche': this.hk.corridas.revanche(); return;
       case 'pula-prologo': this.hk.historia.pula(); return;
       case 'aba-lab': this.abaLab = i; this.render(); return;
-      case 'perfil': void this.abrePerfil(); return;
+      case 'perfil': void this.abrePerfil(v === 'conta' ? v : undefined); return;
+      case 'comunidade': void this.abreComunidade(); return;
       case 'acerto-ok': { const e = active()?.economia; if (e?.acerto) { e.acerto.visto = true; persist(); } this.show('home'); return; }
       case 'conta': this.verConta = !this.verConta; this.hk.mudou(this.verConta ? 'caderno' : this.screen); this.render(); return; // com a conta aberta, os papeizinhos esperam
       case 'encerrar': this.hk.encerra(); return;
@@ -224,7 +233,7 @@ export class UI {
     t.innerHTML = this.html(); if (pronta) t.classList.add('quieta'); const r = t.querySelector<HTMLElement>('.rola'); if (r && pronta) r.scrollTop = rol; { const n = t.querySelector<HTMLElement>('.cats'), x = n?.querySelector<HTMLElement>('[aria-pressed=true]'); if (n && x) n.scrollLeft = x.offsetLeft - n.offsetLeft - (n.clientWidth - x.offsetWidth) / 2; } // a aba escolhida sempre à vista
     const l = t.querySelector<HTMLCanvasElement>('.logo'); if (l) logotipo(l, 1);
     if (!pronta) this.festeja();
-    if (this.screen === 'vitrine') this.vitrine!.marca(t);
+    if (this.screen === 'vitrine') this.vitrine!.marca(t); if (this.screen === 'comunidade') this.comum!.marca(t);
     if (this.screen === 'skin') { this.marca(); const e = t.querySelector<HTMLElement>('[data-a^="preset"][aria-pressed=true]'); if (!pronta && e && r) r.scrollTop = e.offsetTop - r.clientHeight / 2 + e.offsetHeight / 2; }
     if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); if (this.screen === 'fimdia' && !pronta) this.sobe(this.doDia!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
@@ -232,22 +241,22 @@ export class UI {
   private html() {
     switch (this.screen) {
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
-      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'duelo': return this.dueloPanel(); case 'confronto': return this.confrontoPanel(); case 'enviar': return this.enviarPanel(); case 'receber': return this.receberPanel(); case 'laudo': return this.laudoPanel(); case 'acerto': return this.acertoPanel();
+      case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'duelo': return this.dueloPanel(); case 'confronto': return this.confrontoPanel(); case 'enviar': return this.enviarPanel(); case 'receber': return this.receberPanel(); case 'laudo': return this.laudoPanel(); case 'acerto': return this.acertoPanel(); case 'comunidade': return this.comum?.html() ?? '';
     }
     return '';
   }
 
   // ——— Menu ———
   private home() {
-    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s), h = s ? faltamHoje(s) : null;
+    const s = active(), n = slots().filter(Boolean).length, m = mundoAtual(this.p), f = proxima(ABERTAS[m.id] ?? [], this.p), q = this.tudo(), fim = q.feitas === q.n, al = saldoAlbum(s), h = s ? faltamHoje(s) : null, album = `<button class="linha" data-a="album" aria-label="Álbum, ${al.obtidas} de ${al.total}">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}${this.semAlbum ? '<small>sem conexão</small>' : ''}</button>`;
     return `<canvas class="logo" role="img" aria-label="Rabisco" width="${LOGO.w}" height="${LOGO.h}"></canvas>
       <div class="sombra"></div><nav class="pagina menu">
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>O Primeiro<br>Traço</small></button>`}
         <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
         <button class="linha" data-a="semfim">Sem Última Página<small>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDaEdicao(s, ATUAL))}</small></button>
-        <div class="meia igual"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button></div>
-        <div class="meia tres"><button class="linha" data-a="album" aria-label="Álbum, ${al.obtidas} de ${al.total}">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}${this.semAlbum ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
+        <div class="meia ${LIGADA ? 'tres' : 'igual'}"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button>${LIGADA ? album : ''}</div>
+        <div class="meia tres">${LIGADA ? `<button class="linha" data-a="comunidade">Comunidade${this.semComum ? '<small>sem conexão</small>' : ''}</button>` : album}<button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
       </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : resgate === 'perdido' ? ' · <b>um jogo salvo não abriu; o original ficou guardado</b>' : resgate ? ' · <b>um jogo salvo foi recuperado da cópia</b>' : ''}</p>`;
   }
 
@@ -435,13 +444,16 @@ export class UI {
     const s = active(), E = this.vendo, cl = E !== ATUAL, q = marcasDaEdicao(s, E), velhos = ([2, 1] as const).filter(e => e !== ATUAL && marcasDaEdicao(s, e)?.partidas), velho = velhos.length > 0, d = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`, ja = !!q?.partidas, rec = this.hk.corridas.rivais({ onde: 'infinito', edicao: E }).longe;
     return `<div class="fita ${cl ? 'classica' : ''}"><header><button data-a="${cl ? `semfim-edicao:${ATUAL}` : 'home'}">${cl ? 'Voltar' : 'Menu'}</button>${rec ? `<button class="contra-b" data-a="repete:${rec.id}">${FANTASMA}Repetir a pista de ${pontos(rec.r.metros)} m</button>` : '<span></span>'}${ja ? `<span class="total"><b>${pontos(q!.partidas)}</b>${q!.partidas === 1 ? 'corrida' : 'corridas'} · ${(q!.metros / 1000).toFixed(1).replace('.', ',')} km</span>` : '<span></span>'}</header>
       <div class="papelsemfim">${bobina(q?.distancia ?? 0)}</div>
-      <div class="convite"><div><h2>${E === 1 ? 'Recordes clássicos' : cl ? 'Recordes da 2.0' : 'Sem Última Página'}</h2><p>${E === 1 ? 'Da primeira edição, com três cadernos por corrida. Ficam guardados como estão.' : cl ? 'De quando o papel rasgado ainda perdoava. Ficam guardados como estão.' : ja ? 'O papel continua saindo. A borracha também.' : velho ? 'Agora, errar em cima do papel rasgado é cair. As marcas novas começam do zero.' : 'Não tem chegada. Corra até a borracha alcançar.'}</p>${cl ? '' : velhos.map(e => `<button class="contra-b velho-r" data-a="semfim-edicao:${e}">${e === 1 ? 'Recorde clássico' : 'Recorde da 2.0'}: ${pontos(marcasDaEdicao(s, e)!.distancia)} m</button>`).join('')}</div>
+      <div class="convite"><div><h2>${E === 1 ? 'Recordes clássicos' : cl ? 'Recordes da 2.0' : 'Sem Última Página'}</h2><p>${E === 1 ? 'Da primeira edição, com três cadernos por corrida. Ficam guardados como estão.' : cl ? 'De quando o papel rasgado ainda perdoava. Ficam guardados como estão.' : ja ? 'O papel continua saindo. A borracha também.' : velho ? 'Agora, errar em cima do papel rasgado é cair. As marcas novas começam do zero.' : 'Não tem chegada. Corra até a borracha alcançar.'}</p>${cl ? '' : this.vale()}${cl ? '' : velhos.map(e => `<button class="contra-b velho-r" data-a="semfim-edicao:${e}">${e === 1 ? 'Recorde clássico' : 'Recorde da 2.0'}: ${pontos(marcasDaEdicao(s, e)!.distancia)} m</button>`).join('')}</div>
         ${ja ? `<div class="quatro">${d(pontos(q!.distancia) + ' m', 'Melhor distância')}${d(pontos(q!.pontos), 'Melhor pontuação')}${d(String(q!.combo), 'Maior combo')}${d(relogio(q!.tempo), 'Mais tempo vivo')}</div>` : ''}
         ${cl ? '' : '<button class="tinta verm" data-a="correr"><b>Correr</b></button>'}</div></div>`;
   }
+  // Quem abriu o perfil sabe, antes de largar, se a corrida vai contar para o ranking
+  private olhaVale = 0;
+  private vale() { const p = valendo.pronta; if (p === 'busca') { clearTimeout(this.olhaVale); this.olhaVale = window.setTimeout(() => { if (this.screen === 'semfim' && valendo.pronta !== 'busca') this.render(); else if (this.screen === 'semfim') this.vale(); }, 250); } return p ? `<small class="vale-r">${p === 'vale' ? 'Pista do ranking pronta: esta corrida vale' : p === 'busca' ? 'Buscando uma pista do ranking…' : 'Sem pista do ranking agora: esta corrida só vale para você'}</small>` : ''; }
   private fimSemFimPanel() {
     const { r, reg, duelo, repete } = this.inf!, n = new Set(reg?.novos ?? []), a = reg?.antes, melhor = Math.max(a?.distancia ?? 0, r.metros), dado = (nome: string, v: string, m = false) => `<div><b>${v}</b><span>${nome}${m ? ' <em>melhor!</em>' : ''}</span></div>`, antes = a?.distancia ?? 0;
-    return `<section class="solta fim semfim ${n.has('distancia') ? 'bateu' : ''}"><div class="placar"><small class="qual">Sem Última Página · ${repete ? '<b class="repetida">pista repetida</b>' : `${FAIXAS[r.faixa].nome}${r.cadernos > 1 ? ` · ${r.cadernos} cadernos` : ''}`}</small><h2>${pontos(r.metros)}<i> m</i></h2>${n.has('distancia') ? '<em class="carimbo">Novo recorde</em>' : ''}<p>${r.motivo}</p>
+    return `<section class="solta fim semfim ${n.has('distancia') ? 'bateu' : ''}"><div class="placar"><small class="qual">Sem Última Página · ${repete ? '<b class="repetida">pista repetida</b>' : `${FAIXAS[r.faixa].nome}${r.cadernos > 1 ? ` · ${r.cadernos} cadernos` : ''}${valendo.valeu ? ' · valendo ranking' : ''}`}</small><h2>${pontos(r.metros)}<i> m</i></h2>${n.has('distancia') ? '<em class="carimbo">Novo recorde</em>' : ''}<p>${r.motivo}</p>
         <div class="regua"><i style="--v:${melhor ? r.metros / melhor : 0}"></i>${antes ? `<u style="--v:${antes / melhor}"></u>` : ''}</div><small>${repete ? 'Recorde de distância só vale em pista nova.' : reg?.primeira ? 'Primeira marca. Agora é bater.' : n.has('distancia') ? `Antes: ${pontos(antes)} m` : `Recorde ${pontos(antes)} m${antes > r.metros ? ` · faltaram ${pontos(antes - r.metros)} m` : ''}`}</small></div>
       ${this.verConta ? this.conta_() : duelo ? placar(duelo) : `<div class="dados"><div class="quatro">${dado('Pontuação', `<span id="soma">${pontos(r.pontos)}</span>`, n.has('pontos'))}${dado('Tempo vivo', relogio(r.tempo), n.has('tempo'))}${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo), n.has('combo'))}</div>
         <p class="contas"><b>${r.notas[3]}</b> ${r.notas[3] === 1 ? 'perfeito' : 'perfeitos'} <b>${r.notas[2]}</b> ${r.notas[2] === 1 ? 'ótimo' : 'ótimos'} <b>${r.notas[1]}</b> ${r.notas[1] === 1 ? 'bom' : 'bons'} <b class="n0">${r.erros}</b> ${r.erros === 1 ? 'erro' : 'erros'}</p>${this.hk.corridas.gravada() ? `<p class="pista"><button class="contra-b" data-a="repete:${this.hk.corridas.gravada()}">${FANTASMA}Repetir esta pista</button>${this.desafiar(true)}</p>` : ''}</div>`}

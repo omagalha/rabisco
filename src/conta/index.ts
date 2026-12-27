@@ -12,7 +12,7 @@ const lido = <T>(k: string): T | null => { try { return JSON.parse(localStorage.
 const poe = (k: string, v: unknown) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento: vale só até fechar */ } };
 export class Conta {
   ficha: Ficha | null = null; passo: Passo = 'visitante'; rede: Rede = 'nada'; email = ''; recado = ''; ocupada = false; calada = false; naTela = 'home'; sinal: Sinal = ''; private atual: Promise<void> | null = null; trocando = false;
-  mudou: () => void = () => {}; saiu: () => void = () => {}; apagou: (dono: string) => void = () => {}; entrou: (n: Nuvem) => Promise<void> = async () => {}; // quem cuida dos jogos salvos (cofre.ts) se pendura aqui
+  mudou: () => void = () => {}; saiu: () => void = () => {}; apagou: (dono: string) => void = () => {}; adeus: (dono: string) => void = () => {}; entrou: (n: Nuvem) => Promise<void> = async () => {}; // quem cuida dos jogos salvos (cofre.ts) se pendura aqui
   marcou: () => void = () => {}; trouxe: () => void = () => {}; aoMudarTela: (s: string) => void = () => {}; // o menu escuta as duas primeiras; a sincronia.ts, a última
   private ligou = false; private n: Nuvem | null = null; private vez = 0; private pedido = 0; private roupa = '';
   constructor() { if (!LIGADA) return; const f = lido<Ficha & { roupa?: string }>(GUARDA); if (f && typeof f.id === 'string' && typeof f.apelido === 'string' && typeof f.codigo === 'string') { this.ficha = { id: f.id, codigo: f.codigo, apelido: f.apelido, criado: String(f.criado ?? ''), email: String(f.email ?? '') }; this.roupa = f.roupa ?? ''; this.email = this.ficha.email; this.passo = 'dentro'; return; } if (lido(SESSAO)) { this.passo = 'apelido'; return; }
@@ -59,7 +59,7 @@ export class Conta {
   }
   volta() { this.pedido = 0; poe(PEDIDO, null); this.passo = this.ficha ? 'vencida' : 'visitante'; this.recado = ''; this.mudou(); } // desistiu do código: outro e-mail
   baixa() { return this.faz(async (n, vale) => { const d = await n.exporta(); if (!vale()) return; const u = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'rabisco-minha-conta.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); this.recado = 'Arquivo pronto, com tudo que a conta guarda.'; }); }
-  private foi(id: string) { this.apagou(id); this.esquece(); poe(APAGANDO, null); this.recado = 'Conta apagada. Seus jogos salvos continuam neste aparelho.'; this.mudou(); }
+  private foi(id: string) { this.apagou(id); this.adeus(id); this.esquece(); poe(APAGANDO, null); this.recado = 'Conta apagada. Seus jogos salvos continuam neste aparelho.'; this.mudou(); }
   private esquece() { this.saiu(); this.vez++; this.ocupada = this.calada = false; this.marca(''); this.n?.encerra(); this.n = null; poe(SESSAO, null); poe(PEDIDO, null); this.fica(null); this.passo = 'visitante'; this.rede = 'nada'; this.email = this.recado = ''; this.pedido = 0; this.trocando = false; }
   // Sair vale na hora, mesmo sem internet. Os jogos salvos continuam no aparelho
   async sai() { const n = this.n ?? await this.nuvem().catch(() => null), fim = n?.sai(); if (fim) await Promise.race([fim, new Promise(f => setTimeout(f, 2500))]); this.esquece(); this.mudou(); }

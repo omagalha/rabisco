@@ -2,7 +2,7 @@
 """Testes no navegador (Chromium, sem tela). Uso, na raiz do projeto:
   python3 tools/navegador/roda.py                 roda todos, menos conta e desempenho (uns 10 a 15 minutos)
   python3 tools/navegador/roda.py sem_fim_2 replays   só esses
-  python3 tools/navegador/roda.py conta conta_telas conta_nuvem conta_nuvem_telas conta_sozinho conta_falhas conta_trocas conta_aparelhos conta_resgate conta_fatos   precisa de Docker e de `npx supabase start` antes
+  python3 tools/navegador/roda.py conta conta_telas conta_nuvem conta_nuvem_telas conta_sozinho conta_falhas conta_trocas conta_aparelhos conta_resgate conta_fatos conta_comunidade   precisa de Docker e de `npx supabase start` antes
 Antes, uma vez: pip install -r tools/navegador/requisitos.txt && python3 -m playwright install chromium
 No Windows, troque python3 por py.
 Compara com versões antigas do jogo: baixa do git e compila em .versoes/ (fora do repositório). Fotos e sons de conferência caem em .versoes/saida."""
@@ -11,8 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); V = os.path.join(RAIZ, '.versoes'); SAIDA = os.path.join(V, 'saida')
 ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724'), 4327: ('0.27.1', 'a48ba75')}
 USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301], conta_nuvem=[4327], papel_rasgado=[4327])
-TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'papel_rasgado', 'sons_da_viagem', 'virada', 'estabilidade', 'conta', 'conta_telas', 'conta_nuvem', 'conta_nuvem_telas', 'conta_sozinho', 'conta_falhas', 'conta_trocas', 'conta_aparelhos', 'conta_resgate', 'conta_fatos', 'conta_peso', 'desempenho']
-quais = sys.argv[1:] or TODOS[:-12] # conta e desempenho, só pedindo pelo nome
+TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'papel_rasgado', 'sons_da_viagem', 'virada', 'estabilidade', 'conta', 'conta_telas', 'conta_nuvem', 'conta_nuvem_telas', 'conta_sozinho', 'conta_falhas', 'conta_trocas', 'conta_aparelhos', 'conta_resgate', 'conta_fatos', 'conta_comunidade', 'conta_peso', 'desempenho']
+quais = sys.argv[1:] or TODOS[:-13] # conta e desempenho, só pedindo pelo nome
 for q in quais:
     if q not in TODOS: sys.exit(f'não conheço "{q}". Existem: {", ".join(TODOS)}')
 os.makedirs(SAIDA, exist_ok=True); compila = lambda pasta: subprocess.run(['node', os.path.join(RAIZ, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], cwd=pasta, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

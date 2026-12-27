@@ -12,6 +12,7 @@ import { digere, impressao } from '../src/replay/identidade';
 // O conferente: refaz no servidor a corrida que o aparelho mandou, com a mesma física do jogo, e só acredita no que sair daqui.
 // Não conhece banco, rede nem conta: recebe um código (o mesmo do desafio por link) e devolve o resultado ou o motivo da recusa.
 export const TETO = { letras: 24000, passos: 30 * 60 * 120, porSegundo: 22, seguidos: 14 }; // meia hora de corrida; mais que 22 gestos em um segundo nenhum dedo faz
+export const ARRASTO = 5; // metros. Medido: de 1 para trás a 3 para a frente
 export type Recusa = 'ilegivel' | 'versao' | 'modo' | 'pista' | 'aula' | 'longa' | 'frequencia' | 'adulterada' | 'nao_terminou';
 export interface Lida { d: Desafio; semente?: string; dia?: string }
 export interface Conferida { modo: 'infinito' | 'dia' | 'campanha'; pista: string; fisica: number; digital: string; r: { passos: number; pontos: number; metros: number; precisao: number; erros: number; combo: number; fim: string }; sinais: Record<string, number>; suspeita: boolean }
@@ -38,8 +39,9 @@ export async function confere({ d }: Lida): Promise<Conferida> {
     while (i < G.length && G[i][0] <= g.passos) { const q: Gesto = G[i++][1]; if (q === 'retoma') { g.retoma(); continue; } if (q === 'up' || q === 'down') { const o = g.p.nextObs(); if (o && o !== ultimo && g.p.st === 'run' && (o.kind === 'h' || o.kind === 'b') && (q === 'down') === (o.kind === 'b')) { ultimo = o; tempos.push(g.p.timeTo(o) - (ALVO[o.tipo] ?? ALVO[o.kind])); } } g.swipe(q as 'up'); }
     g.update(STEP); if (!(g.passos % 240)) g.limpa();
   }
+  // A distância declarada é medida no fim da cena da queda, com o corpo ainda andando: pode diferir um pouco da daqui. A que vale é a daqui, no instante da queda
   const r = m.r, fim = g.over || 'parou', metros = Math.max(0, Math.floor((g.infinito ? g.percorrido : Math.min(g.p.x, g.level.end)) / 60)), pr = precisao(g.notas, g.errors);
-  if (g.passos !== m.passos || i !== G.length || fim !== r.fim || g.score !== r.pontos || g.errors !== r.erros || g.best !== r.combo || metros !== r.metros || g.notas.some((v, k) => v !== r.notas[k])) nao('adulterada'); if (m.modo !== 'infinito' && fim !== 'win') nao('nao_terminou');
+  if (g.passos !== m.passos || i !== G.length || fim !== r.fim || g.score !== r.pontos || g.errors !== r.erros || g.best !== r.combo || Math.abs(r.metros - metros) > ARRASTO || g.notas.some((v, k) => v !== r.notas[k])) nao('adulterada'); if (m.modo !== 'infinito' && fim !== 'win') nao('nao_terminou');
   // Sinais de robô: não provam nada, só separam para alguém olhar. Um dedo varia uns 20 a 60 ms de um obstáculo para o outro
   const sinais: Record<string, number> = { gestos: G.length, amostras: tempos.length, variacao: tempos.length ? Math.round(desvio(tempos) * 10000) / 10 : 0, pausas: G.filter(q => q[1] === 'retoma').length }, suspeita = tempos.length >= 12 && sinais.variacao < 7;
   return { modo: m.modo, pista: id, fisica, digital: digital(id, G), r: { passos: g.passos, pontos: g.score, metros, precisao: pr ?? 0, erros: g.errors, combo: g.best, fim }, sinais, suspeita };

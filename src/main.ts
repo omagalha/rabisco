@@ -1,4 +1,5 @@
 import { conta as jogador } from './conta';
+import { valendo } from './comunidade/valendo';
 import { Automatico } from './automatico';
 import '@fontsource/caveat-brush/latin-400.css';
 import '@fontsource/patrick-hand/latin-400.css';
@@ -83,8 +84,8 @@ const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.t
 function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
 const ui = new UI($('ui'), {
   play(f) { if (chamando) return; if (!f && treino) { tentativa(); return; } if (!f && rival && (rival.nome || rival.onde === 'campanha')) { revanche(); return; } rival = null; if (f) fase = f; const s = active(), c = lab ? null : cenaAntes(fase.id, s), vai = () => corre((lab ? LABORATORIO : CAMPANHA).prepara({ fase }, active())); if (!c) vai(); else if (c === 'prologo') jogaPrologo(vai); else encena(c, vai); },
-  semFim() { rival = null; if (!pronta(proxSemente)) { const t = [0, 1, 2, 3, 4].filter(temaPronto); if (t.length) proxSemente = sementeCom(new Set(t)); } corre(INFINITO.prepara({ semente: proxSemente }, active())); voltas++; },
-  preparaSemFim() { trazer(0); trazManobras(); if (!pronta(proxSemente)) usarTemas([...new Set([...game.level.temas, papeisDe(ATUAL, proxSemente)[0]])]); },
+  semFim() { rival = null; const v = valendo.semente(); if (v) proxSemente = v; else if (!pronta(proxSemente)) { const t = [0, 1, 2, 3, 4].filter(temaPronto); if (t.length) proxSemente = sementeCom(new Set(t)); } valendo.larga(proxSemente); corre(INFINITO.prepara({ semente: proxSemente }, active())); voltas++; },
+  preparaSemFim() { trazer(0); trazManobras(); const l = [proxSemente, ...valendo.sementes]; if (l.some(s => !pronta(s))) usarTemas([...new Set([...game.level.temas, ...l.map(s => papeisDe(ATUAL, s)[0])])]); },
   dia(outra) { if (chamando) return; if (outra && rival?.onde === 'dia') { revanche(); return; } rival = null; const s = active(), d = (s && emDia(s)?.dia) || diaDe(hora()); corre(CORRIDA_DO_DIA.prepara({ data: d, extra: vigente(d)?.evento.corrida }, s)); },
   preparaDia() { trazer(0); const s = active(), d = (s && emDia(s)?.dia) || diaDe(hora()); usarTemas([...new Set([...CORRIDA_DO_DIA.prepara({ data: d, extra: vigente(d)?.evento.corrida }, s).pista.temas!, ...game.level.temas])]); },
   encerra() { finish(); },
@@ -94,7 +95,7 @@ const ui = new UI($('ui'), {
   abre: m => (sonsDe(mundoDe(m)?.estilo), abreMundo(m)).then(l => l.length > 0, () => false),
   prepara(f) { if (cenaAntes(f.id, active())) void trazCenas(); if (lab) trazer(0); else sonsDe(mundoDe(f.mundo)?.estilo); usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && (ui.screen === 'skin' || ui.screen === 'vitrine')) { game.troca(hexOf(ui.skin)); } },
-  pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => { avisos.tela(s); jogador.tela(s); },
+  pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => { avisos.tela(s); jogador.tela(s); valendo.tela(s); }, retrato: s => miniatura(JSON.stringify(s), 3),
   corridas: { estante, rivais, duela, assiste, repete, situacao, veio: () => rival, gravada: () => gravada, recebidas, recebe: recebeDuelo, aceita, revanche, abreRecebida, desafio: () => desafio && { meta: desafio.c.meta, vale: desafio.d.vale, porque: desafio.porque, aberto: desafio.aberto } },
   treino: { treinando: () => !!treino, examina: examinaUltima, treina: treinaFalha },
   lab2: LAB_2 ? { corridas: () => estante.fichas.map(f => f.meta).filter(m => m.r.erros > 0 || m.r.fim !== 'win').reverse().map(m => ({ m, nome: TR?.nomeDaCorrida(m) ?? '' })), abre: abreLaudo } : null,
@@ -204,6 +205,7 @@ addEventListener('hashchange', () => { const c = acha(location.hash); if (c) { p
 function guarda(r: Resumo & { pct: number }): Duelo | null {
   const s = active(), P = partida!, g = rec; rec = null; gravada = ''; ultima = null; const d = disputa ? { ele: disputa.c.meta, tipo: disputa.tipo, conf: confronta(r, disputa.c.meta.r), eu: r, ...(rival?.nome ? { nome: rival.nome } : {}) } : null; placa.abre(null); if (!g || !s || !oficial) return d;
   const modo = P.modo === INFINITO ? 'infinito' : P.modo === CORRIDA_DO_DIA ? 'dia' : 'campanha', c = g.fecha({ id: novoId(), quando: Date.now(), modo, pista: impressao(modo, modo === 'campanha' ? gerada(P.fase!) : P.pista, P), fisica: game.level.regra ?? FISICA, aula: P.aula, skin: { ...traje! }, ...(P.fase ? { fase: P.fase.id } : {}), ...(P.dia ? { dia: P.dia } : {}), ...(P.extra ? { extra: P.extra } : {}), ...(P.semente ? { semente: P.semente } : {}), ...(P.repete ? { repete: P.repete } : {}) }, { fim: r.fim, pontos: r.pontos, tempo: r.tempo, precisao: r.precisao, notas: [...r.notas], erros: r.erros, combo: r.combo, metros: r.metros, pct: r.pct });
+  if (c && !P.ensaio) valendo.chegou(c);
   if (c && modo === 'campanha') { const f = P.fase!; ultima = { c, monta: () => pista(f), nome: f.nome }; } if (c && r.metros >= 30) { gravada = c.meta.id; void estante.poe(s, c); } return d; // quem mal saiu do lugar não ocupa espaço
 }
 // Assistir. O jogo salvo não é tocado: nenhuma das funções de prêmio, marca ou desafio é chamada daqui
@@ -223,13 +225,15 @@ const roupa = () => partida?.modo === PROLOGO && mode !== 'menu' ? PADRAO : ui.s
 // Modo sem fim: a próxima pista é escolhida antes da hora, para os papéis dela já estarem desenhados quando a corrida começar.
 // Se a pessoa recomeçar rápido demais, sorteia uma pista que use os papéis que já estão prontos: nunca há espera nem engasgo
 let proxSemente = sementeNova(), voltas = 0, girou = -1e9;
+valendo.chegaram = l => { if (mode === 'menu' || mode === 'end') usarTemas([...new Set([...game.level.temas.slice(0, 2), ...l.map(s => papeisDe(ATUAL, s)[0])])]); }; jogador.adeus = d => { valendo.esquece(d); };
+valendo.serve = s => pronta(s);
 const pronta = (s: string) => temaPronto(papeisDe(ATUAL, s)[0]); // basta o primeiro papel: os outros são desenhados no caminho
 function sementeCom(t: Set<number>) { for (let i = 0; i < 400; i++) { const s = sementeNova(); if (t.has(papeisDe(ATUAL, s)[0])) return s; } return sementeNova(); }
 function finishSemFim() {
   mode = 'end'; hud.hidden = true; if (game.over) sfx.derrota(); fimT = time; const s = partida!.ensaio ? null : active(), T = temporadaEm(hora()), E = partida!.edicao ?? ATUAL, r = fimSemFim(game, partida!.semente!, E), rep = partida!.repete, TE = E === T.edicao ? T : TEMPORADAS.find(q => q.edicao === E), novas = s && TE ? abreMarcas(s, TE.id) : null, M = novas ?? (s ? s.semFim ??= novoSemFim() : null), reg = M ? registraSemFim(M, r, !!rep || E !== T.edicao) : null, duelo = guarda({ ...r, pct: 0 }); // pista de outra edição só se corre de novo: soma nos totais dela, e o recorde não se mexe
   if (reg && novas && !rep && E === T.edicao) { novas.cadernos = Math.max(novas.cadernos, r.cadernos); prova(novas, reg.primeira ? ['distancia', 'pontos', 'combo', 'tempo'] as Marca_[] : reg.novos, estante.fichas.find(f => f.id === gravada)?.meta ?? null); }
   let ganhou = null; if (s) { conta({ modo: 'infinito', concluiu: false, r }); ganha({ modo: 'infinito', resultado: { ...r, sequencia: game.sequencia, ...provar(r.metros) } }); ganhou = rendeu({ modo: 'infinito', concluiu: false, antes: rep ? Math.max(reg!.antes.distancia, r.metros) : reg!.primeira ? 0 : reg!.antes.distancia, r }); persist(); } if (game.tutDone) fimDaAula();
-  aosPoucos(false); proxSemente = sementeNova(); usarTemas([...new Set([...game.level.temas.slice(0, 2), papeisDe(ATUAL, proxSemente)[0]])]); ui.fimSemFim({ r, reg, ganhou, duelo, repete: !!rep });
+  aosPoucos(false); proxSemente = sementeNova(); usarTemas([...new Set([...game.level.temas.slice(0, 2), papeisDe(ATUAL, proxSemente)[0], ...valendo.sementes.map(s => papeisDe(ATUAL, s)[0])])]); ui.fimSemFim({ r, reg, ganhou, duelo, repete: !!rep });
 }
 function finishDia() {
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const r = resultado(game), conta_ = !partida!.ensaio, s = conta_ ? active() : null, duelo = guarda(r), saldo = conta_ ? conta({ modo: 'dia', concluiu: r.fim === 'win', r }) : null, m = saldo?.marca; let ganhou = null; if (s && oficial) { ganha({ modo: 'diario', resultado: r }); ganhou = rendeu({ modo: 'dia', concluiu: r.fim === 'win', primeira: r.fim === 'win' && m?.agora.chegadas === 1, antes: m?.antes?.pontos ?? 0, r }); persist(); } if (game.tutDone) fimDaAula(); ui.fimDia({ r, dia: partida!.dia!, saldo, ganhou, duelo });
@@ -242,12 +246,13 @@ function contagem(dt: number) {
 }
 // Miniaturas: cada personagem é desenhado uma vez só, um por quadro, e guardado
 const MINIS = new Map<string, HTMLCanvasElement>();
-function miniatura(k: string) {
-  let c = MINIS.get(k); if (c) return c; const { foco = '', ...skin } = JSON.parse(k) as Skin & { foco?: string }; c = document.createElement('canvas');
+function miniatura(k: string, x = 1) {
+  if (MINIS.size > 160) MINIS.delete(MINIS.keys().next().value!); // folhear rankings traz gente nova sem parar
+  let c = x > 1 ? undefined : MINIS.get(k); if (c) return c; const { foco = '', ...skin } = JSON.parse(k) as Skin & { foco?: string }; c = document.createElement('canvas');
   if (foco.includes(':')) { c.width = 304; c.height = 300; amostra(c, foco); MINIS.set(k, c); return c; }
   const v = new Renderer(c, false), a = new Animator(), g = new Game(true, false, '9999'); v.skin = skin; let r = a.update(g.v, 0);
   for (let i = 0; i < 52; i++) { g.advance(1 / 60); r = a.update(g.v, 1 / 60); v.stick.step(r, g.level, 1 / 60); }
-  const d = Math.min(2, devicePixelRatio || 1); v.resize(152 / d * 1.25, 168 / d * 1.25); v.portrait(r, g.v.x, foco); if (enfeitado(skin) && !pintor.d) return c; MINIS.set(k, c); return c;
+  const d = Math.min(2, devicePixelRatio || 1); v.resize(152 / d * 1.25 * x, 168 / d * 1.25 * x); v.portrait(r, g.v.x, foco); if (x > 1 || enfeitado(skin) && !pintor.d) return c; MINIS.set(k, c); return c;
 }
 // Cartão de rastro, Flow e vitória: uma amostra do efeito com o corredor pequeno na frente
 function amostra(c: HTMLCanvasElement, foco: string) {
@@ -269,7 +274,7 @@ function pintaDiario() {
   const k = c.dataset.cena! + JSON.stringify(ui.skin); let m = CAPAS.get(k); if (!m) CAPAS.set(k, m = CENAS.capa(c.dataset.cena as CenaId, kit(), c.width, c.height)); c.getContext('2d')!.drawImage(m, 0, 0);
 }
 // Um som por toque: confirmar, voltar, virar página (abrir outra tela) ou clique simples
-const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { correr: 'ui_confirm', encerrar: 'ui_confirm', semfim: 'page_turn', album: 'page_turn', perfil: 'page_turn', loja: 'page_turn', itens: 'page_turn', 'vitrine-modo': 'page_turn', 'vitrine-cat': 'page_turn', 'vitrine-col': 'page_turn', 'vitrine-livro': 'ui_back', 'vitrine-usar': 'ui_confirm', 'vitrine-usar-tudo': 'ui_confirm', 'vitrine-nao': 'ui_back', 'perfil-aba': 'page_turn', 'perfil-secao': 'page_turn', 'perfil-ver': 'ui_confirm', 'perfil-prologo': 'ui_confirm', 'pula-prologo': 'ui_confirm', 'acerto-ok': 'ui_confirm', desafios: 'page_turn', 'agenda-aba': 'page_turn', 'agenda-mes': 'page_turn', 'agenda-levar': 'ui_confirm', 'correr-dia': 'ui_confirm', 'album-virar': 'page_turn', 'album-sec': 'page_turn', 'album-fecha': 'ui_back', 'album-levar': 'ui_confirm', virar: 'page_turn', jogar: 'ui_confirm', continuar: 'ui_confirm', resultado: 'ui_confirm', mundos: 'page_turn', mundo: 'page_turn', mapa: 'page_turn', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
+const SOM: Record<string, 'ui_confirm' | 'ui_back' | 'page_turn'> = { correr: 'ui_confirm', encerrar: 'ui_confirm', semfim: 'page_turn', album: 'page_turn', perfil: 'page_turn', loja: 'page_turn', itens: 'page_turn', 'vitrine-modo': 'page_turn', 'vitrine-cat': 'page_turn', 'vitrine-col': 'page_turn', 'vitrine-livro': 'ui_back', 'vitrine-usar': 'ui_confirm', 'vitrine-usar-tudo': 'ui_confirm', 'vitrine-nao': 'ui_back', 'perfil-aba': 'page_turn', 'perfil-secao': 'page_turn', 'perfil-ver': 'ui_confirm', 'perfil-prologo': 'ui_confirm', 'pula-prologo': 'ui_confirm', 'acerto-ok': 'ui_confirm', desafios: 'page_turn', comunidade: 'page_turn', 'comum-aba': 'page_turn', 'comum-folha': 'page_turn', 'comum-fecha': 'ui_back', 'comum-levar': 'ui_confirm', 'agenda-aba': 'page_turn', 'agenda-mes': 'page_turn', 'agenda-levar': 'ui_confirm', 'correr-dia': 'ui_confirm', 'album-virar': 'page_turn', 'album-sec': 'page_turn', 'album-fecha': 'ui_back', 'album-levar': 'ui_confirm', virar: 'page_turn', jogar: 'ui_confirm', continuar: 'ui_confirm', resultado: 'ui_confirm', mundos: 'page_turn', mundo: 'page_turn', mapa: 'page_turn', 'voltar-jogo': 'ui_confirm', 'skin-ok': 'ui_confirm', 'cfg-ok': 'ui_confirm', comecar: 'ui_confirm', nao: 'ui_confirm', aba: 'page_turn', lado: 'page_turn', slot: 'ui_confirm', home: 'ui_back', sair: 'ui_back', novo: 'page_turn', carregar: 'page_turn', skin: 'page_turn', cfg: 'page_turn' };
 $('ui').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); sfx.calaConclusao(); if (b) sfx.ui(SOM[b.dataset.a?.split(':')[0] ?? ''] ?? 'ui_click'); }, true);
 
 // Página inicial: o stick corre numa pista vazia e faz manobras de vez em quando
@@ -388,7 +393,7 @@ function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o 
   if ((mode === 'play' || mode === 'pause' || mode === 'volta') && game.proximoPapel !== undefined) viagem(game, mode === 'pause'); else if (mode !== 'boot' && ++quadro % (mode === 'play' ? 30 : 5) === 0) preparar(); // as outras páginas, ou um nível novo, são desenhadas aos poucos
   perseguir(mode === 'play' && !game.over && game.era.on && !document.hidden ? game.era.danger : -1); { const l = mode === 'play' && !document.hidden ? game.lapisPerto() : null; rolar(l?.qual ?? null, l?.perto); } deslizar(mode === 'play' && !document.hidden ? game.noPapel() : null);
   if (mode === 'boot') { abre(dt); return; }
-  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') { if (ensaio) ensaia(ensaio); else lobby(lab ? 'lab' : 'home'); } if (ui.screen === 'mapa' || ui.screen === 'mundos' || ui.screen === 'lab' || ui.screen === 'semfim' || ui.screen === 'album' || ui.screen === 'desafios') return; if (ui.screen === 'duelo' || ui.screen === 'confronto' || ui.screen === 'enviar') pintaMinis(); if (ui.screen === 'perfil') { pintaMinis(); pintaDiario(); return; } view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : ui.screen === 'vitrine' ? .2 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots' || ui.screen === 'vitrine') pintaMinis(); return; }
+  if (mode === 'menu' || mode === 'lab') { if (game.over && mode === 'menu') { if (ensaio) ensaia(ensaio); else lobby(lab ? 'lab' : 'home'); } if (ui.screen === 'mapa' || ui.screen === 'mundos' || ui.screen === 'lab' || ui.screen === 'semfim' || ui.screen === 'album' || ui.screen === 'desafios') return; if (ui.screen === 'comunidade') { pintaMinis(); return; } if (ui.screen === 'duelo' || ui.screen === 'confronto' || ui.screen === 'enviar') pintaMinis(); if (ui.screen === 'perfil') { pintaMinis(); pintaDiario(); return; } view.draw(game, rig, dt * game.scale, time, ui.screen === 'slots' ? .14 : ui.screen === 'skin' ? .22 : ui.screen === 'vitrine' ? .2 : .25, mode === 'lab' ? 1.3 : ui.screen === 'skin' ? 1.62 : 1.55); if (ui.screen === 'skin' || ui.screen === 'slots' || ui.screen === 'vitrine') pintaMinis(); return; }
   if (mode === 'play') {
     if (tutorial.update(game, dt) || (game.tutDone && game.over === 'win')) fimDaAula();
     if (game.errors > errors) game.tatil = [60]; // vibração: erro, pouso pesado, PERFEITO e Flow Máximo

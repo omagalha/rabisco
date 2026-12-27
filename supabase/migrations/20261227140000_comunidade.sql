@@ -83,6 +83,7 @@ create function interno.cartao(p_dono uuid, p_dono_ve boolean) returns jsonb lan
   select jsonb_strip_nulls(jsonb_build_object('apelido', j.apelido, 'codigo', j.codigo, 'aparencia', j.aparencia, 'publico', p.publico, 'mostra', case when p_dono_ve then to_jsonb(p.mostra) end,
     'nivel', case when 'nivel' = any (p.mostra) then p.vitrine -> 'nivel' end, 'titulo', case when 'nivel' = any (p.mostra) then p.vitrine -> 'titulo' end,
     'estrelas', case when 'campanha' = any (p.mostra) then p.vitrine -> 'estrelas' end, 'cadernos', case when 'campanha' = any (p.mostra) then p.vitrine -> 'cadernos' end,
+    'escolhidas', case when p_dono_ve then p.vitrine -> 'figurinhas' end,
     'figurinhas', case when 'figurinhas' = any (p.mostra) then p.vitrine -> 'figurinhas' end,
     'entrada', case when 'entrada' = any (p.mostra) then to_jsonb(to_char(j.criado_em at time zone 'America/Sao_Paulo', 'YYYY-MM')) end,
     'recordes', case when 'recordes' = any (p.mostra) then coalesce((select jsonb_agg(jsonb_build_object('tabela', m.tabela, 'criterio', m.criterio, 'valor', m.valor) order by m.feita_em desc) from (select * from interno.marcas m where m.dono = p_dono and m.periodo = 'sempre' and m.tabela like 'infinito/%' order by m.feita_em desc limit 6) m), '[]') end,

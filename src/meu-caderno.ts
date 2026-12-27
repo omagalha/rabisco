@@ -23,7 +23,7 @@ import { sinc } from './conta/sincronia';
 import { telaJogo } from './conta/tela-jogo';
 import type { Skin } from './skins';
 // Meu Caderno: a ficha escolar do jogador, o extrato do Grafite e os títulos. Só carrega quando alguém abre. Lê o que está salvo; não muda nada.
-type Aba = 'conta' | 'ficha' | 'diario' | 'corridas' | 'extrato' | 'titulos';
+export type Aba = 'conta' | 'ficha' | 'diario' | 'corridas' | 'extrato' | 'titulos';
 const ABAS: readonly [Aba, string][] = [['ficha', 'Ficha'], ['diario', 'Diário'], ['corridas', 'Corridas'], ['extrato', 'Grafite'], ['titulos', 'Títulos'], ...(LIGADA ? [['conta', 'Conta'] as [Aba, string]] : [])];
 const km = (m: number) => m >= 10000 ? `${pontos(m / 1000)} km` : m >= 1000 ? `${(Math.floor(m / 100) / 10).toString().replace('.', ',')} km` : `${Math.floor(m)} m`, horas = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${Math.floor(s)} s`;
 // Tudo que a ficha mostra, tirado do jogo salvo
@@ -47,7 +47,7 @@ export class MeuCaderno {
   private filtro: Filtro = 'todas'; private armada = ''; private cheio = false; private recado = '';
   diz(s: string) { this.recado = s; this.aba = 'corridas'; }
   private secao: Secao = 'cenas';
-  entra() { const s = this.save(); this.aba = porVer(s) ? 'diario' : 'ficha'; this.secao = 'cenas'; this.cofre.fecha(); this.lado = 'jogo'; this.abriu(); conta.mudou = this.pinta; void conta.confere(BANCADA ? undefined : s?.skin); if (!s && LIGADA) this.aba = 'conta'; } // com cenas novas, já abre nelas
+  entra(aba?: Aba) { const s = this.save(); this.aba = aba ?? (porVer(s) ? 'diario' : 'ficha'); this.secao = 'cenas'; this.cofre.fecha(); this.lado = 'jogo'; this.abriu(); conta.mudou = this.pinta; void conta.confere(BANCADA ? undefined : s?.skin); if (!s && LIGADA) this.aba = 'conta'; } // com cenas novas, já abre nelas
   private abriu() { if (this.aba !== 'diario') return; this.hk.traz(); const s = this.save(); if (s && encontradas(s)) persist(); }
   act(a: string, v: string) { const armada = this.armada; this.armada = this.recado = ''; this.cheio = false; if (a === 'aba') { this.aba = v as Aba; this.abriu(); this.pinta(); } else if (a === 'secao') { this.secao = v as Secao; this.pinta(); const r = document.querySelector('.tela:not(.sai) .diario'); if (r) r.scrollTop = 0; } else if (a === 'ver') this.hk.ver(v); else if (a === 'prologo') this.hk.prologo(); else if (a === 'filtro') { this.filtro = v as Filtro; this.pinta(); } else if (a === 'assiste') this.co.assiste(v); else if (a === 'favorita') { this.cheio = !this.co.estante.favorita(v); this.pinta(); } else if (a === 'exclui') { if (armada === v) void this.co.estante.exclui(v); else this.armada = v; this.pinta(); } else if (a === 'exclui-d') { if (armada === v) void this.co.recebidas.exclui(v); else this.armada = v; this.pinta(); } else if (a.startsWith('conta-')) this.daConta(a.slice(6), armada, v); else if (a.startsWith('jogo-')) this.doJogo(a.slice(5), armada, v); }
   private doJogo(a: string, armada: string, v: string) {
