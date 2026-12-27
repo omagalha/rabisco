@@ -1,4 +1,4 @@
-# RABISCO: como criar conteúdo sem mexer no motor (v0.28.1)
+# RABISCO: como criar conteúdo sem mexer no motor (v0.28.2)
 
 O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
 

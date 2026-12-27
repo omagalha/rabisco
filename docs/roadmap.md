@@ -29,12 +29,13 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 |---|---|
 | 0.28.0 | Contas: em prévia, à espera de autorização |
 | 0.28.1 | Guardar o jogo na nuvem, à mão: em prévia, à espera de autorização |
-| 0.28.2 | Sincronização automática |
-| 0.29 | Perfis públicos e rankings mundiais |
-| 0.30 | Multiplayer em tempo real |
-| 0.31 | Caminhos alternativos e fragmentos secretos |
-| 0.32 | Oficina do Desenhista |
-| 0.33 | Expansão progressiva para 100 fases |
+| 0.28.2 | Sincronização automática e segurança: em prévia, à espera de autorização |
+| 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos |
+| 0.29.0 | Perfis públicos e rankings |
+| 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus |
+| 0.31.0 | Caminhos alternativos e fragmentos secretos |
+| 0.32.0 | Oficina do Desenhista e criação de pistas |
+| 0.33.0 em diante | Expansão para pelo menos 100 fases |
 
 ## Objetivos futuros
 - Progressão e recompensas para criadores de pistas
@@ -46,7 +47,7 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 - Lançamento comercial
 
 ## O que cada etapa já tem combinado
-**Multiplayer.** Corridas de 2, 4 e 8. Salas privadas, casuais e ranqueadas. Recompensa em Grafite por desempenho. Igualdade absoluta de atributos.
+**Multiplayer.** Começa com salas privadas de 2 a 4 (0.30.0); projeto em `online-futuro.md`. Mais tarde, corridas de até 8. Salas privadas, casuais e ranqueadas. Recompensa em Grafite por desempenho. Igualdade absoluta de atributos.
 
 **Oficina.** Validação obrigatória antes de publicar. Avaliações, favoritos e recordes. Recompensa por qualidade e popularidade legítima. Destaque semanal.
 
