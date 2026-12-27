@@ -31,7 +31,7 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 | 0.28.1 | Guardar o jogo na nuvem, à mão: em prévia, à espera de autorização |
 | 0.28.2 | Sincronização automática e segurança: em prévia, à espera de autorização |
 | 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos: em prévia, à espera de autorização |
-| 0.29.0 | Perfis públicos e rankings |
+| 0.29.0 | Perfis públicos e rankings, com a corrida conferida no servidor: em prévia, à espera de autorização |
 | 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus |
 | 0.31.0 | Caminhos alternativos e fragmentos secretos |
 | 0.32.0 | Oficina do Desenhista e criação de pistas |

@@ -43,6 +43,7 @@ npm run build        confere os tipos e compila
 npm test             testes do motor, sem navegador (uns 2 a 4 minutos)
 npm run navegador    testes no Chromium (veja tools/navegador/roda.py)
 npm run validar      confere as fases
+npm run conferente   refaz o motor do servidor: rode ao mudar física, fase ou gerador
 npm run infinito2 -- robo | perfis | variedade | viradas | longo | trechos | pista <semente>
 ```
 Rode `npm test` e `npm run build` antes de qualquer envio. Mexeu em tela, som, save, replay ou link: rode também os testes de navegador da área.

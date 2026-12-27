@@ -4,6 +4,7 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
+| 0.29.0 (prévia) | 27/12/2026 | Comunidade: perfil público opcional, cartão de jogador e rankings com a corrida refeita no servidor. [Detalhes](etapa-29-comunidade.md) |
 | 0.28.3 (prévia) | 27/12/2026 | Papel rasgado com erro fatal, sinalização e ruptura; Sem Última Página edição 3. [Detalhes](etapa-28-3-papel-rasgado.md) |
 | 0.28.2 (prévia) | 27/12/2026 | Sincronização automática, fila sem internet, conflitos, recuperação de jogos estragados e projeto do online. [Detalhes](etapa-28-2-sincronizacao.md) |
 | 0.28.1 (prévia) | 27/12/2026 | Jogos salvos na nuvem, à mão: guardar, comparar, restaurar e cópias de segurança. [Detalhes](etapa-28-1-nuvem.md) |

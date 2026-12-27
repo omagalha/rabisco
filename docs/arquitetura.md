@@ -22,6 +22,7 @@ trechos, metas   registra o resultado ←──┘ resultado.ts → progresso.ts
 | Gravações e desafios | `src/replay/` |
 | Modo sem fim | `src/infinito/` (edições 1 e 2 congeladas) |
 | Progresso e migração | `src/progresso.ts`, `src/migra.ts` |
+| Comunidade | `src/comunidade/` no jogo, `servidor/conferente.ts` no servidor (`etapa-29-comunidade.md`) |
 | Contas | `src/conta/` e `supabase/` (só `nuvem.ts` fala com a internet) |
 
 ## Cadastrar uma fase
