@@ -4,13 +4,13 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
-| 0.30.0 (alfa, prévia) | 27/12/2026 | Multiplayer privado de 2 a 4: salas por código, Corrida e Sobrevivência, com a corrida refeita no servidor. [Detalhes](etapa-30-multiplayer.md) |
-| 0.29.0 (prévia) | 27/12/2026 | Comunidade: perfil público opcional, cartão de jogador e rankings com a corrida refeita no servidor. [Detalhes](etapa-29-comunidade.md) |
-| 0.28.3 (prévia) | 27/12/2026 | Papel rasgado com erro fatal, sinalização e ruptura; Sem Última Página edição 3. [Detalhes](etapa-28-3-papel-rasgado.md) |
-| 0.28.2 (prévia) | 27/12/2026 | Sincronização automática, fila sem internet, conflitos, recuperação de jogos estragados e projeto do online. [Detalhes](etapa-28-2-sincronizacao.md) |
-| 0.28.1 (prévia) | 27/12/2026 | Jogos salvos na nuvem, à mão: guardar, comparar, restaurar e cópias de segurança. [Detalhes](etapa-28-1-nuvem.md) |
-| 0.28.0 (prévia) | 26/12/2026 | Contas opcionais: e-mail, código e apelido no Meu Caderno. O progresso continua no aparelho. [Detalhes](etapa-28-contas.md) |
-| **0.27.1** (produção) | 26/12/2026 | Auditoria e estabilização: câmera que mostra os obstáculos mais cedo, correções na animação, evento de Ano-Novo testado de ponta a ponta. [Detalhes](etapa-27-1-estabilizacao.md) |
+| **0.30.0** (produção; multiplayer alfa, desligado lá) | 27/12/2026 | Multiplayer privado de 2 a 4: salas por código, Corrida e Sobrevivência, com a corrida refeita no servidor. [Detalhes](etapa-30-multiplayer.md) |
+| 0.29.0 | 27/12/2026 | Comunidade: perfil público opcional, cartão de jogador e rankings com a corrida refeita no servidor. [Detalhes](etapa-29-comunidade.md) |
+| 0.28.3 | 27/12/2026 | Papel rasgado com erro fatal, sinalização e ruptura; Sem Última Página edição 3. [Detalhes](etapa-28-3-papel-rasgado.md) |
+| 0.28.2 | 27/12/2026 | Sincronização automática, fila sem internet, conflitos, recuperação de jogos estragados e projeto do online. [Detalhes](etapa-28-2-sincronizacao.md) |
+| 0.28.1 | 27/12/2026 | Jogos salvos na nuvem, à mão: guardar, comparar, restaurar e cópias de segurança. [Detalhes](etapa-28-1-nuvem.md) |
+| 0.28.0 | 26/12/2026 | Contas opcionais: e-mail, código e apelido no Meu Caderno. O progresso continua no aparelho. [Detalhes](etapa-28-contas.md) |
+| 0.27.1 | 26/12/2026 | Auditoria e estabilização: câmera que mostra os obstáculos mais cedo, correções na animação, evento de Ano-Novo testado de ponta a ponta. [Detalhes](etapa-27-1-estabilizacao.md) |
 | 0.27.0 | 26/12/2026 | Sem Última Página 2.0, recordes por temporada, sons V5 |
 | 0.26.1 | 26/12/2026 | Sons do salto entre paredes, do grampo e da descida |
 | 0.26.0 | 26/12/2026 | Expansão do Parkour: Cadernos 6 e 7, 45 fases, treino na derrota |

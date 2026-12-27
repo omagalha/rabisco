@@ -6,6 +6,9 @@ Atualizado em 27/12/2026, com a v0.27.1 em produção. Nada daqui começa sem au
 - **Jogar a v0.27.1 num celular de verdade**, principalmente quedas altas e o Caderno 7. O Claude só testa em simulação e no Chromium sem placa de vídeo.
 - **Ano-Novo:** o evento começa sozinho à 0h de 30/12 e termina à 0h de 7/1. Vale olhar o menu nesses dois dias.
 
+## O que falta para ligar contas, Comunidade e Multiplayer na produção
+A v0.30.0 foi para a produção em 27/12/2026 **sem** essas três partes: elas não aparecem no menu, porque o banco de testes não pode ser o oficial. Falta criar o `rabisco-prod` (checklist em `docs/producao.md`), a política de privacidade e, para o multiplayer, um servidor contratado.
+
 ## Prioridade 2: decisões do Thales
 - **Contas (v0.28.0, em prévia):** e-mail e entrada já funcionam no iPhone; **mudar no painel a validade do código para 600 segundos**: medido em 27/12, ele vale 1 hora (Authentication → Sign In / Providers → Email → Email OTP Expiration).
 - **Nuvem (v0.28.2, em prévia):** testar no iPhone, com e sem internet e com dois aparelhos.

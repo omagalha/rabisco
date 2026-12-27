@@ -1,6 +1,6 @@
 # RABISCO: roadmap
 
-Definido pelo Thales. Revisto em 26/12/2026, com a v0.27.1 em produção.
+Definido pelo Thales. Revisto em 26/12/2026, com a v0.27.1 em produção; em 27/12/2026 foi publicada a v0.30.0.
 
 **Nenhuma etapa começa sem autorização dele.**
 
@@ -27,11 +27,11 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 ## Próximas etapas
 | Versão | Etapa |
 |---|---|
-| 0.28.0 | Contas: em prévia, à espera de autorização |
-| 0.28.1 | Guardar o jogo na nuvem, à mão: em prévia, à espera de autorização |
-| 0.28.2 | Sincronização automática e segurança: em prévia, à espera de autorização |
-| 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos: em prévia, à espera de autorização |
-| 0.29.0 | Perfis públicos e rankings, com a corrida conferida no servidor: em prévia, à espera de autorização |
+| 0.28.0 | Contas: publicada na v0.30.0, desligada até existir o banco oficial |
+| 0.28.1 | Guardar o jogo na nuvem, à mão: publicada na v0.30.0, desligada até existir o banco oficial |
+| 0.28.2 | Sincronização automática e segurança: publicada na v0.30.0, desligada até existir o banco oficial |
+| 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos: em produção na v0.30.0 |
+| 0.29.0 | Perfis públicos e rankings, com a corrida conferida no servidor: publicada na v0.30.0, desligada até existir o banco oficial |
 | 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus: alfa pronta para o teste em casa, sem servidor contratado: [como testar](etapa-30-multiplayer.md) |
 | 0.31.0 | Caminhos alternativos e fragmentos secretos |
 | 0.32.0 | Oficina do Desenhista e criação de pistas |

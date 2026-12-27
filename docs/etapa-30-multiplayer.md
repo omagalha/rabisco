@@ -1,6 +1,6 @@
 # Etapa 30: multiplayer privado (v0.30.0, alfa)
 
-Salas de 2 a 4 pessoas, só para teste. **Produção continua na v0.27.1 e nada foi contratado.** O estudo que veio antes está em [estudo-multiplayer.md](estudo-multiplayer.md).
+Salas de 2 a 4 pessoas, só para teste. **Na produção o Multiplayer fica desligado, e nada foi contratado.** O estudo que veio antes está em [estudo-multiplayer.md](estudo-multiplayer.md).
 
 ## Como testar em casa
 Precisa de um computador ligado no mesmo Wi-Fi dos celulares.

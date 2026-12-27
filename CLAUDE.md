@@ -2,7 +2,7 @@
 
 Runner de parkour com stickman, desenhado como num caderno. Uma borracha persegue quem erra. Vite + TypeScript + Canvas 2D, sem motor de jogo e sem servidor. O dono é o Thales: ele dirige o projeto, joga e decide; o código é com você. Fale com ele em português do Brasil, em mensagens curtas, que ele lê no celular.
 
-- Produção: https://rabisco-jade.vercel.app/ (v0.27.1 em 26/12/2026)
+- Produção: https://rabisco-jade.vercel.app/ (v0.30.0 em 27/12/2026; contas, Comunidade e Multiplayer ficam desligados lá até existir o banco oficial)
 - Pendências e decisões em aberto: `docs/pendencias.md`. Futuro: `docs/roadmap.md`
 - Cada etapa tem um documento em `docs/`. Leia o da área antes de mexer nela; `docs/arquitetura.md` explica como criar fases.
 
