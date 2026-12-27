@@ -10,7 +10,9 @@ def gira(p): ev(p,DEC); ev(p,GIRA)
 def sala(p): p.click('.menu [data-a=salas]'); p.wait_for_selector('.tela:not(.sai) .salas')
 def cod(p): return p.inner_text('.tela:not(.sai) .salas .cod b')
 def nomes(p): return ev(p,"[...document.querySelectorAll('.tela:not(.sai) .cadeiras li:not(.vaga) b')].map(b=>b.textContent)")
-def quando(p,js,t=20000): p.wait_for_function(js,timeout=t)
+def quando(p,js,t=20000):
+    try: p.wait_for_function(js,timeout=t)
+    except Exception: print('FALHA esperando',js[:120],ev(p,"[rab.mode,rab.ui.screen,document.querySelector('.tela:not(.sai)')?.innerText?.slice(0,300)]"),p.errs[-3:],flush=True); p.screenshot(path='sala_travou.png'); raise
 def prontos(P):
     for p in P: p.click(SB('pronto:1'))
     for p in P: quando(p,"rab.mode==='play'")
@@ -23,7 +25,7 @@ def telas(p,onde):
     for w,h in ((568,320),(667,375),(844,390),(390,844)): p.set_viewport_size(dict(width=w,height=h)); p.wait_for_timeout(420); r=ev(p,FORA_S); m+=[(w,h,x) for x in r]; p.screenshot(path=f'sala_{onde}_{w}.png')
     p.set_viewport_size(v); p.wait_for_timeout(300); ok(f'tela cabe em pé, deitada e pequena: {onde}',not m,m)
 with sync_playwright() as pw:
-    b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']+(['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] if os.environ.get('CASA_IP') else [])) # CASA_IP=192.168.0.10 abre pelo endereço da rede, sem https, como no celular; só aqui o banco está na mesma máquina, e o Chromium barraria
     # Sem servidor de salas, o jogo é o de sempre
     conta_apoio.PORTA=4310; p=nova(b,sv(6)); ok('versão sem servidor de salas: o menu não muda',not p.query_selector('[data-a=salas]')); p.context.close(); conta_apoio.PORTA=4311
     N=['Ana_','Beto_','Caio_','Duda_']; M=[f'{n[:-1].lower()}-sala-{S}@teste.local' for n in N]; P=[]
@@ -59,6 +61,8 @@ with sync_playwright() as pw:
     for p in P[1:]: ev(p,"__R.joga=false")
     quando(A,"rab.mode!=='play'",90000); fim(P); T=[tabela(p) for p in P]; ok('sobrevivência: a mesma classificação para todos, e vence quem foi mais longe',all(x==T[0] for x in T) and T[0][0][1]=='Ana_'+S,T); print('     ',T[0]); ok('vencedora avisada','Você venceu' in texto(A),texto(A)); D.screenshot(path='sala_fim_sobrevive.png')
     # Sair
-    A.click(SB('sai')); A.wait_for_selector('.menu'); quando(B,"rab.ui.salas.l.gente.length===3"); ok('sair devolve ao menu e libera o lugar',True); A.click('[data-a=continuar]'); quando(A,"rab.mode==='play'"); A.wait_for_timeout(1500); ok('depois da sala, a campanha corre normal',ev(A,"rab.game.passos")>60 and not ev(A,"rab.view.vivos.length") and A.is_hidden('#placar-v')); A.keyboard.press('Escape'); A.wait_for_timeout(300); ok('e a pausa volta a pausar',ev(A,"rab.mode")=='pause',ev(A,"rab.mode"))
+    A.click(SB('sai')); A.wait_for_selector('.menu'); quando(B,"rab.ui.salas.l.gente.length===3"); ok('sair devolve ao menu e libera o lugar',True); A.wait_for_timeout(400); A.click('[data-a=continuar]'); quando(A,"rab.mode==='play'||rab.mode==='cena'")
+    if ev(A,"rab.mode")=='cena': A.wait_for_timeout(1500); A.get_by_text('Pular',exact=True).click(); quando(A,"rab.mode==='play'") # o Caderno 4 abre com uma cena da história
+    ok('mostrou a história e largou a fase',True); A.wait_for_timeout(1500); ok('depois da sala, a campanha corre normal',ev(A,"rab.game.passos")>60 and not ev(A,"rab.view.vivos.length") and A.is_hidden('#placar-v')); A.keyboard.press('Escape'); A.wait_for_timeout(300); ok('e a pausa volta a pausar',ev(A,"rab.mode")=='pause',ev(A,"rab.mode"))
     E=[x for p in P for x in erros(p)]; ok('nenhum erro nas páginas',not E,E[:5]); b.close()
 print(f'{sum(R)} de {len(R)}'); raise SystemExit(0 if all(R) else 1)

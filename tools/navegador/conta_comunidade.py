@@ -14,7 +14,7 @@ def semfim(p,m,ruido=True): # em ?test=1 o relógio do jogo só anda pelo tick, 
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
     # Visitante
-    p=nova(b,sv(21)); com(p); ok('visitante: a Comunidade explica e não pede nada','quem assinou' in texto(p) and not p.pedidos,(texto(p),p.pedidos)); p.click('[data-a="perfil:conta"]'); p.wait_for_selector('.conta'); ok('o botão leva para a aba Conta',p.query_selector(CAMPO) is not None); entra(p,ANA,'Ana_'+S); casa(p)
+    p=nova(b,sv(21)); com(p); ok('visitante: a Comunidade explica e não pede nada','quem assinou' in texto(p) and not p.pedidos,(texto(p),p.pedidos)); p.click('[data-a="perfil:conta"]'); p.wait_for_selector(CAMPO); ok('o botão leva para a aba Conta',p.query_selector(CAMPO) is not None); entra(p,ANA,'Ana_'+S); casa(p)
     # Perfil fechado
     com(p); t=texto(p); ok('com conta, sem perfil: vê o ranking e o convite','Abra o seu perfil' in t,t); ab(p,'perfil'); ok('o perfil nasce fechado, e diz o que aparece','está fechado' in texto(p) and 'e-mail nunca aparece' in texto(p)); casa(p); p.click('[data-a=semfim]'); p.wait_for_timeout(700); ok('fechado: nada de pista do ranking','ranking' not in texto(p) and sql(f"select count(*) from interno.largadas where dono={CONTA_N(ANA)}")=='0'); p.click('.tela:not(.sai) [data-a=home]'); p.wait_for_timeout(400)
     # Abre o perfil
