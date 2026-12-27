@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     quando(A,"rab.mode!=='play'",90000); fim(P); T=[tabela(p) for p in P]; ok('sobrevivência: a mesma classificação para todos, e vence quem foi mais longe',all(x==T[0] for x in T) and T[0][0][1]=='Ana_'+S,T); print('     ',T[0]); ok('vencedora avisada','Você venceu' in texto(A),texto(A)); D.screenshot(path='sala_fim_sobrevive.png')
     # Sair
     A.click(SB('sai')); A.wait_for_selector('.menu'); quando(B,"rab.ui.salas.l.gente.length===3"); ok('sair devolve ao menu e libera o lugar',True); A.wait_for_timeout(400); A.click('[data-a=continuar]'); quando(A,"rab.mode==='play'||rab.mode==='cena'")
-    if ev(A,"rab.mode")=='cena': A.wait_for_timeout(1500); A.get_by_text('Pular',exact=True).click(); quando(A,"rab.mode==='play'") # o Caderno 4 abre com uma cena da história
+    if ev(A,"rab.mode")=='cena': A.wait_for_timeout(1500); A.click('#cena .pula'); quando(A,"rab.mode==='play'") # o Caderno 4 abre com uma cena da história
     ok('mostrou a história e largou a fase',True); A.wait_for_timeout(1500); ok('depois da sala, a campanha corre normal',ev(A,"rab.game.passos")>60 and not ev(A,"rab.view.vivos.length") and A.is_hidden('#placar-v')); A.keyboard.press('Escape'); A.wait_for_timeout(300); ok('e a pausa volta a pausar',ev(A,"rab.mode")=='pause',ev(A,"rab.mode"))
     E=[x for p in P for x in erros(p)]; ok('nenhum erro nas páginas',not E,E[:5]); b.close()
 print(f'{sum(R)} de {len(R)}'); raise SystemExit(0 if all(R) else 1)

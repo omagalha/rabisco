@@ -48,9 +48,13 @@ Entre amigos não importa. **Antes de valer ranking ou prêmio, importa.**
 ## O que foi testado
 **Simulado neste computador**, com atraso, variação e quedas de mentira (`cd salas && npm install && npm run prova`): 65 verificações, todas certas. Corridas de 2, 3 e 4 pessoas, rede boa, comum, ruim e péssima, anfitrião que cai, entrada simultânea, revanche, adulteração. Largada com até 34 ms de diferença.
 
-**No Chromium, com quatro páginas e contas do Supabase local** (`conta_salas`): entrar, correr, largar, cair, recarregar, revanche e sobrevivência, em 568×320, 667×375, 844×390 e em pé. Com o processador 6 vezes mais lento e quatro na pista, a conta do quadro ficou em 7,9 ms (mediana) e 16,9 ms (95%).
+**No Chromium, com quatro páginas e contas do Supabase local** (`conta_salas`): entrar, correr, largar, cair, recarregar, revanche e sobrevivência, em 568×320, 667×375, 844×390 e em pé. Também pelo endereço da rede, sem `https`, como será em casa.
 
-**Regressão do jogo inteiro:** em andamento quando este texto foi escrito.
+**Celular modesto, só imitado:** processador 6 vezes mais lento, 568×320, quatro na pista. A conta de cada quadro ficou entre 8 e 11 ms (mediana), com 95% abaixo de 17 a 25 ms. É jogável na simulação; o celular de verdade decide.
+
+**Regressão do jogo inteiro:** 561 testes do motor, 45 fases sem erro, 15 grupos no navegador e 11 de conta, todos certos ao final. Dois testes falharam na primeira rodada por defeito do próprio teste e foram corrigidos: um esperava a aba Conta cedo demais, o outro comparava metros medidos antes e depois do tombo. O custo do quadro no jogo sozinho não subiu em relação à v0.27.0.
+
+**Defeito achado e corrigido:** com a sala cheia, quem recarregava a página não conseguia voltar.
 
 ### Não testado
 - **Nenhum celular de verdade**, nem iPhone nem Android.
