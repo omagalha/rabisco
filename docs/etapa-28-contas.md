@@ -80,7 +80,7 @@ A primeira subida é sempre escolha do jogador, slot por slot, com cópia guarda
 - Antes disso, decidir: um jogo salvo pertence a uma conta só? Se outra pessoa entrar no mesmo aparelho, o jogo do primeiro não pode subir para ela.
 
 ## Configuração manual (Thales)
-**1. E-mail.** O SMTP do Brevo foi ligado no `rabisco-dev` em 26/12/2026 (remetente RABISCO). O registro do servidor mostra o limite subindo de 2 para 30 e-mails por hora. A senha mora só no painel do Supabase. Falta, no projeto **rabisco-dev**:
+**1. E-mail.** O SMTP do Brevo foi ligado no `rabisco-dev` em 26/12/2026 (remetente RABISCO). O registro do servidor mostra o limite subindo de 2 para 30 e-mails por hora. A senha mora só no painel do Supabase. Os modelos já foram colados pelo Thales. Para refazer em outro projeto:
    1. Authentication → Emails → Templates: em **Magic link** e em **Confirm sign up**, assunto `Seu código do RABISCO` e, no corpo, o conteúdo de `supabase/emails/codigo.html`.
    2. Authentication → Sign In / Providers → Email: código valendo 600 segundos, com 6 a 10 números (o jogo aceita todos; hoje são 8).
 
@@ -113,12 +113,12 @@ python3 tools/navegador/roda.py conta conta_telas
 | Tela em 5 tamanhos (568×320 a 1024×768, e em pé) e segredos no jogo compilado | 10 verificações | Chromium |
 | Duas contas independentes tentando se invadir | 59 verificações | Supabase local |
 | As mesmas tentativas no `rabisco-dev` | todas certas, menos as que pedem acesso direto ao banco e a caixa de correio | banco real; contas de ensaio apagadas |
-| Celular de verdade, e-mail de verdade | **não testado** | |
+| E-mail de verdade (Brevo → Gmail), código de 8 números, apelido e conta ativa | funcionou, em 26/12/2026 | **iPhone do Thales, no Safari, na prévia** |
+| No iPhone: sair e voltar, modo avião, sessão depois de fechar | **não testado** | |
 
 
 ## Limitações
-- O envio de e-mail de verdade não foi testado.
-- Sem celular de verdade, Safari ou Firefox.
+- Entrega de e-mail conferida só para o Gmail. Android e Firefox não foram testados.
 - A sessão fica no `localStorage`, como é o padrão do Supabase: quem usa o mesmo navegador usa a mesma conta.
 - Quem recebe um código e não assina o apelido fica com uma conta vazia no Auth.
 - O e-mail da conta não pode ser trocado ainda.
