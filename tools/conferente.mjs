@@ -1,0 +1,9 @@
+// npm run conferente   — junta o motor do jogo num arquivo só, para a função do servidor. Rode depois de mudar física, fases ou gerador; `npm test` acusa se esquecer
+import { build } from 'vite'; import { writeFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
+const raiz = resolve(import.meta.dirname, '..'); export const SAIDA = join(raiz, 'supabase/functions/corrida/motor.js');
+const PALCO = `{ const w = globalThis, nada = () => {}, m = new Map(); w.window ??= w; w.location ??= { search: '' }; try { w.localStorage ??= null; } catch { /* o servidor não tem */ } if (!w.localStorage) Object.defineProperty(w, 'localStorage', { configurable: true, value: { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } } }); w.addEventListener ??= nada; w.matchMedia ??= () => ({ matches: false }); w.document ??= { addEventListener: nada, hidden: false, createElement: () => ({ getContext: () => null }) }; w.Image ??= class {}; }\n`; // o motor pergunta por estas coisas ao abrir; no servidor, a resposta é "não tem"
+export async function monta() {
+  const r = await build({ root: raiz, configFile: false, publicDir: false, logLevel: 'error', define: { 'import.meta.env.BASE_URL': '"/"' }, build: { write: false, ssr: join(raiz, 'servidor/conferente.ts'), minify: true, target: 'es2022', rolldownOptions: { output: { codeSplitting: false } } } }), o = (Array.isArray(r) ? r[0] : r).output;
+  return `// Gerado por "npm run conferente" a partir de servidor/conferente.ts. Não edite.\n// deno-lint-ignore-file\n// @ts-nocheck\n${PALCO}${o.find(q => q.type === 'chunk').code}`;
+}
+if (process.argv[1] === import.meta.filename) { const c = await monta(); writeFileSync(SAIDA, c); console.log(`motor.js: ${(c.length / 1024).toFixed(0)} KB`); }

@@ -1,0 +1,12 @@
+// Corridas de mentira para os testes: um corredor simulado joga pelos mesmos caminhos do dedo e a gravação sai pelo código do jogo
+export function grava(M, P, modo, extra, { limite = 1e6, sorte = 3, ruido = .02, erra = 0, toques = [] } = {}) {
+  const { RG } = M; let gr; const g = new M.Game(false, false, P, a => gr?.ato(a)); gr = new RG.Gravador(g); const m = new M.Maos(M.ROBO, 1, d => g.toque(d, 0)), r = M.dado(sorte); let u = null, f = 0, tira = 0, prox = 0, n = 0;
+  while (!g.over && g.passos < limite) { const p = g.p, o = p.nextObs(); if (o !== u) { u = o; f = 0; tira = r.n() * ruido; if (++n === erra) f = 1; }
+    if (o?.pista && p.naPista && g.tempo > prox && p.timeTo(o) > .3) { g.toque('right', 0); prox = g.tempo + .13; }
+    if (o && !f) { if (o.kind === 'd') { if (M.caindo(g, o) < .08) { f = 1; g.toque('down', 0); } } else if (!p.tt && p.st !== 'balanco' && p.st !== 'wall' && p.timeTo(o) < (M.ALVO[o.tipo] ?? M.ALVO[o.kind]) + tira) { f = 1; g.toque(o.kind === 'b' ? 'down' : 'up', 0); } }
+    if (p.st === 'wall' && p.t > .3) g.toque('up', 0); if (p.st === 'air' && p.move === 'longleap' && p.vy < -450 && p.rollAge < 0) g.toque('down', 0); while (toques.length && g.passos >= toques[0]) { toques.shift(); g.toque('right', 0); } m.passo(g); g.advance(ruido ? 1 / 60 : 1 / 120); }
+  return gr.fecha({ id: 'm' + sorte + 'x' + Math.abs(limite), quando: 1798000000000, modo, aula: false, skin: { acc: 'cachecol', cor: 'vermelho', traco: 'caneta' }, ...extra }, { fim: g.over || 'parou', pontos: g.score, tempo: g.tempo, precisao: M.precisao(g.notas, g.errors), notas: [...g.notas], erros: g.errors, combo: g.best, metros: Math.floor((g.infinito ? g.percorrido : Math.min(g.p.x, g.level.end)) / 60), pct: 0 });
+}
+export async function daFase(M, id, o = {}, regra) { const f = await M.buscaFase(id), P = M.pista(f, regra); return grava(M, P, 'campanha', { fase: id, pista: M.RI.impressao('campanha', P), fisica: P.regra }, o); }
+export function doDia(M, dia, o = {}) { const P = M.CORRIDA_DO_DIA.prepara({ data: dia }, null); return grava(M, P.pista, 'dia', { dia, pista: M.RI.impressao('dia', P.pista, P), fisica: 1 }, o); }
+export function semFim(M, semente, o = {}, edicao = M.ATUAL) { const P = M.INFINITO.prepara({ semente, edicao }, null); return grava(M, P.pista, 'infinito', { semente, pista: M.RI.impressao('infinito', P.pista, P), fisica: P.pista.regra }, { limite: 7200, ...o }); }

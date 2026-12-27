@@ -11,6 +11,8 @@
     "parkour": "node tools/parkour.mjs",
     "visao": "node tools/visao.mjs",
     "animacao": "node tools/animacao.mjs",
+    "comunidade": "node tools/comunidade.mjs",
+    "conferente": "node tools/conferente.mjs",
     "papel": "node tools/papel.mjs",
     "validar": "node tools/validar.mjs",
     "campanha": "node tools/campanha.mjs",
