@@ -1,9 +1,10 @@
 import { doFuturo } from '../economia/carteira';
+import type { Item } from '../desafios/tipos';
 import { ESQUEMA, migra, type Dados } from '../migra';
 import type { Save } from '../save';
 // O jogo salvo como vai para a nuvem, e a comparação entre dois. Sem rede, tela nem armazenamento.
 // Regra da casa: nunca se junta, soma nem mistura. Um lado inteiro vale; o outro vira cópia de segurança.
-export interface Vinculo { dono: string; jogo: string; rev: number; marca: string; quando: number; tentou?: string } // dono = id da conta; jogo = número deste jogo salvo; rev e marca = o que a nuvem tinha na última vez; tentou = o que foi mandado e pode ter ficado sem resposta
+export interface Vinculo { dono: string; jogo: string; rev: number; marca: string; quando: number; tentou?: string; feito?: string; tentouFeito?: string } // feito = a essência do que a nuvem tem, para saber se ele jogou depois; tentouFeito = a do que foi mandado. dono = id da conta; jogo = número deste jogo salvo; rev e marca = o que a nuvem tinha na última vez; tentou = o que foi mandado e pode ter ficado sem resposta
 export interface Versoes { v: number; esquema: number }
 export const GRANDE = 400000; // bytes: o mesmo limite do servidor
 // Impressão digital de 64 bits. Só para saber se mudou; não protege nada
@@ -14,6 +15,14 @@ export function marcaDe(t: string): string {
 }
 // O texto que viaja: o jogo inteiro, menos o vínculo, que é deste aparelho
 export function embrulha(s: Save, q: Versoes): string { const { nuvem: _, ...save } = s; return JSON.stringify({ v: q.v, esquema: q.esquema, save }); }
+// Só o que o jogador fez. O sorteio do dia, avisos já vistos e contas de hoje mudam sozinhos ao abrir o jogo: não podem virar envio nem conflito.
+// Depois do ~ vem o andamento dos desafios, que zera na virada do dia: por isso só conta como novidade quando há algo feito (veja semNovidade)
+export function essencia(s: Save): string {
+  const { nuvem: _, corridas: _c, economia: e, desafios: d, conquistas: c, itens: i, ...resto } = s, { ultimo: _u, ...contas } = d?.contas ?? { ultimo: '' };
+  const l = (k: string, c?: Item[]) => { const x = (c ?? []).filter(i => i.n > 0 || i.feito).map(i => `${i.id}:${i.n}`).join(); return x && `${k}=${x}`; };
+  return marcaDe(JSON.stringify([resto, e && [e.ganho, e.gasto, e.xp, e.seq, e.titulo, e.emblema, e.doDia], d && [contas, Object.keys(d.livro ?? {}).length], c && Object.keys(c.desbloqueadas ?? {}).sort(), i && [Object.keys(i.tem ?? {}).sort(), i.favoritos ?? []]])) + '~' + [l(d?.hoje?.chave ?? '', d?.hoje?.itens), l(d?.semana?.chave ?? '', d?.semana?.itens), Object.entries(d?.eventos ?? {}).map(([k, v]) => l(k, v)).filter(Boolean).join(';')].join('|');
+}
+export function semNovidade(antes: string, agora: string): boolean { const [a, x = ''] = antes.split('~'), [b, y = ''] = agora.split('~'), X = x.split('|'); return a === b && y.split('|').every((p, i) => !p || p === X[i]); }
 export type Aberto = { save: Save } | { erro: 'novo' | 'ruim' };
 const objeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const doDepois = (v: unknown) => objeto(v) && typeof v.versao === 'number' && v.versao > 1;
@@ -30,13 +39,13 @@ export interface Linha { id: string; vaga: number; rev: number; marca: string; q
 export type Situacao = 'solto' | 'outra' | 'novo' | 'igual' | 'mudou' | 'nuvem' | 'diverge' | 'sumiu';
 export const mesma = (n: Vinculo, l: Linha) => l.rev === n.rev && l.marca === n.marca; // a nuvem está como este aparelho a deixou (a revisão sozinha não basta: um jogo tirado e guardado de novo recomeça do 1)
 // solto = de visitante; outra = de outra conta; novo = vinculado, mas ainda não chegou lá; mudou = só aqui; nuvem = só lá; diverge = nos dois
-export function situacao(n: Vinculo | undefined, dono: string, marca: string, la: readonly Linha[] | null): Situacao {
-  if (!n) return 'solto'; if (n.dono !== dono) return 'outra'; const aqui = marca !== n.marca, l = la?.find(x => x.id === n.jogo);
+export function situacao(n: Vinculo | undefined, dono: string, marca: string, la: readonly Linha[] | null, feito = ''): Situacao {
+  if (!n) return 'solto'; if (n.dono !== dono) return 'outra'; const aqui = marca !== n.marca && !(feito && n.feito && semNovidade(n.feito, feito)), l = la?.find(x => x.id === n.jogo);
   if (!la) return n.rev ? aqui ? 'mudou' : 'igual' : 'novo'; // sem internet: só o que este aparelho sabe
-  if (!l) return n.rev ? 'sumiu' : 'novo'; if (l.marca === marca) return 'igual'; return mesma(n, l) ? 'mudou' : aqui ? 'diverge' : 'nuvem';
+  if (!l) return n.rev ? 'sumiu' : 'novo'; if (l.marca === marca) return 'igual'; return mesma(n, l) ? aqui ? 'mudou' : 'igual' : aqui ? 'diverge' : 'nuvem';
 }
 // Os números lado a lado
-export interface Ficheiro { nivel: number; xp: number; grafite: number; fases: number; estrelas: number; figurinhas: number; itens: number; recorde: number; corridas: number }
+export interface Ficheiro { nivel: number; xp: number; grafite: number; fases: number; estrelas: number; figurinhas: number; itens: number; recorde: number; corridas: number; jogou?: number } // jogou: a última vez que ele ganhou alguma coisa
 export interface Par { nome: string; aqui: number; la: number }
-const NOMES: readonly [keyof Ficheiro, string][] = [['nivel', 'Nível'], ['xp', 'XP'], ['grafite', 'Grafite'], ['fases', 'Fases'], ['estrelas', 'Estrelas'], ['figurinhas', 'Figurinhas'], ['itens', 'Itens'], ['recorde', 'Sem fim (m)'], ['corridas', 'Corridas']];
+const NOMES: readonly [Exclude<keyof Ficheiro, 'jogou'>, string][] = [['nivel', 'Nível'], ['xp', 'XP'], ['grafite', 'Grafite'], ['fases', 'Fases'], ['estrelas', 'Estrelas'], ['figurinhas', 'Conquistas'], ['itens', 'Cosméticos'], ['recorde', 'Sem fim (m)'], ['corridas', 'Corridas']];
 export const lados = (aqui: Ficheiro, la: Ficheiro): Par[] => NOMES.map(([k, nome]) => ({ nome, aqui: aqui[k], la: la[k] }));

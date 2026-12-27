@@ -1,3 +1,4 @@
+import { conta as jogador } from './conta';
 import { Automatico } from './automatico';
 import '@fontsource/caveat-brush/latin-400.css';
 import '@fontsource/patrick-hand/latin-400.css';
@@ -93,7 +94,7 @@ const ui = new UI($('ui'), {
   abre: m => (sonsDe(mundoDe(m)?.estilo), abreMundo(m)).then(l => l.length > 0, () => false),
   prepara(f) { if (cenaAntes(f.id, active())) void trazCenas(); if (lab) trazer(0); else sonsDe(mundoDe(f.mundo)?.estilo); usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && (ui.screen === 'skin' || ui.screen === 'vitrine')) { game.troca(hexOf(ui.skin)); } },
-  pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => avisos.tela(s),
+  pose, nivel: () => view.nivel, abriu: reconhece, mudou: s => { avisos.tela(s); jogador.tela(s); },
   corridas: { estante, rivais, duela, assiste, repete, situacao: m => situacao(m, pistaDe(m).id), veio: () => rival, gravada: () => gravada, recebidas, recebe: recebeDuelo, aceita, revanche, abreRecebida, desafio: () => desafio && { meta: desafio.c.meta, vale: desafio.d.vale, porque: desafio.porque, aberto: desafio.aberto } },
   treino: { treinando: () => !!treino, examina: examinaUltima, treina: treinaFalha },
   lab2: LAB_2 ? { corridas: () => estante.fichas.map(f => f.meta).filter(m => m.r.erros > 0 || m.r.fim !== 'win').reverse().map(m => ({ m, nome: TR?.nomeDaCorrida(m) ?? '' })), abre: abreLaudo } : null,

@@ -14,12 +14,12 @@ import type { Estante } from './replay/estante';
 import type { Meta } from './replay/formato';
 import { tudoSemFim } from './infinito/temporadas';
 import type { Situacao } from './replay/identidade';
-import { persist, type Save } from './save';
+import { persist, persistCfg, type Save } from './save';
 import { BANCADA } from './relogio';
 import { LIGADA, conta } from './conta';
 import { seguro } from './conta/regras';
 import { telaConta } from './conta/tela';
-import { Cofre } from './conta/cofre';
+import { sinc } from './conta/sincronia';
 import { telaJogo } from './conta/tela-jogo';
 import type { Skin } from './skins';
 // Meu Caderno: a ficha escolar do jogador, o extrato do Grafite e os títulos. Só carrega quando alguém abre. Lê o que está salvo; não muda nada.
@@ -42,8 +42,8 @@ function oque(t: Transacao): string {
 }
 export class MeuCaderno {
   private aba: Aba = 'ficha';
-  constructor(private save: () => Save | null, private nome: (s: Skin) => string, private pinta: () => void, private hk: { ver(id: string): void; prologo(): void; traz(): void }, private co: { estante: Estante; recebidas: Estante; assiste(id: string): void; situacao(m: Meta): Situacao }, trocou: () => void) { this.cofre = new Cofre(conta, trocou); }
-  private cofre: Cofre; private lado: 'jogo' | 'dados' = 'jogo';
+  constructor(private save: () => Save | null, private nome: (s: Skin) => string, private pinta: () => void, private hk: { ver(id: string): void; prologo(): void; traz(): void }, private co: { estante: Estante; recebidas: Estante; assiste(id: string): void; situacao(m: Meta): Situacao }) { sinc.mudou = () => { if (this.aba === 'conta' && this.lado === 'jogo' && !this.cofre.vista && conta.passo === 'dentro') this.pinta(); }; }
+  private cofre = sinc.cofre; private lado: 'jogo' | 'dados' = 'jogo';
   private filtro: Filtro = 'todas'; private armada = ''; private cheio = false; private recado = '';
   diz(s: string) { this.recado = s; this.aba = 'corridas'; }
   private secao: Secao = 'cenas';
@@ -51,15 +51,15 @@ export class MeuCaderno {
   private abriu() { if (this.aba !== 'diario') return; this.hk.traz(); const s = this.save(); if (s && encontradas(s)) persist(); }
   act(a: string, v: string) { const armada = this.armada; this.armada = this.recado = ''; this.cheio = false; if (a === 'aba') { this.aba = v as Aba; this.abriu(); this.pinta(); } else if (a === 'secao') { this.secao = v as Secao; this.pinta(); const r = document.querySelector('.tela:not(.sai) .diario'); if (r) r.scrollTop = 0; } else if (a === 'ver') this.hk.ver(v); else if (a === 'prologo') this.hk.prologo(); else if (a === 'filtro') { this.filtro = v as Filtro; this.pinta(); } else if (a === 'assiste') this.co.assiste(v); else if (a === 'favorita') { this.cheio = !this.co.estante.favorita(v); this.pinta(); } else if (a === 'exclui') { if (armada === v) void this.co.estante.exclui(v); else this.armada = v; this.pinta(); } else if (a === 'exclui-d') { if (armada === v) void this.co.recebidas.exclui(v); else this.armada = v; this.pinta(); } else if (a.startsWith('conta-')) this.daConta(a.slice(6), armada, v); else if (a.startsWith('jogo-')) this.doJogo(a.slice(5), armada, v); }
   private doJogo(a: string, armada: string, v: string) {
-    const c = this.cofre; if (a === 'guarda') void c.guarda(); else if (a === 'vincula') void c.guarda(true); else if (a === 'lista') void c.mostraLista(); else if (a === 've') void c.ve(v); else if (a === 'copias') void c.mostraCopias(); else if (a === 'copia') c.usaCopia(v); else if (a === 'anterior') void c.usaAnterior(+v); else if (a === 'aceita') c.aceita(); else if (a === 'mantem') void c.mantem(); else if (a === 'fecha') { c.fecha(); conta.recado = ''; this.pinta(); }
+    const c = this.cofre; if (a === 'guarda') void c.guarda(); else if (a === 'vincula') void c.guarda(true); else if (a === 'lista') void c.mostraLista(); else if (a === 've') void c.ve(v); else if (a === 'copias') void c.mostraCopias(); else if (a === 'copia') c.usaCopia(v); else if (a === 'foto') c.usaFoto(+v); else if (a === 'sozinho') { sinc.alterna(); persistCfg(); this.pinta(); } else if (a === 'denovo') { conta.recado = ''; sinc.denovo(); this.pinta(); } else if (a === 'anterior') void c.usaAnterior(+v); else if (a === 'aceita') void c.aceita(); else if (a === 'mantem') void c.mantem(); else if (a === 'fecha') { c.fecha(); conta.recado = ''; this.pinta(); }
     else if (a === 'tira') { if (armada === 'tira' + v) void c.tira(v); else { this.armada = 'tira' + v; this.pinta(); } }
   }
   private daConta(a: string, armada: string, v: string) {
     const t = document.querySelector<HTMLInputElement>('.tela:not(.sai) .conta .codigo')?.value ?? '', s = this.save();
     if (a === 'secao') { this.lado = v === 'dados' ? 'dados' : 'jogo'; this.cofre.fecha(); conta.trocando = false; conta.recado = ''; this.pinta(); } else if (a === 'pede') void conta.pede(t); else if (a === 'repete') void conta.pede(conta.email); else if (a === 'confirma') void conta.confirma(t); else if (a === 'volta') conta.volta(); else if (a === 'assina') void conta.assina(t, s?.skin ?? {}); else if (a === 'troca') { conta.trocando = !conta.trocando; conta.recado = ''; this.pinta(); } else if (a === 'confere') void conta.confere(BANCADA ? undefined : s?.skin, true); else if (a === 'baixa') void conta.baixa();
-    else if (a === 'sai' || a === 'exclui') { if (armada === a) void (a === 'sai' ? conta.sai() : conta.exclui()); else { this.armada = a; this.pinta(); } }
+    else if (a === 'sai' || a === 'exclui') { if (armada === a) void (a === 'sai' ? conta.sai() : conta.exclui()); else { this.armada = a; conta.recado = a === 'sai' && sinc.falta ? 'Ainda falta subir progresso. Ele fica neste aparelho e sobe quando você entrar de novo.' : ''; this.pinta(); } }
   }
-  private daAba() { return telaConta(conta, this.armada, () => telaJogo(conta, this.cofre, this.armada, BANCADA), this.lado, !!this.cofre.vista); }
+  private daAba() { if (conta.passo !== 'dentro' && ['copias', 'compara'].includes(this.cofre.vista)) return `<div class="conta dentro rola">${telaJogo(conta, sinc, this.armada, BANCADA)}</div>`; return telaConta(conta, this.armada, () => telaJogo(conta, sinc, this.armada, BANCADA), this.lado, !!this.cofre.vista, this.cofre.fotos().length + this.cofre.copias().length > 0); }
   html() {
     const s = this.save(), e = s && economia(s); if ((!s || !e) && this.aba === 'conta') return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button></header></section><section class="pagina-a">${this.daAba()}</section></div>`; if (!s || !e) return `<div class="agenda"><section class="divisorias"><header><button data-a="home">Menu</button></header></section><section class="pagina-a"><p class="nada">${s ? 'Este caderno foi salvo por uma versão mais nova do jogo.<br>Atualize a página para vê-lo.' : 'O caderno ainda está em branco.<br>Corra uma vez e ele ganha dono.'}</p></section></div>`;
     const n = nivelDe(e.xp), corpo = this.aba === 'ficha' ? this.ficha(s) : this.aba === 'diario' ? diario(s, this.secao) : this.aba === 'corridas' ? `${this.recado ? `<p class="recado-c">${this.recado}</p>` : ''}${this.filtro === 'duelos' ? duelos(this.co.recebidas, this.co.estante, m => this.nome(m.skin), this.armada) : lista(this.co.estante, this.filtro, this.armada, m => this.co.situacao(m), this.cheio)}` : this.aba === 'conta' ? this.daAba() : this.aba === 'extrato' ? this.extrato(e) : this.titulos(n.nivel);

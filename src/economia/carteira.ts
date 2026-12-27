@@ -5,7 +5,7 @@ import type { Dia } from '../desafios/datas';
 export type Tipo = 'ganho' | 'compra' | 'reembolso' | 'especial' | 'compensacao'; // hoje o jogo só usa ganho e compensacao; os outros esperam a loja
 export type Origem = 'corrida' | 'fase' | 'estrela' | 'caderno' | 'proeza' | 'figurinha' | 'diario' | 'semanal' | 'dia' | 'evento' | 'antes' | 'loja' | 'presente';
 export type Status = 'feita' | 'devolvida';
-export interface Transacao { readonly id: string; readonly tipo: Tipo; readonly origem: Origem; readonly grafite: number; readonly xp: number; readonly quando: number; readonly ref: string; status: Status } // compras têm grafite negativo
+export interface Transacao { readonly id: string; readonly tipo: Tipo; readonly origem: Origem; readonly grafite: number; readonly xp: number; readonly quando: number; readonly ref: string; status: Status; readonly chave?: string } // compras têm grafite negativo. chave: o que foi pago ou comprado; com o número do jogo salvo na frente, é única no mundo (operacoes.ts)
 export interface LinhaDoAcerto { nome: string; n: number; grafite: number; xp: number }
 export interface Economia {
   readonly versao: 1; readonly saldo: number; readonly ganho: number; readonly gasto: number; readonly xp: number; readonly seq: number; // seq: número da última transação
@@ -44,14 +44,14 @@ function escreve(e: Aberta, t: Omit<Transacao, 'id' | 'status'>): Transacao {
 // Paga uma recompensa. null: já tinha sido paga, ou o pedido não faz sentido. Com várias chaves, basta uma já paga para recusar tudo
 export function credita(e0: Economia, p: Pedido): Transacao | null {
   const e = abre(e0), xp = p.xp ?? 0; if (!p.chaves.length || !inteiro(p.grafite) || !inteiro(xp) || p.grafite > TETO || !(p.grafite + xp)) return null; if (new Set(p.chaves).size !== p.chaves.length || p.chaves.some(k => pago(e, k))) return null;
-  for (const k of p.chaves) anota(e, k); e.ganho += p.grafite; e.saldo = e.ganho - e.gasto; e.xp += xp; return escreve(e, { tipo: p.tipo ?? 'ganho', origem: p.origem, grafite: p.grafite, xp, quando: p.quando, ref: p.ref });
+  for (const k of p.chaves) anota(e, k); e.ganho += p.grafite; e.saldo = e.ganho - e.gasto; e.xp += xp; return escreve(e, { tipo: p.tipo ?? 'ganho', origem: p.origem, grafite: p.grafite, xp, quando: p.quando, ref: p.ref, chave: p.chaves[0] });
 }
 // Prontos para a loja da etapa 21. Nenhuma tela chama estas duas hoje. Gastar nunca toca no XP
 export function compra(e0: Economia, item: string, preco: number, quando: number): Transacao | null {
-  const e = abre(e0), k = `item/${item}`; if (!item || !inteiro(preco) || !preco || preco > e.saldo || pago(e, k)) return null; anota(e, k); e.gasto += preco; e.saldo = e.ganho - e.gasto; return escreve(e, { tipo: 'compra', origem: 'loja', grafite: -preco, xp: 0, quando, ref: item });
+  const e = abre(e0), k = `item/${item}`; if (!item || !inteiro(preco) || !preco || preco > e.saldo || pago(e, k)) return null; anota(e, k); e.gasto += preco; e.saldo = e.ganho - e.gasto; return escreve(e, { tipo: 'compra', origem: 'loja', grafite: -preco, xp: 0, quando, ref: item, chave: k });
 }
 export function reembolsa(e0: Economia, id: string, quando: number): Transacao | null {
-  const e = abre(e0), t = e.historico.find(q => q.id === id); if (!t || t.tipo !== 'compra' || t.status !== 'feita') return null; t.status = 'devolvida'; delete (e.pagos as Record<string, 1>)[`item/${t.ref}`]; e.gasto += t.grafite; e.saldo = e.ganho - e.gasto; return escreve(e, { tipo: 'reembolso', origem: 'loja', grafite: -t.grafite, xp: 0, quando, ref: t.ref });
+  const e = abre(e0), t = e.historico.find(q => q.id === id); if (!t || t.tipo !== 'compra' || t.status !== 'feita') return null; t.status = 'devolvida'; delete (e.pagos as Record<string, 1>)[`item/${t.ref}`]; e.gasto += t.grafite; e.saldo = e.ganho - e.gasto; return escreve(e, { tipo: 'reembolso', origem: 'loja', grafite: -t.grafite, xp: 0, quando, ref: t.ref, chave: `reembolso/${id}` });
 }
 
 // ——— Contagens que acompanham os ganhos ———
@@ -63,7 +63,7 @@ export function somaDoDia(e0: Economia, metros: number, tempo: number, partidas 
 export function normaliza(v: unknown): Economia {
   const o = (x: unknown) => x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {}, n = (x: unknown) => inteiro(x) ? x : 0, q = o(v), e = abre(nova()), txt = (x: unknown) => Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : [];
   e.ganho = n(q.ganho); e.gasto = Math.min(e.ganho, n(q.gasto)); e.saldo = e.ganho - e.gasto; e.xp = n(q.xp); e.seq = n(q.seq); e.marca = n(q.marca);
-  e.historico = (Array.isArray(q.historico) ? q.historico : []).map(o).filter(t => typeof t.id === 'string' && Number.isSafeInteger(t.grafite) && inteiro(t.xp)).slice(-HISTORICO).map(t => ({ id: t.id as string, tipo: t.tipo as Tipo, origem: t.origem as Origem, grafite: t.grafite as number, xp: t.xp as number, quando: n(t.quando), ref: String(t.ref ?? ''), status: t.status === 'devolvida' ? 'devolvida' : 'feita' }));
+  e.historico = (Array.isArray(q.historico) ? q.historico : []).map(o).filter(t => typeof t.id === 'string' && Number.isSafeInteger(t.grafite) && inteiro(t.xp)).slice(-HISTORICO).map(t => ({ id: t.id as string, tipo: t.tipo as Tipo, origem: t.origem as Origem, grafite: t.grafite as number, xp: t.xp as number, quando: n(t.quando), ref: String(t.ref ?? ''), ...(typeof t.chave === 'string' ? { chave: t.chave } : {}), status: t.status === 'devolvida' ? 'devolvida' : 'feita' }));
   const A: Record<string, [number, number]> = {}; for (const [k, x] of Object.entries(o(q.antigas))) if (Array.isArray(x) && inteiro(x[0]) && Number.isSafeInteger(x[1])) A[k] = [x[0], x[1]]; e.antigas = A;
   const P: Record<string, 1> = {}; for (const [k, x] of Object.entries(o(q.pagos))) if (x === 1 && k !== '__proto__') P[k] = 1; e.pagos = P;
   const D: Record<string, Record<string, number>> = {}; for (const [m, x] of Object.entries(o(q.dias))) if (/^\d{4}-\d{2}$/.test(m)) for (const [d, b] of Object.entries(o(x))) if (/^\d{1,2}$/.test(d) && n(b)) (D[m] ??= {})[d] = n(b) & 15; e.dias = D;

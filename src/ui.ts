@@ -1,13 +1,13 @@
 import { COLECOES, PRESETS, choosePreset } from './skin-presets';
 import { ACESSORIOS, CORES, TRACOS, PADRAO, type Skin } from './skins';
-import { active, calmo, cfg, choose, create, erase, gravacao, persist, persistCfg, slots, type Save } from './save';
+import { active, calmo, cfg, choose, create, erase, gravacao, persist, persistCfg, resgate, slots, type Save } from './save';
 import { pontos, relogio } from './medidas';
 import { BANCADA, agora, lojaPedida } from './relogio';
 import { LOGO, logotipo } from './traco';
 import { ABERTAS, MUNDOS, faseAberta, mundoAberto, mundoAtual, mundoDe, proxima, saldo } from './conteudo';
 import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
-import { POR_FOLHA, bobina, cadeado, capa, estrelas, figuraAbre, mapa, mapaSegue, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
+import { POR_FOLHA, bobina, cadeado, capa, estrelas, figuraAbre, mapa, mapaSegue, nuvem, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
 import { FAIXAS } from './infinito/faixas';
 import { ATUAL, type Edicao } from './infinito/edicoes';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
@@ -60,6 +60,7 @@ export class UI {
   private aba = 0; private pecas = false; private back: Screen = 'home'; private res: Resultado | null = null; private tutMsg = false; private tela: HTMLElement | null = null; private conta = 0; private sel = ''; private mundo = MUNDOS[0].id; private folha = 0; private prateleira = 0; private espera = ''; private falhou = '';
 
   constructor(private el: HTMLElement, private hk: Hooks) {
+    conta.marcou = () => this.poeNuvem(); conta.trouxe = () => { this.hk.abriu(); if (this.screen === 'home') this.show('home'); }; // o jogo salvo foi trocado por um mais novo
     el.addEventListener('submit', e => { e.preventDefault(); }); // Enter num campo aciona o botão principal, sem sair da página
     el.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-a]'); if (!b || b.closest('.sai')) return; // folha virando não recebe toque
@@ -102,7 +103,7 @@ export class UI {
   // Meu Caderno também só baixa quando alguém abre
   private meu: MeuCaderno | null = null; private semMeu = false;
   async abrePerfil() {
-    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas, () => this.hk.abriu()); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
+    const onde = this.screen; if (!this.meu) { try { const m = await import('./meu-caderno'); this.meu ??= new m.MeuCaderno(active, nomeDe, () => { if (this.screen === 'perfil') this.render(); }, this.hk.historia, this.hk.corridas); } catch { this.semMeu = true; if (this.screen === onde && onde === 'home') this.render(); return; } if (this.screen !== onde) return; }
     this.semMeu = false; this.meu.entra(); if (onde === 'end' || onde === 'fimsf' || onde === 'fimdia') this.hk.quit('perfil'); else this.show('perfil');
   }
   // Papelaria e Coleção. Vem junto com os desenhos dos itens; sem rede, o menu avisa
@@ -246,13 +247,16 @@ export class UI {
         <button class="linha" data-a="semfim">Sem Última Página<small>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDe(s, temporadaEm(agora()).id))}</small></button>
         <div class="meia igual"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button></div>
         <div class="meia tres"><button class="linha" data-a="album" aria-label="Álbum, ${al.obtidas} de ${al.total}">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}${this.semAlbum ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
-      </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : ''}</p>`;
+      </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : resgate === 'perdido' ? ' · <b>um jogo salvo não abriu; o original ficou guardado</b>' : resgate ? ' · <b>um jogo salvo foi recuperado da cópia</b>' : ''}</p>`;
   }
 
   // Crachá no pé da página: nível, título e Grafite. Abre o Meu Caderno
   private etiqueta(s: Save | null) {
-    const q = saldoDe(s); if (!s && conta.ficha) return `<button class="etiqueta" data-a="perfil"><span class="diz"><b>${seguro(conta.ficha.apelido)}</b><small>sua conta</small></span></button>`; if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno${porVer(s) ? '<i class="ponto" role="img" aria-label="cenas novas no Diário"></i>' : ''}</b><small>${this.semMeu ? 'sem conexão, tente de novo' : porVer(s) ? 'há cenas no Diário' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
+    const q = saldoDe(s); if (!s && conta.ficha) return `<button class="etiqueta" data-a="perfil"><span class="diz"><b>${seguro(conta.ficha.apelido)}</b><small>sua conta</small></span></button>`; if (!s || !q) return ''; return `<button class="etiqueta" data-a="perfil" aria-label="Meu Caderno. Nível ${q.nivel}, ${q.titulo}, ${pontos(q.grafite)} de Grafite"><span class="nota-n">${q.nivel}</span><span class="diz"><b>Meu Caderno${porVer(s) ? '<i class="ponto" role="img" aria-label="cenas novas no Diário"></i>' : ''}</b><small>${this.nuvenzinha()}${this.semMeu ? 'sem conexão, tente de novo' : porVer(s) ? 'há cenas no Diário' : q.titulo}</small></span><span class="bolsa">${pedra()}<b>${pontos(q.grafite)}</b></span></button>`;
   }
+  // Uma nuvem pequena no Meu Caderno, só quando há algo a saber. Tudo em dia: não aparece
+  private nuvenzinha() { const n = conta.passo === 'vencida' && active()?.nuvem ? 'vencida' : conta.passo === 'dentro' ? conta.sinal : ''; return n ? nuvem(n, { pendente: 'falta subir para a nuvem', offline: 'sem internet, progresso protegido no aparelho', conflito: 'dois jogos diferentes: escolha na Conta', erro: 'não consegui subir para a nuvem', vencida: 'entre de novo na conta' }[n]) : ''; }
+  private poeNuvem() { const e = this.screen === 'home' && this.tela?.querySelector('.etiqueta small'); if (!e) return; e.querySelector('.nuvem')?.remove(); e.insertAdjacentHTML('afterbegin', this.nuvenzinha()); }
   // Acerto de contas: de onde veio cada recompensa por progresso anterior à economia
   private acertoPanel() {
     const a = active()?.economia?.acerto, q = saldoDe(active()); if (!a || !q) return ''; const g = a.linhas.reduce((x, l) => x + l.grafite, 0), xp = a.linhas.reduce((x, l) => x + l.xp, 0);

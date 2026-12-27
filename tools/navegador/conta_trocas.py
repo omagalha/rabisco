@@ -1,0 +1,14 @@
+# Sincronização automática, dois jogos, sair com progresso por subir, outra conta no mesmo aparelho e sessão vencida
+from conta_apoio import *
+with sync_playwright() as pw:
+    b=pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+    p=nova(b,dados(velho(7),velho(3),None)); entrar(p,ANA,'Ana_'+S); toca(p,'guarda'); toca(p,'vincula'); j=ativo(p)['nuvem']['jogo']; casa(p); espia(p,1)
+    # Dois jogos na mesma conta
+    ev(p,"()=>{const d=JSON.parse(localStorage['rabisco.saves']);d.active=1;localStorage['rabisco.saves']=JSON.stringify(d)}"); p.reload(); sobe(p); fecha(p); nuvem(p); espera2(); toca(p,'guarda'); toca(p,'vincula'); j2=ativo(p)['nuvem']['jogo']; casa(p); r1,r2=rev(j),rev(j2); ev(p,"()=>{const d=JSON.parse(localStorage['rabisco.saves']);for(const s of d.slots.slice(0,2)){s.runs++;s.economia.xp+=3}localStorage['rabisco.saves']=JSON.stringify(d)}"); p.reload(); sobe(p); fecha(p); ok('dois jogos pendentes: os dois sobem, cada um no seu',ate_p(p,lambda:rev(j)==r1+1 and rev(j2)==r2+1,30),(rev(j),r1,rev(j2),r2))
+    # Sair com pendência, outra conta no mesmo aparelho
+    nuvem(p); casa(p); r2=rev(j2); p.context.set_offline(True); corrida(p,1500); espia(p,3); nuvem(p); p.click('[data-a="perfil-conta-secao:dados"]'); p.click(bt('sai')); ok('sair com progresso por subir: avisa','Ainda falta subir' in texto(p),texto(p)); p.click(bt('sai')); p.wait_for_selector(bt('pede'),timeout=9000); p.context.set_offline(False); fila=ev(p,"localStorage['rabisco.nuvem.fila']"); entra(p,BETO,'Beto_'+S); casa(p); espia(p,5); corrida(p,1500); espia(p,6); q=sql(f"select count(*) from jogos where dono={CONTA_N(BETO)}"); ok('outra conta: o progresso de Ana não vai para Beto',q=='0' and rev(j2)==r2 and not grava(p)[-1:]==['x'],(q,rev(j2),r2)); ok('a fila de Ana continua, com o nome dela',json.loads(ev(p,"localStorage['rabisco.nuvem.fila']"))[0]['jogo']==j2)
+    meu(p); aba(p); p.click(bt('sai')); p.click(bt('sai')); p.wait_for_selector(bt('pede')); entra(p,ANA); casa(p); ok('Ana voltou: o que faltava subiu',ate_p(p,lambda:rev(j2)==r2+1) and la(j2)==limpo(ativo(p)),(rev(j2),r2))
+    # Sessão vencida
+    espia(p,3); sql(f"delete from auth.sessions where user_id={CONTA_N(ANA)}"); ev(p,"()=>{const s=JSON.parse(localStorage['rabisco.sessao']);s.expires_at=1;s.access_token='x.y.z';localStorage['rabisco.sessao']=JSON.stringify(s)}"); r2=rev(j2); corrida(p,1500); ok('sessão vencida: avisa no menu, sem tela por cima',ate_p(p,lambda:sinal(p)=='vencida',20) and rev(j2)==r2,sinal(p)); foto(p).save('sozinho_vencida.png'); n=len(p.pedidos); espia(p,8); ok('e não fica insistindo',len(p.pedidos)==n); meu(p); p.click('[data-a="perfil-aba:conta"]'); p.wait_for_selector(bt('pede')); entra(p,ANA); casa(p); ok('entrou de novo: subiu',ate_p(p,lambda:rev(j2)==r2+1),(rev(j2),r2))
+    ok('nenhum erro na página',not erros(p),erros(p)); b.close()
+raise SystemExit(0 if all(R) else 1)

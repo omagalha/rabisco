@@ -3,16 +3,17 @@ import type { Aparencia, Ficha } from './regras';
 import type { Linha } from './jogo';
 // A conversa com o Supabase, e o único arquivo que o conhece. Só baixa quando alguém abre a conta. Todo pedido desiste depois de um tempo: internet ruim não prende a tela.
 export const SESSAO = 'rabisco.sessao'; const ESPERA = 12000;
-const comPrazo: typeof fetch = (u, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA); o?.signal?.addEventListener('abort', () => c.abort()); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); };
+export const saida = { indo: false }; // a página está sendo fechada: pede ao navegador que termine o envio mesmo assim (só cabe até 64 KB)
+const comPrazo: typeof fetch = (u, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ESPERA); o?.signal?.addEventListener('abort', () => c.abort()); return fetch(u, { ...o, signal: c.signal, ...(saida.indo && typeof o?.body === 'string' && o.body.length < 6e4 ? { keepalive: true } : {}) }).finally(() => clearTimeout(t)); };
 const CAMPOS = 'id,codigo,apelido,criado_em';
 interface DaFicha { id: string; codigo: string; apelido: string; criado_em: string }
 // PostgREST devolve o status à parte do erro: aqui eles andam juntos
 const falha = (error: { message: string; code: string }, status: number) => Object.assign(new Error(error.message), { code: error.code, status });
 export class Nuvem {
-  private c: SupabaseClient; private viva = true; // encerrada: uma resposta atrasada não pode regravar a sessão de quem já saiu
+  private c: SupabaseClient; private viva = true; // encerrada: uma resposta atrasada não pode regravar a sessão de quem já saiu, nem um envio atrasado usar a sessão de quem entrou depois
   constructor(url: string, chave: string) {
     // Sem renovação por relógio: a sessão só é renovada quando a conta é usada, nunca no meio de uma corrida. E links com # são dos desafios, não da conta
-    this.c = createClient(url, chave, { auth: { storageKey: SESSAO, storage: { getItem: k => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k, v) => { if (this.viva) try { localStorage.setItem(k, v); } catch { /* sem armazenamento: a sessão acaba ao fechar */ } }, removeItem: k => { try { if (this.viva) localStorage.removeItem(k); } catch { /* idem */ } } }, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' }, global: { fetch: comPrazo } });
+    this.c = createClient(url, chave, { auth: { storageKey: SESSAO, storage: { getItem: k => { try { return this.viva ? localStorage.getItem(k) : null; } catch { return null; } }, setItem: (k, v) => { if (this.viva) try { localStorage.setItem(k, v); } catch { /* sem armazenamento: a sessão acaba ao fechar */ } }, removeItem: k => { try { if (this.viva) localStorage.removeItem(k); } catch { /* idem */ } } }, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' }, global: { fetch: comPrazo } });
   }
   encerra() { this.viva = false; }
   async pede(email: string) { const { error } = await this.c.auth.signInWithOtp({ email }); if (error) throw error; }
@@ -24,10 +25,10 @@ export class Nuvem {
   async muda(id: string, q: { apelido?: string; aparencia?: Aparencia }) { const { error, status } = await this.c.from('jogadores').update(q).eq('id', id); if (error) throw falha(error, status); }
   // Jogos salvos. A lista vem sem o conteúdo, que só baixa quando alguém vai comparar
   async jogos(): Promise<Linha[]> { const { data, error, status } = await this.c.from('jogos').select('id,vaga,rev,marca,guardado_em,resumo').order('vaga'); if (error) throw falha(error, status); return data.map(j => ({ id: j.id, vaga: j.vaga, rev: j.rev, marca: j.marca, quando: Date.parse(j.guardado_em), fases: +j.resumo?.fases || 0, estrelas: +j.resumo?.estrelas || 0, xp: +j.resumo?.xp || 0 })); }
-  async jogo(id: string, rev = 0): Promise<{ texto: string; rev: number; quando: number } | null> { const { data, error, status } = rev ? await this.c.from('jogos_copias').select('dados,rev,guardado_em').eq('jogo', id).eq('rev', rev).maybeSingle() : await this.c.from('jogos').select('dados,rev,guardado_em').eq('id', id).maybeSingle(); if (error) throw falha(error, status); return data && { texto: data.dados, rev: data.rev, quando: Date.parse(data.guardado_em) }; }
+  async jogo(id: string, rev = 0): Promise<{ texto: string; rev: number; marca: string; quando: number } | null> { const { data, error, status } = rev ? await this.c.from('jogos_copias').select('dados,rev,marca,guardado_em').eq('jogo', id).eq('rev', rev).maybeSingle() : await this.c.from('jogos').select('dados,rev,marca,guardado_em').eq('id', id).maybeSingle(); if (error) throw falha(error, status); return data && { texto: data.dados, rev: data.rev, marca: data.marca, quando: Date.parse(data.guardado_em) }; }
   async anteriores(id: string): Promise<{ rev: number; quando: number }[]> { const { data, error, status } = await this.c.from('jogos_copias').select('rev,guardado_em').eq('jogo', id).order('rev', { ascending: false }); if (error) throw falha(error, status); return data.map(c => ({ rev: c.rev, quando: Date.parse(c.guardado_em) })); }
-  async guarda(jogo: string, base: number, texto: string, marca: string, vaga: number): Promise<{ rev: number; quando: number }> { const { data, error, status } = await this.c.rpc('guardar_jogo', { p_jogo: jogo, p_base: base, p_dados: texto, p_marca: marca, p_vaga: vaga }); if (error) throw falha(error, status); return { rev: data.rev, quando: Date.parse(data.guardado_em) }; }
-  async tira(jogo: string, base: number) { const { error, status } = await this.c.rpc('tirar_jogo', { p_jogo: jogo, p_base: base }); if (error) throw falha(error, status); }
+  async guarda(jogo: string, base: number, texto: string, marca: string, vaga: number, dono: string, troca: boolean): Promise<{ rev: number; quando: number }> { const { data, error, status } = await this.c.rpc('guardar_jogo', { p_jogo: jogo, p_base: base, p_dados: texto, p_marca: marca, p_vaga: vaga, p_dono: dono, p_troca: troca }); if (error) throw falha(error, status); return { rev: data.rev, quando: Date.parse(data.guardado_em) }; }
+  async tira(jogo: string, base: number, dono: string) { const { error, status } = await this.c.rpc('tirar_jogo', { p_jogo: jogo, p_base: base, p_dono: dono }); if (error) throw falha(error, status); }
   async exporta(): Promise<unknown> { const { data, error, status } = await this.c.rpc('exportar_meus_dados'); if (error) throw falha(error, status); return data; }
   async exclui(codigo: string) { const { error, status } = await this.c.rpc('excluir_minha_conta', { confirma: codigo }); if (error) throw falha(error, status); }
   async sai() { try { await this.c.auth.signOut({ scope: 'local' }); } catch { /* sem rede: sai deste aparelho mesmo assim */ } }
