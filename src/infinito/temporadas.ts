@@ -3,10 +3,12 @@ import type { Meta } from '../replay/formato';
 import { edicaoDe, type Edicao } from './edicoes';
 import { novoSemFim, type Marca_, type SemFim } from './registro';
 // Marcas do modo sem fim, separadas por temporada. O recorde clássico (edição 1) continua onde sempre esteve, em save.semFim, e não muda mais: repetir uma pista clássica só soma partidas e metros.
-// Uma temporada é um período com um gerador fixo. Hoje só existe uma, aberta. Quando houver ranking, basta acrescentar linhas com datas: cada uma começa a própria tabela, e nada do que veio antes é apagado.
+// Uma temporada é um período com um gerador fixo. A edição 2 virou história na v0.28.3; a de hoje é a 3. Quando houver ranking, basta acrescentar linhas com datas: cada uma começa a própria tabela, e nada do que veio antes é apagado.
 export interface Temporada { id: string; nome: string; edicao: Edicao; de?: number; ate?: number } // de e ate em milissegundos (UTC); sem ate = aberta
 export const CLASSICA: Temporada = { id: 'classica', nome: 'Clássico', edicao: 1, ate: 0 };
-export const TEMPORADAS: readonly Temporada[] = [{ id: 'livre-2', nome: 'Sem Última Página 2.0', edicao: 2 }];
+export const TEMPORADAS: readonly Temporada[] = [{ id: 'livre-2', nome: 'Sem Última Página 2.0', edicao: 2 }, { id: 'livre-3', nome: 'Papel que rasga', edicao: 3 }]; // a última aberta é a de agora
+// As marcas de uma edição, seja ela clássica, encerrada ou a de hoje
+export const marcasDaEdicao = (s: Save | null, e: Edicao): SemFim | null => e === 1 ? s?.semFim ?? null : marcasDe(s, TEMPORADAS.find(t => t.edicao === e)?.id ?? '');
 export const temporadaEm = (t: number, L: readonly Temporada[] = TEMPORADAS): Temporada => { const v = L.filter(q => t >= (q.de ?? 0) && t < (q.ate ?? Infinity)); return v[v.length - 1] ?? L[L.length - 1]; };
 // Prova de um recorde: o que um servidor vai precisar para refazer a corrida e aceitar a marca. A gravação completa fica na estante, protegida, com o mesmo id
 export interface Prova { valor: number; pista: string; fisica: number; quando: number; corrida: string }

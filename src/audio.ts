@@ -166,6 +166,9 @@ export const sfx = {
   comprime: () => { varia(['mola_comprime']); },
   mola: () => { if (varia(SOLTA, 1, .98 + Math.random() * .04)) return; if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), v = ac.createOscillator(), p = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(620, t + .34); v.frequency.value = 27; p.gain.setValueAtTime(70, t); p.gain.linearRampToValueAtTime(8, t + .4); v.connect(p).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g).connect(bus); o.start(t); v.start(t); o.stop(t + .5); v.stop(t + .5); o.onended = () => g.disconnect(); },
   dobra: () => { if (varia(DOBRA)) return; chiado(700, 3400, .2, .3); grave(120, 240, .18, .2); },
+  // Papel rasgado, regra 2. Provisórios por código: o estalo das fibras antes de ceder, e a folha inteira indo embora
+  estala: (f: number) => { for (let i = 0, n = f > .8 ? 5 : 2; i < n; i++) chiado(3600 - 1400 * Math.random(), 1500, .03, .2 * f, i * (.02 + .03 * Math.random())); },
+  rompe: () => { chiado(4200, 500, .42, .42); chiado(1900, 260, .6, .3, .06); grave(130, 44, .4, .34); for (let i = 0; i < 6; i++) chiado(3200 - 300 * i, 900, .05, .16, .1 + i * .07); },
   rasga: () => { chiado(2600 + 1800 * Math.random(), 900 + 600 * Math.random(), .09, .16); },
   regua: (dura: number) => { if (varia(['regua_desliza'], 1, Math.max(.8, Math.min(1.1, .32 / dura)))) return; chiado(1500, 700, .07, .16); grave(240, 170, .05, .1); },
   // Salto entre Paredes: dois toques alternados, que sobem um pouco de tom a cada apoio. Sem o arquivo, cada um tem o som por código de antes

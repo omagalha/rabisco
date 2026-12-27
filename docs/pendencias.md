@@ -9,8 +9,10 @@ Atualizado em 27/12/2026, com a v0.27.1 em produção. Nada daqui começa sem au
 ## Prioridade 2: decisões do Thales
 - **Contas (v0.28.0, em prévia):** e-mail e entrada já funcionam no iPhone; **mudar no painel a validade do código para 600 segundos**: medido em 27/12, ele vale 1 hora (Authentication → Sign In / Providers → Email → Email OTP Expiration).
 - **Nuvem (v0.28.2, em prévia):** testar no iPhone, com e sem internet e com dois aparelhos.
+- **Papel rasgado fatal (v0.28.3, em prévia):** jogar 5-1, 5-5 e 7-4 e dizer se a dificuldade ficou boa. Na simulação, o casual conclui de 13 a 20 pontos a menos nessas três ([tabela](etapa-28-3-papel-rasgado.md)).
+- **Sem Última Página, edição 3:** a regra nova abriu uma tabela de recordes nova; os da 2.0 ficam guardados. Aprovar junto com a v0.28.3.
 - **Antes de abrir contas ao público:** Turnstile, `rabisco-prod`, política de privacidade e o resto do checklist em `docs/producao.md`.
-- **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 3 das pistas.
+- **Sem Última Página 2.0: manter ou aliviar?** Na simulação, descida, grampo e dobra não têm beirada para se segurar, e pesam mais para o jogador intermediário: distância mediana de 8.999 m no clássico para 4.696 m no 2.0 (60 corridas por perfil). Ninguém fica diante de passagem impossível. Mudar exige a edição 4 das pistas.
 - **Chapéu do Natal** (`chifres-rena`): o item depende do evento de Natal, que está desligado. Hoje ninguém consegue ganhá-lo. Ligar o Natal em 2027 ou dar outro caminho?
 - **21 sons ainda são feitos por código**, à espera de arquivo: 7 da Supercorrida, 6 dos Cadernos 4 e 5 e 8 da história. A lista está no alto de `src/audio.ts`.
 

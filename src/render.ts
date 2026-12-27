@@ -232,7 +232,7 @@ export class Renderer {
     for (const q of lv.bilhetes) if (q.x < b && q.x > a - 420) this.bilhete(q, t, gm.estiloDe(folha)); for (const q of lv.marcas) if (q.x < b + 60 && q.x > a - 260) this.marca(q, t, top);
     const medo = this.tremor && !this.calmo && gm.era.on ? Math.max(0, gm.era.danger - .35) * 1.3 : 0, treme = (n: number) => medo ? Math.sin(this.time * 58 + n * 2.1) * medo : 0; // com a borracha perto, o que ficou para trás treme de leve
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
-    if (lv.papel) for (const f of lv.floors) if (f.papel && f.x1 > a - 200 && f.x0 < b) this.papelRasgado(f, t, bot, gm);
+    if (lv.papel) for (const f of lv.floors) if (f.papel && f.x1 > a - 200 && f.x0 < b) if (lv.regra! >= 2) this.papelNovo(f, t, bot, gm); else this.papelRasgado(f, t, bot, gm);
     for (const f of lv.floors) if (f.desce && f.x1 > a - 20 && f.x0 < b + 20) lab2.rampa(g, f, t, bot);
     g.fillStyle = t.fill; for (const f of lv.floors) if (!f.papel && !f.desce && f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
@@ -240,7 +240,7 @@ export class Renderer {
     g.strokeStyle = t.ink; g.lineWidth = 4.5; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 5 && c.y < bot) this.risco(c, c.line);
     if (lv.corrida) { for (const o of lv.obs) if (o.pista && o.x1 > a - 200 && o.x0 - o.pista < b + 200) { corrida.pista(g, o, t, gm, this.time, a, b, this.nivel > 1 || this.calmo); if (o.x1 < b + 900) corrida.destino(g, o, -(lv.floors.find(f => f.x0 === o.x1)?.y ?? o.y), t, this.time, this.calmo); } corrida.marcas(g, gm, t, a, b); g.strokeStyle = t.ink; }
     for (const o of lv.obs) if (o.x1 > a - 200 && o.x0 < b + (o.tipo === 'lapis-rolante' ? 900 : 200)) {
-      const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, q = cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
+      const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, junto = gm.p.cedeu && lv.regra! >= 2 && gm.p.floor.x0 <= o.x0 && gm.p.floor.x1 >= o.x1 && Math.abs((o.x0 + o.x1) / 2 - gm.p.trincaX) < 130, q = junto ? 450 * gm.rompeu ** 2 : cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
       if (z || q) g.translate(z, q); this.obstacle(o, t, top, gm); if (z || q) g.translate(-z, -q);
     }
     if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(gm, lv, t, top, bot);
@@ -326,6 +326,30 @@ export class Renderer {
   private paths(o: Obs, make: (ink: Path2D, accent: Path2D) => void) { let p = this.obsPath.get(o); if (!p) { p = [new Path2D(), new Path2D()]; make(p[0], p[1]); this.obsPath.set(o, p); } return p; }
   // ——— Mecânicas ambientais ———
   // Folha fina sobre o vazio. O que o rasgo já alcançou cai em pedaços; a posição de cada um sai só da distância, sem guardar nada
+  private papelNovo(f: Floor, t: Theme, bot: number, gm: Game) {
+    const g = this.g, p = gm.p, i = gm.level.floors.indexOf(f), y = -f.y, r = p.rasgoFi === i ? Math.min(f.x1, p.rasgo) : p.rasgoFi > i ? f.x1 : f.x0, C = 26, calmo = this.calmo, px = gm.v.x, nele = p.fi === i && !p.cedeu, foi = p.cedeu && p.fi === i, B = gm.base;
+    this.pit({ x0: f.x0, x1: f.x1, y: f.y } as Obs, t, bot); g.lineJoin = 'round';
+    const T = foi ? gm.rompeu : 0, R = foi ? 46 + 120 * Math.min(1, T * 7) : 0, hx0 = foi ? Math.max(r, p.trincaX - R * .8) : 0, hx1 = foi ? Math.min(f.x1, p.trincaX + R) : 0, chao = p.st !== 'air' && p.st !== 'vault'; // o buraco que se abre em volta dele
+    // Quanto a folha afunda aqui: de leve debaixo dos pés, mais quando já trincou. Só desenho: os pés continuam no lugar
+    const cede = (x: number) => nele && chao ? (p.trinca > 0 ? 7 : 3.2) * Math.exp(-(((x - px) / 74) ** 2)) : 0, treme = r > f.x0 && !calmo && !foi ? 1.6 * Math.sin(this.time * 70) : 0;
+    const folha = (a: number, b: number, rasgoA: boolean, rasgoB: boolean) => { if (b - a < 6) return;
+      g.strokeStyle = t.ink; g.fillStyle = t.fill; g.lineWidth = 2.6; g.beginPath(); g.moveTo(a, y + cede(a)); if (rasgoA) for (let k = 0; k < 4; k++) g.lineTo(a + (k & 1 ? 8 : -4) + treme, y + 5 + k * 4);
+      for (let x = Math.ceil(a / 17) * 17; x < b; x += 17) g.lineTo(x, y + 15 + 9 * hash((x + B) * .31) + cede(x)); g.lineTo(b, y + 15); if (rasgoB) for (let k = 3; k >= 0; k--) g.lineTo(b + (k & 1 ? 5 : -7), y + 2 + k * 4); g.lineTo(b, y); for (let x = Math.floor(b / 40) * 40; x > a; x -= 40) if (x < b) g.lineTo(x, y + cede(x)); g.closePath(); g.fill(); g.stroke();
+      g.lineWidth = 4.2; g.beginPath(); g.moveTo(a, y + cede(a)); for (let x = Math.ceil(a / 20) * 20; x < b; x += 20) g.lineTo(x, y + cede(x)); g.lineTo(b, y); g.stroke();
+      g.strokeStyle = t.accent; g.lineWidth = 2; g.setLineDash([9, 8]); g.beginPath(); g.moveTo(a + 4, y + 8); g.lineTo(b - 4, y + 8); g.stroke(); g.setLineDash([]); // picote: avisa de longe
+      g.strokeStyle = t.ink; g.lineWidth = 1.4; g.globalAlpha = .75; g.beginPath(); for (let x = Math.ceil(a / 31) * 31; x < b - 4; x += 31) { const h = hash((x + B) * .53), l = 7 + 13 * h, z = calmo ? 0 : 2.5 * Math.sin(this.time * (3 + 3 * h) + x), q = y + 17 + 7 * h; g.moveTo(x, q); g.quadraticCurveTo(x + 4 - 8 * h, q + l * .6, x + 7 - 14 * h + z, q + l); } g.stroke(); g.globalAlpha = 1; // fibras penduradas
+      // Rachaduras: curtas em toda a folha; crescem conforme ele chega perto e quando já passou por cima
+      g.lineWidth = 2; g.beginPath(); for (let x = Math.ceil(a / 58) * 58 + 12; x < b - 8; x += 58) { const h = hash((x + B) * 1.7), d = x - px, k = nele || foi ? d < 0 ? 1 : Math.max(0, 1 - d / 320) : 0, l = 9 + 9 * k, s = h > .5 ? 1 : -1; g.moveTo(x, y + 1 + cede(x)); g.lineTo(x + s * 4, y + l * .5); g.lineTo(x - s * 3 * h, y + l); if (k > .25) { g.moveTo(x + s * 4, y + l * .5); g.lineTo(x + s * (8 + 16 * k), y + l * .5 + 4 * h); g.moveTo(x, y + 2 + cede(x)); g.lineTo(x - s * 14 * k, y + 5 + 4 * h); } } g.stroke();
+    };
+    if (foi) { if (hx0 > r) folha(r, hx0, r > f.x0, true); folha(hx1, f.x1, true, false); } else folha(r, f.x1, r > f.x0, false);
+    if (p.trinca > 0 && nele) { const u = 1 - p.trinca / REGRAS.ambiente.papel.estala; g.strokeStyle = t.ink; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 7; k++) { const s = k & 1 ? 1 : -1, l = (26 + 17 * k) * (.35 + .65 * u); g.moveTo(px, y + 2); g.lineTo(px + s * l * .5, y + 4 + 5 * hash(k)); g.lineTo(px + s * l, y + 2 + 13 * hash(k + 9)); } g.stroke(); }
+    // Aviso na entrada: uma tira de fita com o rasgo desenhado, por baixo da folha, para nunca tapar um obstáculo
+    if (r <= f.x0 + 2 && f.x1 - f.x0 > 200) { g.save(); g.translate(f.x0 + 66, y + 58); g.rotate(-.045); g.fillStyle = t.paper; g.strokeStyle = t.accent; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-50, -17); g.lineTo(52, -15); g.lineTo(47, -5); g.lineTo(53, 4); g.lineTo(49, 16); g.lineTo(-52, 15); g.lineTo(-47, 5); g.lineTo(-53, -5); g.closePath(); g.fill(); g.stroke(); g.fillStyle = t.accent; g.font = "25px 'Caveat Brush'"; g.textAlign = 'center'; g.fillText('FRÁGIL', 0, 8); g.restore(); g.textAlign = 'left'; }
+    const pedaco = (h: number, c: number) => { g.beginPath(); g.moveTo(-c / 2, -8); g.lineTo(c / 2, -8 + 4 * h); g.lineTo(c / 2 - 5, 6 + 6 * h); g.lineTo(-2, 9); g.lineTo(-c / 2 + 3, 5); g.closePath(); g.fill(); g.stroke(); };
+    g.lineWidth = 2.4; g.strokeStyle = t.ink; g.fillStyle = t.fill;
+    if (r > f.x0) for (let x = Math.max(f.x0, Math.floor((r - 340) / C) * C); x < r - 4; x += C) { const u = (r - x) / 325, h = hash(x * .7); if (u > 1) continue; g.save(); g.globalAlpha = 1 - u * u; g.translate(x + C / 2 - 40 * u * h, y + 8 + 620 * u * u); g.rotate((h - .5) * 9 * u); pedaco(h, C); g.restore(); }
+    if (foi && T < 1.3) for (let k = 0, n = this.nivel > 1 ? 7 : 13; k < n; k++) { const h = hash(k * 7 + 3), q = hash(k * 3 + 1), x = p.trincaX + (k / (n - 1) - .42) * 190, at = Math.max(0, T - Math.abs(k / (n - 1) - .42) * .12), z = 24 + 34 * q; if (x < f.x0 || x > f.x1) continue; const cai = 450 * at * at * (.75 + .5 * h) - 46 * at; if (cai > 420) continue; g.save(); g.globalAlpha = Math.min(1, 1.5 - cai / 300); g.translate(x + (h - .5) * 150 * at, y + 8 + cai); g.rotate((q - .5) * 7 * at); pedaco(h, z); g.restore(); } // os pedaços da folha caem com ele
+  }
   private papelRasgado(f: Floor, t: Theme, bot: number, gm: Game) {
     const g = this.g, p = gm.p, i = gm.level.floors.indexOf(f), y = -f.y, r = p.rasgoFi === i ? Math.min(f.x1, p.rasgo) : p.rasgoFi > i ? f.x1 : f.x0, C = 26; this.pit({ x0: f.x0, x1: f.x1, y: f.y } as Obs, t, bot);
     g.strokeStyle = t.ink; g.lineWidth = 2.6; g.fillStyle = t.fill;

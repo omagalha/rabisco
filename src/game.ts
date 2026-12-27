@@ -46,8 +46,8 @@ export class Game {
   botT = { h: .18, b: .18, g: .09, w: .24 }; flow = new Flow(); sinceMax = 9; notas = [0, 0, 0, 0]; tatil: number[] | null = null; tempo = 0; espera: '' | 'up' | 'down' = ''; errors = 0; score = 0; shake = 0; scale = 1;
   cor = '#e0322c'; over: '' | 'caught' | 'fell' | 'win' = ''; motivo = ''; overT = 0;
   constructor(public demo: boolean, public hints: boolean, pista: Pista | string, private avisa?: (a: Ato) => void, private encerra?: (g: Game) => boolean) {
-    if (typeof pista === 'string') pista = { percurso: pista }; this.fonte = pista.fonte ?? null; if (this.fonte) { this.fonte.jogo = this; this.monta = new Montador(); this.level = this.monta.lv; this.level.end = Infinity; while (this.monta.x < FRENTE) this.fonte.alimenta(this.monta, 0); } else this.level = buildLevel(pista); this.era = new Eraser(pista.borracha ? { ...REGRAS.borracha, ...pista.borracha } : undefined); this.era.on = pista.borracha !== false;
-    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s), salto: m => this.supercorrida(m), grampo: m => this.grampo(m), tictac: (m, n) => this.tictac(m, n) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
+    if (typeof pista === 'string') pista = { percurso: pista }; this.fonte = pista.fonte ?? null; if (this.fonte) { this.fonte.jogo = this; this.monta = new Montador(); this.level = this.monta.lv; this.level.end = Infinity; while (this.monta.x < FRENTE) this.fonte.alimenta(this.monta, 0); } else this.level = buildLevel(pista); this.level.regra = pista.regra ?? 1; this.era = new Eraser(pista.borracha ? { ...REGRAS.borracha, ...pista.borracha } : undefined); this.era.on = pista.borracha !== false;
+    this.p = new Player(this.level, { clean: (o, q, m) => this.clean(o, q, m), error: (w, c) => this.error(w, c), late: () => this.pop('tarde demais', false, true), fim: () => this.caiu(), act: s => this.act(s), salto: m => this.supercorrida(m), grampo: m => this.grampo(m), tictac: (m, n) => this.tictac(m, n), papel: m => this.papel(m) }); this.p.ritmo = pista.velocidade ?? 1; this.v = Object.create(this.p) as Player; this.blend(1);
     this.era.onRub = f => this.rub(f); this.era.onFase = (n, a) => this.fase(n, a); this.era.onBote = () => this.escapou(); this.era.onArma = () => { if (!this.demo) this.voz.arma(); }; this.era.onPancada = f => this.pancada(f);
   }
   // ——— Modo sem fim ———
@@ -161,7 +161,19 @@ export class Game {
     const e = this.era, t = THEMES[this.pageAt(e.x)]; this.shake = Math.max(this.shake, 9 * f); this.impY -= 300 * f; if (!this.demo) this.voz.pancada(f);
     for (let i = 0; i < 8 + 14 * f; i++) { const l = i & 1 ? 1 : -1, k = Math.random(); this.emit(e.x - 20 + l * 34 * k, e.y - 84, this.p.speed * .2 + l * (80 + 260 * k * f), 60 + 210 * Math.random() * f, 1.5 + 2.6 * Math.random(), .35 + .35 * Math.random(), i % 3 ? FARELO[this.estilo][i % 3 - 1] : t.ink); }
   }
-  private caiu() { if (this.over) return; this.over = 'fell'; this.fallSom = false; if (this.travessia && this.faltou) this.ato({ t: 'sem-travessia', motivo: this.motivoVao }); this.motivo = this.faltou && this.travessia ? this.faltou : this.p.cedeu ? 'O papel rasgou' : this.soltou === 'cedo' ? 'Soltou cedo demais' : this.agarrou === this.errors ? 'As mãos escorregaram' : this.cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; }
+  private caiu() { if (this.over) return; this.over = 'fell'; this.fallSom = false; if (this.travessia && this.faltou) this.ato({ t: 'sem-travessia', motivo: this.motivoVao }); this.motivo = this.faltou && this.travessia ? this.faltou : this.p.cedeu ? this.level.regra! >= 2 ? 'Um erro em cima do papel, e ele rasgou' : 'O papel rasgou' : this.soltou === 'cedo' ? 'Soltou cedo demais' : this.agarrou === this.errors ? 'As mãos escorregaram' : this.cedo ? 'Pulou cedo demais' : 'Faltou pular na beirada'; }
+  // Regra 2 do papel rasgado: a trinca abre debaixo dos pés e, logo depois, a folha vai embora com ele
+  rompeu = 9; // tempo desde a ruptura, para o desenho dos pedaços
+  private papel(m: 'estala' | 'rompe') {
+    const p = this.p, t = THEMES[this.pageAt(p.x)], n = m === 'rompe' ? 22 : 7; if (m === 'rompe') { this.rompeu = 0; this.shake = Math.max(this.shake, 12); this.impY -= 260; this.kick = .14; this.tatil = [40, 30, 90]; } else this.tatil = [20];
+    if (!this.demo) { if (m === 'rompe') this.voz.rompe(); else this.voz.estala(1); }
+    for (let i = 0; i < n; i++) this.emit(p.x + (m === 'rompe' ? 130 : 50) * (Math.random() - .5), p.floor.y - 6 * Math.random(), 260 * (Math.random() - .5), (m === 'rompe' ? 240 : 90) * Math.random(), 1.6 + 2.8 * Math.random(), .4 + .5 * Math.random(), i % 3 ? t.fill : t.ink);
+  }
+  private aviso = 0; // o papel range antes do primeiro passo em cima dele, e a cada tanto enquanto aguenta
+  private range(dt: number) {
+    const p = this.p, F = this.level.floors; this.aviso -= dt; if (this.aviso > 0) return; const f = p.floor.papel ? p.floor : F.slice(p.fi + 1, p.fi + 3).find(q => q.papel); if (!f) return; const d = f.x0 - p.x; if (d > p.speed * .8) return;
+    this.aviso = d > 0 ? d / Math.max(1, p.speed) + .25 : .42 + .2 * Math.random(); if (!this.demo) this.voz.estala(d > 0 ? .55 : .35 + .3 * Math.min(1, (p.x - f.x0) / 900));
+  }
   private agarrou = -1; private cedo = false;
   // Cada movimento tem um som só. O vault espera a mão encostar (contato) e os passos esperam o pé (footfall).
   private som(s: State, pousou: boolean) {
@@ -306,7 +318,7 @@ export class Game {
     if (this.demo) this.bot();
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
     if (!this.over) {
-      if (this.era.doomed && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb' && p.st !== 'salva') this.lose();
+      if (this.era.doomed && !(p.trinca > 0) && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb' && p.st !== 'salva') this.lose();
       else if (p.x > this.level.end || this.encerra?.(this)) { this.over = 'win'; if (!this.demo) this.voz.vitoria(); this.chegada(); }
       else if (this.flow.stage === MAX) this.flowMaximo += dt; if (this.over) this.ato({ t: 'fim', fim: this.over, tempo: this.tempo });
     } else { if (!this.overT && this.over === 'fell') this.ato({ t: 'fim', fim: 'fell', tempo: this.tempo }); this.overT += dt; }
@@ -318,9 +330,9 @@ export class Game {
     if (this.fonte && !this.over) this.segue(); if (!this.fonte) this.era.progresso(p.x / this.level.end); if (this.over !== 'win') this.era.update(p, dt);
     const pg = this.folhaAt(p.x); if (pg !== this.pag) { if (pg > this.pag && !this.over) { this.kick -= .16; if (!this.demo) this.voz.pagina(this.estiloDe(pg)); } this.pag = pg; }
     for (const o of this.level.obs) if (o.hit) o.hit += dt;
-    if (!this.over) { this.ambiente(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
+    if (!this.over) { this.ambiente(dt); if (this.level.papel && this.level.regra! >= 2) this.range(dt); if (this.level.papel && p.floor !== this.piso) { if (this.piso?.papel && !p.floor.papel && this.errors === this.errosPiso) this.feitos.rasgos++; if (p.floor.papel) this.errosPiso = this.errors; this.piso = p.floor; } }
     if (p.st === 'slide' && Math.random() < dt * 50) this.burst(1, 90); if (p.st === 'descida' && !this.over) this.raspa(dt); if (!this.demo && !this.over) this.pes();
-    this.pulso += dt; this.espetaculo += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
+    this.pulso += dt; this.espetaculo += dt; this.rompeu += dt; if (this.level.corrida) for (const q of this.riscos) q.t += dt;
     for (const q of this.onos) q.t += dt; for (const q of this.fxs) q.t += dt;
     if (!this.over && this.era.on && this.era.fase === 3) { this.pulsa -= dt; if (this.pulsa <= 0) { this.pulsa = this.era.modo === 'arma' ? .46 : .62; if (!this.demo) this.voz.coracao(this.era.modo === 'arma' ? 1 : .7); } } else this.pulsa = 0;
     this.shake *= Math.exp(-dt * 9);

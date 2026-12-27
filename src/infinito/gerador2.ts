@@ -13,7 +13,7 @@ import { Sorteio } from './sorteio';
 export const EDICAO_2 = 2;
 export type Momento2 = 'preparo' | 'desafio' | 'climax' | 'respiro' | 'estreia' | 'grande' | 'vista';
 export interface Gerado2 { id: string; cat: Categoria2 | 'estreia' | 'livre'; momento: Momento2; dif: number; alvo: number; faixa: number; metro: number; percurso: string; y: number; estilo: number; onda: number }
-export interface Opcoes2 { recorde?: number; faixa?: number; so?: readonly string[]; inicio?: number }
+export interface Opcoes2 { recorde?: number; faixa?: number; so?: readonly string[]; inicio?: number; dicas?: Record<string, string> } // dicas: outro texto para o bilhete de uma estreia; não muda a pista
 const TETO = 900, PISO = -900, POUSO = 100;
 export const NOMES = ['O Primeiro Rabisco', 'Fora das Linhas', 'Entre Quadros', 'Dobras e Cortes', 'Página Rasgada', 'Traços Impossíveis', 'Além das Margens'] as const;
 export const PAPEIS_DE: readonly (readonly number[])[] = [[0], [1, 3], [2, 4], [5, 6], [7, 8], [9, 10], [11, 12]]; // os papéis de cada caderno
@@ -73,7 +73,7 @@ export class Gerador2 implements Fonte {
       const nova = momento === 'climax' || momento === 'grande' || (this.estreou && metro > 200) ? -1 : this.falta.findIndex(e => metro >= e.de && (!e.estilos || e.estilos.includes(estilo) || metro >= e.prazo) && (!e.depois || this.sabe.has(e.depois)));
       if (nova >= 0) { // peça inédita: sozinha, com pista de sobra
         const e = this.falta.splice(nova, 1)[0], corpo = this.concretiza(e.percurso, 1, 480), ult = grupoDe(ficha(e.percurso).tipos[0]); momento = 'estreia'; this.estreou = true; this.sabe.add(e.peca); if (e.peca === 'precipicio') { this.ultimoVao = metro; this.sabe.add('precipicio-alto'); this.sabe.add('precipicio-baixo'); }
-        id = e.id; cat = 'estreia'; dif = 1; const fim = ult === 'r' || ult === 's' ? 760 : ult === 'n' ? 420 : 260; texto = `${e.antes} ${corpo} ${fim}`; if (e.dica) lv.bilhetes.push({ x: m.x + e.antes - 420, y: m.y, s: e.dica }); this.anota(id, 'estreia', e.percurso); this.antes = null; this.embalo = 0; this.sobra = gasta(this.sobra, fim, ult); m.poe(texto);
+        id = e.id; cat = 'estreia'; dif = 1; const fim = ult === 'r' || ult === 's' ? 760 : ult === 'n' ? 420 : 260; texto = `${e.antes} ${corpo} ${fim}`; if (e.dica) lv.bilhetes.push({ x: m.x + e.antes - 420, y: m.y, s: this.o.dicas?.[e.id] ?? e.dica }); this.anota(id, 'estreia', e.percurso); this.antes = null; this.embalo = 0; this.sobra = gasta(this.sobra, fim, ult); m.poe(texto);
       } else {
         const quer = momento === 'preparo' ? Math.max(1, alvo - 1.8) : momento === 'climax' ? Math.min(9, alvo + 1.1) : alvo, t = this.escolhe(quer, m.y, momento);
         if (!t) { this.recusa('nada serviu: corrida livre'); id = 'seguro'; texto = String(R.entre(420, 560)); m.poe(texto); }

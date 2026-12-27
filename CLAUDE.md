@@ -19,7 +19,7 @@ Runner de parkour com stickman, desenhado como num caderno. Uma borracha persegu
 - **Jogos salvos.** Nunca apagar nem perder recordes, estrelas, saldos, inventários ou gravações. São três jogos salvos por aparelho. Campo novo entra ao lado dos antigos, e uma versão anterior do jogo ainda precisa abrir o save.
 - **IDs e percursos das fases.** Saves, conquistas, replays e links dependem deles.
 - **Conquistas:** condição, ID e prêmio das existentes ficam como estão. As secretas continuam secretas. Figurinha nova só com autorização. As que falam em "15 fases" ou "45 estrelas" contam só as fases originais.
-- **Pistas do modo sem fim.** As edições 1 (clássica, também da Corrida do Dia) e 2 estão congeladas. Mudou o gerador, crie a edição 3 (`docs/etapa-27-sem-ultima-pagina-2.md`).
+- **Pistas do modo sem fim.** As edições 1 (clássica, também da Corrida do Dia), 2 e 3 (pistas da 2 com o papel fatal) estão congeladas. Mudou o gerador, crie a edição 4 (`docs/etapa-27-sem-ultima-pagina-2.md`).
 - **Os 17 personagens** estão liberados só para teste. Não dar em definitivo nem bloquear: a política sai antes do lançamento comercial. Os preços da Papelaria também são de teste.
 
 ## Princípios do jogo

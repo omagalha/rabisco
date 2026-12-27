@@ -5,7 +5,7 @@ import { REGRAS } from '../regras';
 import type { Corrida, Gesto } from '../replay/formato';
 // O que deu errado, medido. Refaz a corrida em silêncio, olha cada erro e compara o gesto com a hora certa. Só afirma cedo ou tarde quando o gesto foi visto
 export type Veredito = 'cedo' | 'tarde' | 'nada' | 'trocado' | 'embalo' | 'outro';
-export interface Falha { passo: number; x: number; tipo: TipoId | null; veredito: Veredito; ms: number | null; titulo: string; dica: string }
+export interface Falha { passo: number; x: number; tipo: TipoId | null; veredito: Veredito; ms: number | null; titulo: string; dica: string; papel?: boolean } // papel: foi em cima do papel rasgado, e por isso acabou ali
 interface Visto { passo: number; d: Gesto; alvo: Obs | null; tt: number; st: string; ang: number; giro: number }
 const NOMES: Partial<Record<TipoId, string>> = { 'caixa-baixa': 'Caixa', 'caixa-larga': 'Caixa larga', 'caixa-alta': 'Caixa alta', 'regua-desce': 'Régua móvel', 'regua-sobe': 'Régua móvel', regua: 'Régua', buraco: 'Buraco', parede: 'Parede', queda: 'Queda', mola: 'Mola', 'pagina-dobrada': 'Dobra', 'lapis-rolante': 'Lápis', precipicio: 'Precipício', 'precipicio-alto': 'Precipício', 'precipicio-baixo': 'Precipício', grampo: 'Grampo', ladeira: 'Descida', fresta: 'Paredes', chamine: 'Paredes' };
 const seg = (ms: number) => `${(Math.abs(ms) / 1000).toFixed(2).replace('.', ',')} s`, MARGEM = 60 * 1000 / 120 / 1000; // até meio segundo depois do erro, o gesto ainda é o dele: chegou tarde
@@ -24,7 +24,7 @@ export class Olheiro {
     if (p.floor.desce) { if (this.rampa !== p.floor.x0) { this.rampa = p.floor.x0; this.deslizou = -1; } if (p.st === 'descida' && this.deslizou < 0) this.deslizou = p.x - p.floor.x0; }
     if (g.errors === this.erros) return; this.erros = g.errors; if (p.st === 'hang') return; // pendurado é o mesmo tombo, já contado ou salvo
     const o = p.tt?.o ?? g.level.obs.find(q => q.hit && !this.vistos.has(q)) ?? null; // na fresta dá para escorregar mais de uma vez na mesma
-    if (o) this.vistos.add(o); this.falhas.push(this.explica(o));
+    if (o) this.vistos.add(o); const f = this.explica(o); if ((g.level.regra ?? 1) >= 2 && p.floor.papel && p.trinca > 0) f.papel = true; this.falhas.push(f);
   }
   private explica(o: Obs | null): Falha {
     const g = this.g, p = g.p, f: Falha = { passo: g.passos, x: o?.x0 ?? p.x, tipo: o?.tipo ?? null, veredito: 'outro', ms: null, titulo: 'Tropeço', dica: 'Tente o trecho de novo.' }; if (!o) return f; const nome = NOMES[o.tipo] ?? 'Obstáculo';

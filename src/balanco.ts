@@ -80,7 +80,7 @@ export function jogar(G: Fabrica, pf: Perfil, semente: number, src: Pista | stri
     const quem = (q: Obs | undefined) => q && P.find(z => z.i === idx.get(q) && !z.res); if (g.notas[1] + g.notas[2] + g.notas[3] > n) { const nota = g.notas[3] > antes[3] ? 'P' : g.notas[2] > antes[2] ? 'O' : 'B', z = quem(obs.filter(q => q.done && !q.hit).pop()); if (z) z.res = nota; }
     if (g.errors > e) { const q = obs.filter(q => q.hit).sort((a, b) => a.hit - b.hit)[0], z = quem(q); if (z) z.res = 'X'; ult = q ? idx.get(q)! : ult; }
   }
-  C.fim = g.over; C.causa = g.over === 'fell' ? 'buraco' : g.over === 'caught' ? 'borracha' : ''; C.onde = g.over === 'win' ? -1 : ult; C.x = Math.min(1, p.x / g.level.end); C.tempo = g.tempo; C.pontos = g.score; C.combo = g.flow.best; C.erros = g.errors; C.notas = [...g.notas]; C.fugas = g.fugas; return C;
+  C.fim = g.over; C.causa = g.over === 'fell' ? p.cedeu ? 'papel' : 'buraco' : g.over === 'caught' ? 'borracha' : ''; C.onde = g.over === 'win' ? -1 : ult; C.x = Math.min(1, p.x / g.level.end); C.tempo = g.tempo; C.pontos = g.score; C.combo = g.flow.best; C.erros = g.errors; C.notas = [...g.notas]; C.fugas = g.fugas; return C;
 }
 
 // Varre o momento do gesto num obstáculo, com o Flow travado num estágio, e devolve a faixa que passa e a nota de cada instante

@@ -11,7 +11,7 @@ export const FASE_01: Fase = {
     'P 480 [ 380 b 420 h 420 b 420 ] 420 p 440 g170 [ 420 k 430 h 440 ] 440 g180 [ 420 b 420 t 420 ] 460 h 620', // clímax: três folhas seguidas, cada uma pior
   ].join(' '),
   bilhetes: [
-    [4, 'esta folha é velha'],
+    [4, 'esta folha não aguenta um erro'],
     [130, 'não pare aqui'],
     [255, 'ela rasga por baixo'],
   ],

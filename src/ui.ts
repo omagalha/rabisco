@@ -9,9 +9,10 @@ import { cumpreTudo, descreve } from './conteudo/objetivos';
 import type { Fase, Mundo } from './conteudo/tipos';
 import { POR_FOLHA, bobina, cadeado, capa, estrelas, figuraAbre, mapa, mapaSegue, nuvem, folhaVoa, paginaCede, paginaGibi, peca, pedra, pontas, pranchaDobra, seloDe, visto } from './desenhos';
 import { FAIXAS } from './infinito/faixas';
-import { ATUAL, type Edicao } from './infinito/edicoes';
+import { regraDe } from './regras';
+import { ATUAL, edicaoDe, type Edicao } from './infinito/edicoes';
 import type { FimSemFim, RegistroSemFim } from './infinito/registro';
-import { marcasDe, temporadaEm } from './infinito/temporadas';
+import { marcasDaEdicao } from './infinito/temporadas';
 import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
 import type { Album } from './album';
@@ -135,8 +136,8 @@ export class UI {
   private act(a: string, v: string) {
     const i = +v;
     switch (a) {
-      case 'semfim-classico': case 'semfim-novo': this.classico = a === 'semfim-classico'; this.render(); return;
-      case 'semfim': this.classico = false; if (this.screen === 'fimsf' || this.screen === 'pause') this.hk.quit('semfim'); else this.show('semfim'); this.hk.preparaSemFim(); return;
+      case 'semfim-edicao': this.vendo = (edicaoDe(`s${v}:`) ?? ATUAL); this.render(); return;
+      case 'semfim': this.vendo = ATUAL; if (this.screen === 'fimsf' || this.screen === 'pause') this.hk.quit('semfim'); else this.show('semfim'); this.hk.preparaSemFim(); return;
       case 'album': void this.abreAlbum(v); return;
       case 'correr': this.garanteLivre(); this.que = 'semfim'; this.hk.semFim(); return;
       case 'desafios': void this.abreAgenda(v as Aba || undefined); return;
@@ -244,7 +245,7 @@ export class UI {
         ${s ? `<button class="tinta" data-a="continuar"><b>${this.espera ? 'Abrindo…' : 'Continuar'}</b><small>${fim ? 'Campanha<br>concluída' : f ? `Fase ${m.ordem}-${f.ordem}<br>${f.nome}` : `Caderno ${m.ordem}<br>${m.nome}`}</small></button>` : `<button class="tinta" data-a="comecar"><b>Jogar</b><small>O Primeiro<br>Traço</small></button>`}
         <button class="linha" data-a="desafios">Desafios<small>${this.semAgenda ? 'sem conexão, tente de novo' : h?.evento ? h.evento.nome : h ? h.feitos === h.total ? 'página completa' : `${h.feitos} de ${h.total} hoje` : 'novos todo dia'}</small></button>
         <button class="linha" data-a="mundos">Campanha<small>${s ? `${q.estrelas} de ${q.n * 3} estrelas` : ''}</small></button>
-        <button class="linha" data-a="semfim">Sem Última Página<small>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDe(s, temporadaEm(agora()).id))}</small></button>
+        <button class="linha" data-a="semfim">Sem Última Página<small>${(m => m?.partidas ? `${pontos(m.distancia)} m` : 'novo')(marcasDaEdicao(s, ATUAL))}</small></button>
         <div class="meia igual"><button class="linha" data-a="loja">Papelaria${this.semLoja === 'loja' ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="itens" aria-label="Coleção, ${nomeDe(this.skin)}">Coleção${s?.itens?.novos?.length ? `<i class="ponto" role="img" aria-label="${s.itens.novos.length} novos"></i>` : ''}${this.semLoja === 'colecao' ? '<small>sem conexão</small>' : ''}</button></div>
         <div class="meia tres"><button class="linha" data-a="album" aria-label="Álbum, ${al.obtidas} de ${al.total}">Álbum${al.novas ? `<i class="ponto" role="img" aria-label="${al.novas} novas"></i>` : ''}${this.semAlbum ? '<small>sem conexão</small>' : ''}</button><button class="linha" data-a="carregar" ${n ? '' : 'disabled'} aria-label="Carregar partida">Partidas</button><button class="linha" data-a="cfg">Ajustes</button></div>
       </nav>${this.etiqueta(s)}<p class="versao">versão ${__VERSAO__}${BANCADA ? ` · <b>teste, ${curta(diaDe(agora()))}</b>` : ''}${gravacao.falhou ? ' · <b>este aparelho não está guardando o jogo</b>' : resgate === 'perdido' ? ' · <b>um jogo salvo não abriu; o original ficou guardado</b>' : resgate ? ' · <b>um jogo salvo foi recuperado da cópia</b>' : ''}</p>`;
@@ -356,9 +357,9 @@ export class UI {
   laudo(d: { nome: string; falhas: Falha[] } | null, diz = '') { this.dado = d; this.recado = diz; this.show('laudo'); }
   // Derrota na campanha: o que houve no último erro, e um botão discreto para treinar só aquele trecho. Só mede depois que a tela já apareceu
   private async diagnostica(): Promise<Falha[]> { const q = this.res; if (!q?.treina) return []; if (!q.erros) { const l = await this.hk.treino.examina(); q.erros = l; } if (this.res === q && this.screen === 'end') { const el = this.tela?.querySelector('#diag'); if (el) el.innerHTML = this.diag(q); } return q.erros; }
-  private diag(q: Resultado) { const l = q.erros, f = l?.[l.length - 1]; return q.dominou ? `<b class="bom">${q.dominou}</b><span>Agora, a corrida inteira.</span>` : f ? `<b>${f.titulo}</b><span>${f.dica}</span>${l!.length > 1 ? `<button data-a="erros">ver os ${l!.length} erros</button>` : ''}` : ''; }
+  private diag(q: Resultado) { const l = q.erros, f = l?.[l.length - 1]; return q.dominou ? `<b class="bom">${q.dominou}</b><span>Agora, a corrida inteira.</span>` : f ? `<b>${f.titulo}</b><span>${f.dica}${f.papel ? ' No papel rasgado, errar é cair.' : ''}</span>${l!.length > 1 ? `<button data-a="erros">ver os ${l!.length} erros</button>` : ''}` : ''; }
   fimDoTreino(diz: string) { if (this.res) { this.res.dominou = diz || this.res.dominou; this.res.falhas = undefined; } this.show('end'); }
-  private falhas(l: readonly Falha[]) { return `<div class="dados falhas"><h3>${l.length ? 'O que houve' : 'Nenhum erro'}</h3><ul class="rola">${l.map((f, i) => `<li><span><b>${f.titulo}</b>${f.dica}</span><button data-a="treina:${i}">Treinar</button></li>`).join('') || '<li><span>Corrida limpa. Não há o que treinar aqui.</span></li>'}</ul></div>`; }
+  private falhas(l: readonly Falha[]) { return `<div class="dados falhas"><h3>${l.length ? 'O que houve' : 'Nenhum erro'}</h3><ul class="rola">${l.map((f, i) => `<li><span><b>${f.titulo}</b>${f.dica}${f.papel ? ' No papel rasgado, errar é cair.' : ''}</span><button data-a="treina:${i}">Treinar</button></li>`).join('') || '<li><span>Corrida limpa. Não há o que treinar aqui.</span></li>'}</ul></div>`; }
   private laudoPanel() { const d = this.dado; return `<section class="solta laudo"><small>${d?.nome ?? 'Treino'}</small>${this.recado ? `<p class="recado-d" role="status">${this.recado}</p>` : ''}${d ? this.falhas(d.falhas) : ''}<footer><button data-a="lab">Laboratório</button></footer></section>`; }
   private lab2Panel() {
     const L = this.hk.lab2!, l = this.hk.fases(), C = this.abaLab ? [] : L.corridas();
@@ -376,7 +377,7 @@ export class UI {
     const p = this.p[f.id], ok = faseAberta(f, this.p), antes = this.lista[f.ordem - 2];
     if (!ok) return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe presa"><div>${cadeado()}</div><div><h2>${f.nome}</h2><p>Conclua ${antes ? `<b>${antes.nome}</b>` : 'a fase anterior'} para abrir esta página.</p></div><button data-a="mapa">Voltar</button></section>`;
     return `<button class="veu" data-a="mapa" aria-label="Fechar"></button><section class="solta detalhe"><div class="rosto"><small>${this.numero(f)}</small><h2>${f.nome}</h2><div class="dif">${pontas(f.dificuldade)}<small>${['Fácil', 'Tranquila', 'Média', 'Difícil', 'Muito difícil'][f.dificuldade - 1]} · ${f.distancia} m</small></div>
-        <div class="marcas"><div><b>${p?.pontos ? pontos(p.pontos) : '–'}</b><span>Recorde</span></div><div><b>${p?.precisao ? p.precisao + '%' : '–'}</b><span>Precisão</span></div><div><b>${p?.tempo ? relogio(p.tempo) : '–'}</b><span>Tempo</span></div></div></div>
+        <div class="marcas"><div><b>${p?.pontos ? pontos(p.pontos) : '–'}</b><span>Recorde</span></div><div><b>${p?.precisao ? p.precisao + '%' : '–'}</b><span>Precisão</span></div><div><b>${p?.tempo ? relogio(p.tempo) : '–'}</b><span>Tempo</span></div></div>${regraDe(f.percurso) > 1 ? `<p class="fragil">Papel rasgado: errou em cima, caiu.${(h => h?.pontos ? `<small>Antes da regra nova: ${pontos(h.pontos)}</small>` : '')(p?.porRegra?.[1] ?? (p?.porRegra ? null : p))}</p>` : ''}</div>
       <div class="metas"><h3>Estrelas</h3><ul>${f.estrelas.map((e, i) => `<li class="${(p?.estrelas ?? 0) > i ? 'on' : ''}">${estrelas((p?.estrelas ?? 0) > i ? 1 : 0, 1, 30 + i)}${descreve(e)}</li>`).join('')}</ul>
         <h3>Desafios</h3><ul>${f.desafios.map(d => `<li class="${p?.desafios.includes(d.id) ? 'on' : ''}">${visto(!!p?.desafios.includes(d.id))}${d.nome}</li>`).join('')}</ul></div>
       <footer><button data-a="mapa">Fechar</button>${((R) => R.tempo || R.pontos ? `<button class="contra-b" data-a="contra:${f.id}">${FANTASMA}Contra meu recorde</button>` : '')(this.hk.corridas.rivais({ onde: 'campanha', fase: f }))}<button class="tinta verm" data-a="jogar:${f.id}"><b>Jogar</b></button></footer></section>`;
@@ -429,12 +430,12 @@ export class UI {
   private apos(onde: 'dia' | string) { const q = onde === 'dia' ? { onde: 'dia' as const } : { onde: 'campanha' as const, fase: this.res!.fase }, R = this.hk.corridas.rivais(q); return R.tempo || R.pontos ? `<button class="contra-b" data-a="contra:${onde}">${FANTASMA}Contra meu recorde</button>` : ''; }
 
   // ——— Sem Última Página ———
-  private classico = false; // na tela do modo sem fim: os recordes de antes da v0.27
+  private vendo: Edicao = ATUAL; // na tela do modo sem fim: de que edição são os recordes mostrados
   private semFimPanel() {
-    const s = active(), velho = s?.semFim?.partidas ? s.semFim : null, cl = this.classico && !!velho, q = cl ? velho : marcasDe(s, temporadaEm(agora()).id), d = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`, ja = !!q?.partidas, rec = this.hk.corridas.rivais({ onde: 'infinito', edicao: cl ? 1 : ATUAL }).longe;
-    return `<div class="fita ${cl ? 'classica' : ''}"><header><button data-a="${cl ? 'semfim-novo' : 'home'}">${cl ? 'Voltar' : 'Menu'}</button>${rec ? `<button class="contra-b" data-a="repete:${rec.id}">${FANTASMA}Repetir a pista de ${pontos(rec.r.metros)} m</button>` : '<span></span>'}${ja ? `<span class="total"><b>${pontos(q!.partidas)}</b>${q!.partidas === 1 ? 'corrida' : 'corridas'} · ${(q!.metros / 1000).toFixed(1).replace('.', ',')} km</span>` : '<span></span>'}</header>
+    const s = active(), E = this.vendo, cl = E !== ATUAL, q = marcasDaEdicao(s, E), velhos = ([2, 1] as const).filter(e => e !== ATUAL && marcasDaEdicao(s, e)?.partidas), velho = velhos.length > 0, d = (v: string, n: string) => `<div><b>${v}</b><span>${n}</span></div>`, ja = !!q?.partidas, rec = this.hk.corridas.rivais({ onde: 'infinito', edicao: E }).longe;
+    return `<div class="fita ${cl ? 'classica' : ''}"><header><button data-a="${cl ? `semfim-edicao:${ATUAL}` : 'home'}">${cl ? 'Voltar' : 'Menu'}</button>${rec ? `<button class="contra-b" data-a="repete:${rec.id}">${FANTASMA}Repetir a pista de ${pontos(rec.r.metros)} m</button>` : '<span></span>'}${ja ? `<span class="total"><b>${pontos(q!.partidas)}</b>${q!.partidas === 1 ? 'corrida' : 'corridas'} · ${(q!.metros / 1000).toFixed(1).replace('.', ',')} km</span>` : '<span></span>'}</header>
       <div class="papelsemfim">${bobina(q?.distancia ?? 0)}</div>
-      <div class="convite"><div><h2>${cl ? 'Recordes clássicos' : 'Sem Última Página'}</h2><p>${cl ? 'Da primeira edição, com três cadernos por corrida. Ficam guardados como estão.' : ja ? 'O papel continua saindo. A borracha também.' : velho ? 'Agora a corrida atravessa os sete cadernos. A borracha também.' : 'Não tem chegada. Corra até a borracha alcançar.'}</p>${velho && !cl ? `<button class="contra-b velho-r" data-a="semfim-classico">Recorde clássico: ${pontos(velho.distancia)} m</button>` : ''}</div>
+      <div class="convite"><div><h2>${E === 1 ? 'Recordes clássicos' : cl ? 'Recordes da 2.0' : 'Sem Última Página'}</h2><p>${E === 1 ? 'Da primeira edição, com três cadernos por corrida. Ficam guardados como estão.' : cl ? 'De quando o papel rasgado ainda perdoava. Ficam guardados como estão.' : ja ? 'O papel continua saindo. A borracha também.' : velho ? 'Agora, errar em cima do papel rasgado é cair. As marcas novas começam do zero.' : 'Não tem chegada. Corra até a borracha alcançar.'}</p>${cl ? '' : velhos.map(e => `<button class="contra-b velho-r" data-a="semfim-edicao:${e}">${e === 1 ? 'Recorde clássico' : 'Recorde da 2.0'}: ${pontos(marcasDaEdicao(s, e)!.distancia)} m</button>`).join('')}</div>
         ${ja ? `<div class="quatro">${d(pontos(q!.distancia) + ' m', 'Melhor distância')}${d(pontos(q!.pontos), 'Melhor pontuação')}${d(String(q!.combo), 'Maior combo')}${d(relogio(q!.tempo), 'Mais tempo vivo')}</div>` : ''}
         ${cl ? '' : '<button class="tinta verm" data-a="correr"><b>Correr</b></button>'}</div></div>`;
   }

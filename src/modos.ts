@@ -4,7 +4,7 @@ import type { Game } from './game';
 import type { Pista } from './level';
 import { registra, type Registro } from './progresso';
 import { sementeNova } from './infinito/gerador';
-import { ATUAL, cria, type Edicao } from './infinito/edicoes';
+import { ATUAL, cria, regraDaEdicao, type Edicao } from './infinito/edicoes';
 import { agora } from './relogio';
 import { marcasDe, temporadaEm } from './infinito/temporadas';
 import type { ResultadoCorrida } from './resultado';
@@ -37,7 +37,7 @@ export const TREINO: Modo = {
 // Uma corrida nova é sempre da edição atual; as antigas pedem a edição em que foram feitas
 export const INFINITO: Modo = {
   id: 'infinito', nome: 'Sem Última Página',
-  prepara(p, s) { const semente = p.semente ?? sementeNova(), edicao = p.edicao ?? ATUAL, T = temporadaEm(agora()), fonte = cria(edicao, semente, p.ensaio ?? { recorde: p.repete || edicao !== T.edicao ? undefined : marcasDe(s, T.id)?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, edicao, pista: { percurso: '', temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio, repete: p.repete }; }, // repete: a pista de uma corrida guardada, contra o fantasma dela
+  prepara(p, s) { const semente = p.semente ?? sementeNova(), edicao = p.edicao ?? ATUAL, T = temporadaEm(agora()), fonte = cria(edicao, semente, p.ensaio ?? { recorde: p.repete || edicao !== T.edicao ? undefined : marcasDe(s, T.id)?.distancia }); fonte.guarda = !!p.ensaio; return { modo: this, fase: null, semente, edicao, pista: { percurso: '', regra: regraDaEdicao(edicao), temas: fonte.temas, fonte }, aula: !s?.tut && !p.ensaio, ensaio: !!p.ensaio, repete: p.repete }; }, // repete: a pista de uma corrida guardada, contra o fantasma dela
   registra: () => null,
 };
 // Corrida do Dia: uma pista finita saída do gerador, igual para todos naquela data. As marcas ficam em desafios/motor.ts, longe da campanha e do modo sem fim

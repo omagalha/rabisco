@@ -1,4 +1,4 @@
-# RABISCO: como criar conteúdo sem mexer no motor (v0.28.2)
+# RABISCO: como criar conteúdo sem mexer no motor (v0.28.3)
 
 O motor recebe uma **Pista** (percurso, temas, velocidade, regras da borracha) e devolve um **Resultado**. Nome, mundo, estrelas e desbloqueio nunca chegam a ele.
 
@@ -60,7 +60,7 @@ Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a
 | `f300` | página dobrada com vão de 240 a 380 |
 | `j` `l` | régua móvel que para embaixo (↑) ou em cima (↓) |
 | `p` | lápis rolante |
-| `[ 300 h 300 ]` | papel rasgado: cede atrás de quem passa. Só chão plano dentro, e 200 firmes depois |
+| `[ 300 h 300 ]` | papel rasgado: cede atrás de quem passa, e errar em cima dele é cair (regra 2). Só chão plano dentro, e 200 firmes depois |
 | `P` | nova página, com o próximo tema |
 | `@vaults` `@vaults*2` | um trecho, uma ou mais vezes |
 

@@ -38,7 +38,7 @@ export const REGRAS = {
   },
   beirada: { reacao: .24, camera: .36, alcance: 150, segura: 1.15 },           // escorregou: por quanto tempo da queda ainda dá para se jogar, câmera lenta nesse instante, altura que a mão alcança e quanto ele aguenta pendurado
   ambiente: {
-    papel: { espera: .16, avanco: .97 },                                      // papel rasgado: quanto demora a ceder e a que fração da corrida normal o rasgo persegue
+    papel: { espera: .16, avanco: .97, estala: .14, perto: 34 },                                      // papel rasgado: quanto demora a ceder e a que fração da corrida normal o rasgo persegue
     rampa: { largura: 130, altura: 46 },                                      // página dobrada
     regua: { firme: 330, muda: 150, ciclo: 960 },                             // régua móvel: nos últimos 330 já está parada na posição final; antes, troca de altura em 150 e repete a cada 960
     lapis: .45,                                                               // o lápis vem ao encontro a esta fração da velocidade do corredor
@@ -64,3 +64,8 @@ export const REGRAS = {
   quadroMaximo: .05,                                                          // um travamento nunca avança mais que isto de uma vez: o jogo espera o jogador
 };
 export type Borracha = typeof REGRAS.borracha; // o que uma fase pode mudar
+
+// Versão das regras. FISICA vale para todas as pistas. A regra nova do papel rasgado (v0.28.3) só existe onde há papel: essas pistas gravam REGRA_PAPEL no campo "fisica" da corrida, e as outras seguem com FISICA.
+// Assim, corrida nenhuma das outras fases mudou de versão, e as antigas de papel continuam sendo refeitas, vistas e disputadas com a regra em que foram feitas. Veja docs/etapa-28-3-papel-rasgado.md
+export const FISICA = 1, REGRA_PAPEL = 2;
+export const regraDe = (percurso: string) => /\[/.test(percurso) ? REGRA_PAPEL : FISICA;

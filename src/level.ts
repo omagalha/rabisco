@@ -10,11 +10,12 @@ export type { Kind };
 // Este arquivo só monta a geometria. O que cada peça é está em obstaculos.ts; as fases estão em conteudo/.
 export interface Floor { x0: number; x1: number; y: number; papel?: boolean; rampa?: boolean; desce?: number } // papel cede depois do contato; rampa sobe até a borda; desce = quanto o chão baixa, em curva, do começo ao fim deste piso
 export interface Obs { kind: Kind; x0: number; x1: number; y: number; h: number; done: boolean; perfect: boolean; fino: boolean; hit: number; hint: string; tipo: TipoId; pista?: number; fundo?: number }
-export interface Level { floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string; d?: boolean }[]; // d = escrito pelo Desenhista
+export interface Level { regra?: number; floors: Floor[]; obs: Obs[]; boxes: Obs[]; bars: Obs[]; pages: number[]; temas: number[]; end: number; bilhetes: { x: number; y: number; s: string; d?: boolean }[]; // d = escrito pelo Desenhista
   final: boolean; papel: boolean; estilo: number; estilos?: number[]; marcas: Marca[]; versao: number; corrida?: boolean } // estilos: um por página, só no modo sem fim; versao sobe quando a pista cresce ou é aparada
 export interface Marca { x: number; y: number; s: string; recorde: boolean } // aviso de distância no caminho, ou o recorde do jogador
 // O que o motor precisa saber para rodar uma corrida. Só isto: nome, mundo, estrelas e desbloqueio não chegam aqui.
-export interface Pista { percurso: string; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; desenhista?: readonly [number, string]; final?: boolean; estilo?: number; fonte?: Fonte; pronta?: () => Level } // pronta: pista finita que outro módulo já montou (a Corrida do Dia)
+// regra: versão das regras desta pista (docs/etapa-28-3-papel-rasgado.md). 1, ou nada = as de sempre; 2 = errar em cima do papel rasgado é cair
+export interface Pista { percurso: string; regra?: number; temas?: readonly number[]; velocidade?: number; borracha?: Partial<Borracha> | false; bilhetes?: readonly (readonly [number, string])[]; desenhista?: readonly [number, string]; final?: boolean; estilo?: number; fonte?: Fonte; pronta?: () => Level } // pronta: pista finita que outro módulo já montou (a Corrida do Dia)
 
 const POR_SINAL = new Map(TIPOS.map(t => [t.sinal, t]));
 export const pecas = (percurso: string) => percurso.trim().split(/\s+/);
