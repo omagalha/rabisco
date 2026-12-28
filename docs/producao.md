@@ -1,6 +1,6 @@
 # Preparar o ambiente de produção
 
-Nada aqui foi contratado nem ligado. O jogo oficial (v0.27.1) segue **sem conta e sem banco**.
+Nada aqui foi contratado nem ligado. O jogo oficial (v0.30.0) segue **sem conta e sem banco**. Plano completo e custos: [plano-producao-online.md](plano-producao-online.md).
 
 ## Dois ambientes, nunca misturados
 | | Desenvolvimento | Produção |
