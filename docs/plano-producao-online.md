@@ -21,7 +21,7 @@ Escrito em 28/12/2026. **Só plano.** Nada foi criado, contratado nem mudado na 
 | 4. Multiplayer | servidor em São Paulo e salas privadas | teste em família aprovado e teste de carga |
 | 5. Aplicativos | Android, depois iPhone | jogo salvo nativo provado em aparelho de verdade |
 
-**Falta no código:** hoje, pôr as duas variáveis do banco na produção ligaria Conta e Comunidade juntas. Antes da fase 2 é preciso uma chave para cada parte. O aplicativo pode começar a ser testado fora das lojas antes disso, sem contas.
+**Falta no código:** hoje, pôr as duas variáveis do banco na produção faria Conta, Comunidade e o botão Multiplayer aparecerem juntos. Antes da fase 2 é preciso uma chave para cada parte. O aplicativo pode começar a ser testado fora das lojas antes disso, sem contas.
 
 ## 1. `rabisco-prod`
 - **Plano Pro**, em São Paulo (`sa-east-1`), começando no servidor Micro. O grátis pausa parado e não tem cópia diária.
