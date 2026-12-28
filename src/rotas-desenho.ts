@@ -5,7 +5,7 @@ type G = CanvasRenderingContext2D; interface Papel { paper: string; ink: string;
 const GIRO: Record<Ramo, number> = { cima: -Math.PI / 2, baixo: Math.PI / 2, secreto: 0 };
 const suave = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 // Um caminho a lápis: a linha do chão com os desníveis, e o contorno de cada obstáculo
-function esboco(g: G, e: Esboco, a: number, b: number, bot: number) {
+export function esboco(g: G, e: Esboco, a: number, b: number, bot: number) {
   g.beginPath(); let pena = false; for (const [i, f] of e.lv.floors.entries()) { if (f.x1 < a - 40 || f.x0 > b + 40) { pena = false; continue; } const y = -f.y, q = e.lv.floors[i - 1]; if (f.desce) { g[pena ? 'lineTo' : 'moveTo'](f.x0, y); for (let k = 1; k <= 12; k++) { const u = k / 12; g.lineTo(f.x0 + (f.x1 - f.x0) * u, y + f.desce * u * u * (3 - 2 * u)); } pena = true; continue; } if (pena && q && q.x1 === f.x0) g.lineTo(f.x0, y); else { g.moveTo(f.x0, q ? Math.min(bot, y + 120) : y); g.lineTo(f.x0, y); } g.lineTo(f.x1, y); const s = e.lv.floors[i + 1]; pena = !!s && s.x0 === f.x1; if (s && !pena) g.lineTo(f.x1, Math.min(bot, y + 120)); } g.stroke();
   g.beginPath(); for (const o of e.lv.obs) { if (o.x1 < a - 40 || o.x0 > b + 40) continue; const y = -o.y; if (o.kind === 'h') g.rect(o.x0, y - o.h, o.x1 - o.x0, o.h); else if (o.kind === 'b') g.rect(o.x0, y - 150, o.x1 - o.x0, 88); else if (o.tipo === 'mola') { for (let i = 0; i <= 6; i++) g[i ? 'lineTo' : 'moveTo'](o.x0 + 24 + (i & 1) * 34, y - i * 5); } else if (o.tipo === 'grampo') { const m = (o.x0 + o.x1) / 2; g.moveTo(m, y - 260); g.lineTo(m, y - 150); g.arc(m + 11, y - 150, 11, Math.PI, 0, true); g.lineTo(m + 22, y - 205); } } g.stroke();
 }

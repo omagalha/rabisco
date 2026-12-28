@@ -35,7 +35,7 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 | 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus: alfa pronta para o teste em casa, sem servidor contratado: [como testar](etapa-30-multiplayer.md) |
 | 0.31.0 | Caminhos alternativos e fragmentos secretos: em produção, [detalhes](etapa-31-alem-do-caminho.md) |
 | (sem número) | Aplicativo para Android e iPhone, numa branch separada, quando o Thales estiver no computador |
-| 0.32.0 | Oficina do Desenhista e criação de pistas |
+| 0.32.0 | Oficina do Desenhista e criação de pistas: em prévia, [detalhes](etapa-32-oficina.md) |
 | 0.33.0 em diante | Expansão para pelo menos 100 fases |
 
 ## Objetivos futuros

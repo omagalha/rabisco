@@ -39,6 +39,12 @@ export const SALA: Modo = {
   prepara() { throw new Error('a sala entrega a pista pronta'); },
   registra: () => null,
 };
+// Teste de uma pista da Oficina: a pista vem pronta do editor. Sem XP, Grafite, figurinhas, marcas ou desafios
+export const OFICINA: Modo = {
+  id: 'oficina', nome: 'Oficina do Desenhista',
+  prepara() { throw new Error('a Oficina entrega a pista pronta'); },
+  registra: () => null,
+};
 // Sem Última Página: corre até a borracha alcançar. As marcas são guardadas por infinito/temporadas.ts, longe do progresso da campanha.
 // Uma corrida nova é sempre da edição atual; as antigas pedem a edição em que foram feitas
 export const INFINITO: Modo = {

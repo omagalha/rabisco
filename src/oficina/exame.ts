@@ -1,0 +1,61 @@
+import { validaPercurso, validaRotas } from '../conteudo/valida';
+import { CONFORTO, VELOCIDADE, type TipoObstaculo } from '../obstaculos';
+import { NOME, type Move } from '../parkour';
+import { ANTES, DEPOIS, JUNTA, type Ramo } from '../rotas';
+import { LIMITES, altura, bifurcacoes, combina, comprimento, ehObstaculo, frente, largura, nomePeca, percurso, precisa, reta, tipoDe, todas, todosSoltos, type Escolhas, type Mudanca, type Peca, type Projeto, type Trilha } from './modelo';
+// O exame na hora: as mesmas regras que as fases da campanha precisam cumprir, ditas peça por peça e com o conserto pronto quando ele existe.
+// Vermelho = quebra uma regra verificada. Amarelo = passa, mas é difícil ou merece um olhar. Nada aqui muda a pista: o conserto é uma sugestão que o autor aceita ou não.
+// Regra não diz se a pista é boa nem prova que dá para vencer. Isso é da prova (prova.ts), que joga com o motor de verdade.
+export type Nivel = 'erro' | 'aviso' | 'dica';
+export interface Conserto { diz: string; faz: Mudanca }
+export interface Achado { id: number | null; nivel: Nivel; regra: string; texto: string; ramo?: Ramo; conserto?: Conserto }
+export interface Exame { achados: Achado[]; nivel: 'verde' | 'amarelo' | 'vermelho'; pecas: Map<number, Nivel> }
+const sg = (u: number, v: number = VELOCIDADE[0]) => (u / v).toFixed(1).replace('.', ','), acima = (v: number) => Math.ceil(v / 10) * 10, minusc = (p: Peca) => nomePeca(p.t).toLowerCase();
+const ARTIGO: Record<string, string> = { h: 'Esta caixa', k: 'Esta caixa', t: 'Esta caixa', b: 'Esta régua', j: 'Esta régua', l: 'Esta régua', g: 'Este buraco', w: 'Esta parede', d: 'Esta queda', m: 'Esta mola', f: 'Esta página dobrada', p: 'Este lápis', s: 'Este precipício', a: 'Este precipício', c: 'Este precipício', n: 'Este grampo', r: 'Esta descida', x: 'Esta fresta', v: 'Esta chaminé' }, esta = (p: Peca) => ARTIGO[p.t] ?? 'Esta peça';
+
+interface Elo { p: Peca; x: number; tr: Trilha; dono: Peca | null; ramo: Ramo | null } // x no mundo inteiro
+function corrente(P: Projeto, e: Escolhas): Elo[] { const L: Elo[] = []; for (const p of P.trilha.pecas) { if (p.t !== '{') { L.push({ p, x: p.x, tr: P.trilha, dono: null, ramo: null }); continue; } const r = p.ramos!.find(c => c.ramo === e[p.id]) ?? p.ramos![0]; for (const q of r.trilha.pecas) L.push({ p: q, x: p.x + q.x, tr: r.trilha, dono: p, ramo: r.ramo }); } return L; }
+
+export function examina(P: Projeto): Exame {
+  const A: Achado[] = [], vistos = new Set<string>(), poe = (a: Achado) => { const k = `${a.id}|${a.regra}|${a.ramo ?? ''}`; if (vistos.has(k)) return; vistos.add(k); A.push(a); };
+  const erro = (id: number | null, regra: string, texto: string, conserto?: Conserto, ramo?: Ramo) => { poe({ id, nivel: 'erro', regra, texto, ...(conserto ? { conserto } : {}), ...(ramo ? { ramo } : {}) }); }, aviso = (id: number | null, regra: string, texto: string, conserto?: Conserto) => { poe({ id, nivel: 'aviso', regra, texto, ...(conserto ? { conserto } : {}) }); }, dica = (id: number | null, regra: string, texto: string, conserto?: Conserto) => { poe({ id, nivel: 'dica', regra, texto, ...(conserto ? { conserto } : {}) }); };
+  const B = bifurcacoes(P), C = combina(P);
+  for (const e of C) {
+    const E = corrente(P, e), O = E.filter(q => ehObstaculo(q.p)); if (!O.length) continue;
+    const u = O[0], x0 = u.x + frente(u.p.t); if (x0 < 500) erro(u.p.id, 'comeco', `O começo precisa de 500 de chão livre, e só há ${x0}. Quem larga ainda está pegando o ritmo.`, { diz: `Afastar ${acima(500 - x0)}`, faz: { o: 'espaco', id: u.p.id, mais: acima(500 - x0) } });
+    const f = O[O.length - 1], resto = comprimento(P) - f.x - largura(f.p); if (resto < 250) erro(f.p.id, 'fim', `Depois da última peça faltam ${acima(250 - resto)} de chão até a chegada.`, { diz: `Levar a chegada ${acima(250 - resto)} adiante`, faz: { o: 'espaco-fim', mais: acima(250 - resto) } });
+    for (let i = 1; i < O.length; i++) {
+      const a = O[i - 1], b = O[i], d = b.x - a.x - largura(a.p), min = precisa(a.p, b.p), T = tipoDe(b.p.t)!, mesmo = a.tr === b.tr, abre = (mais: number): Conserto | undefined => mesmo ? { diz: `Aumentar a distância em ${mais}`, faz: { o: 'espaco', id: b.p.id, mais } } : a.dono && !b.dono ? { diz: `Aumentar o fim do caminho em ${mais}`, faz: { o: 'fim-ramo', id: a.dono.id, ramo: a.ramo!, mais } } : undefined;
+      if (d < min) { const m = acima(min - d), oque = a.p.t === 'd' || a.p.t === 'c' ? `A aterrissagem não tem espaço: ${esta(a.p).toLowerCase()} pede ${min} de chão antes da próxima peça, e há ${d}.` : tipoDe(b.p.t)!.familia === 'w' ? `${esta(b.p)} precisa de mais espaço para ser escalada: ${min} depois de ${minusc(a.p)}, e há ${d}.` : T.pista ? `Não há distância para a Supercorrida: antes da pista de impulso faltam ${m} de chão.` : `${esta(b.p)} está perto demais de ${minusc(a.p)}: o mínimo medido é ${min}, e há ${d}.`; erro(b.p.id, 'folga', oque, abre(acima(Math.max(min, a.p.t === 'g' && b.p.t === 'g' || T.pista ? 0 : CONFORTO) - d))); } // conserta de uma vez: já com tempo para reagir
+      else { const real = d + frente(b.p.t), dois = a.p.t === 'g' && b.p.t === 'g', falta = acima(CONFORTO - real); // tempo de reação: do fim de uma ao começo da outra
+        if (real < CONFORTO && !dois) aviso(b.p.id, 'reacao', `${a.p.t === 'g' ? 'O salto anterior deixa pouco tempo para reagir' : `Depois de ${minusc(a.p)} sobra pouco tempo para reagir`}: ${sg(real)} s correndo, ${sg(real, VELOCIDADE[1])} s no Flow Máximo.`, abre(Math.max(40, falta)));
+        else if (dois && d < 260) dica(b.p.id, 'curta', `Estes dois buracos fazem uma plataforma curta: ele pousa e já precisa saltar de novo.`); }
+    }
+    // Três peças seguidas sem folga: não é erro, mas só passa quem está com o Flow na mão
+    for (let i = 2; i < O.length; i++) { const k = (n: number) => O[n].x + frente(O[n].p.t) - O[n - 1].x - largura(O[n - 1].p); if (k(i) < 400 && k(i - 1) < 400) { aviso(O[i - 1].p.id, 'flow', 'Esta combinação exige domínio de Flow: três peças seguidas com menos de 1,2 s entre elas.'); i += 1; } }
+    for (let i = 3; i < O.length; i++) if (O[i].p.t === O[i - 1].p.t && O[i].p.t === O[i - 2].p.t && O[i].p.t === O[i - 3].p.t) { dica(O[i].p.id, 'repete', `Quatro vezes ${minusc(O[i].p)} seguidas. Trocar uma delas muda o ritmo.`); i += 3; }
+    for (let i = 0; i <= O.length; i++) { const a = O[i - 1], b = O[i], de = a ? a.x + largura(a.p) : 0, ate = b ? b.x : comprimento(P), ocupa = E.some(q => 'P[]'.includes(q.p.t) && q.x > de && q.x < ate) || B.some(q => q.x >= de - 10 && q.x <= ate + 10); if (ate - de > 1800 && !ocupa) dica(b?.p.id ?? null, 'vazio', `Há ${sg(ate - de)} s de corrida sem nada para fazer ${b ? 'antes daqui' : 'até a chegada'}.`); }
+    // Papel rasgado: só chão plano dentro, e chão firme depois
+    let dentro: Elo | null = null, saiu: Elo | null = null; for (const q of E) { if (q.p.t === '[') { dentro = q; saiu = null; } else if (q.p.t === ']') { if (dentro && q.x - dentro.x < 200) aviso(dentro.p.id, 'papel-curto', 'Este papel é tão curto que nem dá tempo de ceder.'); dentro = null; saiu = q; } else if (ehObstaculo(q.p)) { if (dentro && 'gwdm'.includes(tipoDe(q.p.t)!.familia)) erro(q.p.id, 'papel-dentro', `${esta(q.p)} não cabe em cima do papel que desmorona: ali só peças de chão plano.`); if (saiu && q.x + frente(q.p.t) - saiu.x < 200) { const m = acima(200 - (q.x + frente(q.p.t) - saiu.x)); erro(q.p.id, 'papel-depois', `Depois do papel é preciso 200 de chão firme para ele se recompor. Faltam ${m}.`, saiu.tr === q.tr ? { diz: `Afastar ${m}`, faz: { o: 'espaco', id: q.p.id, mais: m } } : undefined); } saiu = null; } }
+    for (const q of E) if (q.p.t === 'P') { const o = O.find(o => q.x > o.x + frente(o.p.t) - 60 - (o.p.t === 'r' ? 560 : 0) && q.x < o.x + largura(o.p) + 60); if (o) erro(q.p.id, 'pagina', `A virada de página está em cima de ${minusc(o.p)}. Leve a página para um trecho livre.`, { diz: 'Mover para antes da peça', faz: { o: 'move', id: q.p.id, x: Math.max(0, o.x - 100) } }); }
+  }
+  // Bifurcações
+  for (const b of B) {
+    const i = P.trilha.pecas.indexOf(b), a = P.trilha.pecas[i - 1], livre = b.x - (a ? a.x + largura(a) : 0); if (livre < ANTES) { const m = acima(ANTES - livre); erro(b.id, 'antes', `A escolha precisa de ${ANTES} de chão livre antes dela, para dar tempo de ler as placas. Faltam ${m}.`, { diz: `Afastar ${m}`, faz: { o: 'espaco', id: b.id, mais: m } }); }
+    const h = altura(b.ramos![0].trilha); let nivelou = false; for (const r of b.ramos!) {
+      const T = r.trilha, L = T.pecas, O = L.filter(ehObstaculo), nome = r.ramo === 'cima' ? 'de cima' : r.ramo === 'baixo' ? 'de baixo' : 'secreto', u = L[0], f = L[L.length - 1], larg = Math.max(...b.ramos!.map(c => c.trilha.fim));
+      if (!O.length) { erro(b.id, 'ramo-vazio', `O caminho ${nome} está vazio. Ponha pelo menos uma peça nele.`, undefined, r.ramo); }
+      if (u && u.x < DEPOIS) { const m = acima(DEPOIS - u.x); erro(u.id, 'depois', `O caminho ${nome} precisa começar com ${DEPOIS} de chão livre: quem pulou para escolher ainda está pousando.`, { diz: `Afastar ${m}`, faz: { o: 'espaco', id: u.id, mais: m } }, r.ramo); }
+      if (f && larg - f.x - largura(f) < JUNTA) { const m = acima(JUNTA - (larg - f.x - largura(f))); erro(f.id, 'junta', `O caminho ${nome} não retorna à rota principal com espaço: faltam ${m} de chão no fim dele.`, { diz: `Alongar o caminho em ${m}`, faz: { o: 'fim-ramo', id: b.id, ramo: r.ramo, mais: m } }, r.ramo); }
+      if (altura(T) !== h) { const d = h - altura(T); erro(b.id, 'altura', `O caminho ${nome} não retorna à rota principal: ele termina ${Math.abs(d)} ${d > 0 ? 'abaixo' : 'acima'} do outro.`, nivelou ? undefined : { diz: 'Pôr degraus para nivelar os caminhos', faz: { o: 'nivela', id: b.id } }, r.ramo); nivelou = true; }
+      if (O[0] && tipoDe(O[0].t)!.familia === 'g' && !['n', 'r'].includes(O[0].t)) erro(O[0].id, 'ramo-buraco', `O caminho ${nome} não pode começar por um buraco: quem escolhe saltando cairia nele.`, undefined, r.ramo);
+      if (r.chave) { const de = P.trilha.pecas.slice(0, i).reduce((k, q, j) => q.t === '{' ? j + 1 : k, 0), antes = P.trilha.pecas.slice(de, i).filter(ehObstaculo), k = r.chave.manobra; if (!antes.some(q => (tipoDe(q.t) as TipoObstaculo).manobras.includes(k))) { const op = [...new Set(antes.flatMap(q => (tipoDe(q.t) as TipoObstaculo).manobras))] as Move[]; erro(b.id, 'chave', `Ninguém consegue abrir o caminho secreto: antes dele não há onde fazer ${NOME[k]}.`, op.length ? { diz: `Pedir ${NOME[op[0]]}`, faz: { o: 'chave', id: b.id, chave: { manobra: op[0], nota: r.chave.nota } } } : undefined, 'secreto'); } }
+    }
+  }
+  if (![...todas(P)].some(ehObstaculo)) aviso(null, 'vazia', 'A pista ainda não tem nenhuma peça.'); const m = Math.round(comprimento(P) / 60), n = [...todas(P)].length; if (m > LIMITES.metros) erro(null, 'longa', `A pista tem ${m} m. O máximo é ${LIMITES.metros} m.`); else if (m > 900) dica(null, 'longa', `${m} m é uma corrida comprida: uns ${(m / 5.8 / 60).toFixed(1).replace('.', ',')} minutos. Quem errar no fim volta ao começo.`); if (n > LIMITES.pecas) erro(null, 'pecas', `A pista tem ${n} peças. O máximo é ${LIMITES.pecas}.`);
+  for (const s of todosSoltos(P)) if (s.t === 'frag' && s.y > 190) aviso(s.id, 'frag-alto', 'Este fragmento está alto demais para um salto comum. A prova vai dizer se alguém alcança.', { diz: 'Baixar para 150', faz: { o: 'muda-solto', id: s.id, s: { y: 150 } } });
+  // Rede de segurança: o validador da campanha tem a última palavra. Se ele acusar algo que o exame não viu, aparece mesmo assim
+  if (!A.some(a => a.nivel === 'erro') && [...todas(P)].some(ehObstaculo)) { const l = [...(B.length ? validaRotas(percurso(P)) : []), ...C.flatMap(e => validaPercurso('', reta(P, e)).problemas.filter(q => q.nivel === 'erro').map(q => q.texto))]; for (const t of new Set(l)) poe({ id: null, nivel: 'erro', regra: 'campanha:' + t, texto: `O validador da campanha recusou: ${t}.` }); }
+  const pecas = new Map<number, Nivel>(), peso = { erro: 3, aviso: 2, dica: 1 }; for (const a of A) if (a.id !== null && peso[a.nivel] > (peso[pecas.get(a.id)!] ?? 0)) pecas.set(a.id, a.nivel); A.sort((a, b) => peso[b.nivel] - peso[a.nivel]);
+  return { achados: A, nivel: A.some(a => a.nivel === 'erro') ? 'vermelho' : A.some(a => a.nivel === 'aviso') ? 'amarelo' : 'verde', pecas };
+}

@@ -134,6 +134,9 @@ Feitos na etapa 19: veja `etapa-19-desafios.md`. Tudo que depende de data pergun
 
 Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quando a conta dos pontos muda; `esquema`, quando o formato muda. As duas migrações estão em `migra.ts`, que arquiva recordes e nunca apaga.
 
+## Desenhar uma fase na Oficina
+Abra `?cadernos`, monte a pista em **Oficina** e, na ficha dela, toque em **Percurso**: sai o texto pronto para o campo `percurso`, com os papéis e os bilhetes. Objetivos, estrelas e desafios continuam escritos à mão. Por dentro: [etapa 32](etapa-32-oficina.md).
+
 ## Validar e testar
 | Comando | O que faz |
 |---|---|

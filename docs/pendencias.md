@@ -10,6 +10,7 @@ Atualizado em 28/12/2026, com a v0.31.0 em produção. Nada daqui começa sem au
 A v0.30.0 foi para a produção em 27/12/2026 **sem** essas três partes: elas não aparecem no menu, porque o banco de testes não pode ser o oficial. Falta criar o `rabisco-prod` (checklist em `docs/producao.md`), a política de privacidade e, para o multiplayer, um servidor contratado. **Plano completo, custos e seis decisões do Thales:** [plano-producao-online.md](plano-producao-online.md) (28/12/2026, só plano).
 
 ## Prioridade 2: decisões do Thales
+- **Oficina (v0.32.0, em prévia):** criar uma pista inteira no celular e dizer onde o dedo se atrapalha. Decidir se vai para a produção. As pistas ficam só no aparelho; levá-las para a nuvem da conta é etapa futura. [Detalhes](etapa-32-oficina.md).
 - **Além do Caminho (v0.31.0):** aprovado e publicado em 28/12. Falta jogar no celular. Vale reparar se dá tempo de ler as placas, se os dois caminhos parecem diferentes de verdade e se o escondido está bem escondido. [Detalhes](etapa-31-alem-do-caminho.md).
 - **Decidido em 27/12:** responsável pessoa física nos testes; sem despesa nova, US$ 50 por mês só como teto futuro; aplicativo em branch separada; sem chat aberto no começo. Faltam idade mínima, domínio e quem modera ([plano](plano-producao-online.md)).
 - **Contas (v0.28.0, em prévia):** e-mail e entrada já funcionam no iPhone; **mudar no painel a validade do código para 600 segundos**: medido em 27/12, ele vale 1 hora (Authentication → Sign In / Providers → Email → Email OTP Expiration).

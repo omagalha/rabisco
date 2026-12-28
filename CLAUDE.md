@@ -21,6 +21,7 @@ Runner de parkour com stickman, desenhado como num caderno. Uma borracha persegu
 - **Conquistas:** condição, ID e prêmio das existentes ficam como estão. As secretas continuam secretas. Figurinha nova só com autorização. As que falam em "15 fases" ou "45 estrelas" contam só as fases originais.
 - **Pistas do modo sem fim.** As edições 1 (clássica, também da Corrida do Dia), 2 e 3 (pistas da 2 com o papel fatal) estão congeladas. Mudou o gerador, crie a edição 4 (`docs/etapa-27-sem-ultima-pagina-2.md`).
 - **Os 17 personagens** estão liberados só para teste. Não dar em definitivo nem bloquear: a política sai antes do lançamento comercial. Os preços da Papelaria também são de teste.
+- **Pistas da Oficina.** Moram no banco `rabisco-oficina` do aparelho. Uma pista guardada ou exportada precisa continuar abrindo; formato novo pede versão nova (`src/oficina/formato.ts`). Testar uma pista nunca dá prêmio.
 
 ## Princípios do jogo
 - Sem pay-to-win: dinheiro só muda a aparência. Anúncio nunca interrompe corrida. Sem sistema de energia.
@@ -56,5 +57,5 @@ Se `npm test` acusar mudança em `tools/fisica.json`, quase sempre é a sua muda
 
 ## Código
 - 60 unidades = 1 metro. A simulação anda em passos fixos de 1/120 s e tem de dar o mesmo resultado em qualquer aparelho: nada de `Math.random`, relógio ou quadros dentro dela.
-- `physics.ts` movimento · `game.ts` corrida · `eraser.ts` borracha · `infinito/` modo sem fim · `conteudo/` fases · `replay/` gravações e desafios · `rotas.ts` e `alem.ts` bifurcações e fragmentos · `salas/` multiplayer (o servidor fica em `salas/` na raiz) · `cenario.ts` e `render.ts` desenho · `audio.ts` sons · `save.ts` e `migra.ts` jogos salvos · `ui.ts` telas
+- `physics.ts` movimento · `game.ts` corrida · `eraser.ts` borracha · `infinito/` modo sem fim · `conteudo/` fases · `replay/` gravações e desafios · `rotas.ts` e `alem.ts` bifurcações e fragmentos · `oficina/` editor de pistas · `salas/` multiplayer (o servidor fica em `salas/` na raiz) · `cenario.ts` e `render.ts` desenho · `audio.ts` sons · `save.ts` e `migra.ts` jogos salvos · `ui.ts` telas
 - Nomes, comentários e commits em português, como no resto do projeto.

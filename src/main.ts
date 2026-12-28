@@ -29,6 +29,8 @@ import type { Corrida as Gravada, Meta, Resumo } from './replay/formato';
 import type { Visor } from './replay/visor';
 import { Rival } from './replay/rival';
 import type { Falha, Laudo, Treino } from './treino';
+import type { Oficina } from './oficina';
+import type { Trecho } from './oficina/largada';
 import { acha, decodifica, guardaBytes, leBytes, podaRecebidos, refaz, type Desafio } from './replay/desafio';
 import { CorridaInvalida } from './replay/formato';
 import { nomeDe } from './ui';
@@ -37,7 +39,7 @@ import { receita } from './desafios/percurso';
 import { avisa } from './atos';
 import { ABERTAS, MUNDOS, PRIMEIRA, abreMundo, buscaFase, faseAberta, mundoAberto, mundoAtual, mundoDe, pista, proxima } from './conteudo';
 import type { Fase } from './conteudo/tipos';
-import { CAMPANHA, CORRIDA_DO_DIA, DO_ALEM, INFINITO, LABORATORIO, PROLOGO, SALA, TREINO, type Ensaio, type Partida } from './modos';
+import { CAMPANHA, CORRIDA_DO_DIA, DO_ALEM, INFINITO, LABORATORIO, OFICINA, PROLOGO, SALA, TREINO, type Ensaio, type Partida } from './modos';
 import { desafia, emDia, type Fim } from './desafia';
 import { vigente } from './desafios/eventos';
 import { diaDe, type Dia } from './desafios/datas';
@@ -64,7 +66,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const stage = $('stage'), hud = $('hud'), abertura = $('abertura'), logo0 = $<HTMLCanvasElement>('logo0'), espia = $<HTMLCanvasElement>('espia'); vestir(stage);
 const estante = new Estante(), recebidas = new Estante(undefined, 'r:', podaRecebidos), entra = () => { void estante.entra(active()); void recebidas.entra(active()); }; entra(); // recebidas: duelos que outras pessoas mandaram, à parte das corridas do jogador
 const view = new Renderer($<HTMLCanvasElement>('c'));
-let rotated = false, mode: 'boot' | 'menu' | 'play' | 'pause' | 'volta' | 'end' | 'lab' | 'cena' | 'replay' = 'boot', game: Game, anim: Animator, rig: Rig, time = 0; const planted = [false, false];
+let rotated = false, mode: 'boot' | 'menu' | 'play' | 'pause' | 'volta' | 'end' | 'lab' | 'cena' | 'replay' | 'oficina' = 'boot', game: Game, anim: Animator, rig: Rig, time = 0; const planted = [false, false];
 
 // Em pé, a tela inteira gira 90°: funciona mesmo com a rotação do celular travada.
 function fit() {
@@ -79,7 +81,7 @@ const provar = provas(() => Math.max(0, Math.floor(game.percorrido / 60)));
 let fase = lab ? ABERTAS.laboratorio[0] : PRIMEIRA, partida: Partida | null = null; // a fase escolhida e a corrida em andamento
 let janela = ''; // os papéis que a viagem do modo sem fim tem na memória
 async function escolheFase(id: string) { const f = await buscaFase(id); if (f) { fase = f; usarTemas(pista(f).temas!); } return !!f; }
-function start(g: Game, chase = true) { aosPoucos(false); janela = ''; game = g; g.aoDeslocar = d => { anim.desloca(d); view.desloca(d); }; if (!chase) g.era.on = false; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
+function start(g: Game, chase = true) { aosPoucos(false); view.adesivos = view.etiquetas = null; janela = ''; game = g; g.aoDeslocar = d => { anim.desloca(d); view.desloca(d); }; if (!chase) g.era.on = false; anim = new Animator(); view.snap(0, 0); rig = anim.update(g.v, 0); planted[0] = planted[1] = false; }
 const meter = new Hud(), tutorial = new Tutorial($('bilhete'), $('gesto'));
 let auto = new Automatico(0), graf = -1; // no automático, o nível desce sozinho se o aparelho não acompanhar
 const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.tremor; view.calmo = calmo(); stage.toggleAttribute('data-calmo', view.calmo); if (graf !== cfg.graficos) { graf = cfg.graficos; auto = new Automatico(((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ? 1 : 0); muda = false; view.alivio = 0; view.quality = 1; view.setNivel(graf ? graf - 1 : auto.nivel); view.resize(); } };
@@ -87,18 +89,19 @@ const applyCfg = () => { setVolume(cfg.musica, cfg.efeitos); view.tremor = cfg.t
 // Uma folha passa por cima e revela a cena nova já em andamento
 function passaFolha() { const f = $('folha'); f.classList.remove('passa'); if (view.calmo) return; void f.offsetWidth; f.classList.add('passa'); }
 const ui = new UI($('ui'), {
-  play(f) { if (chamando) return; if (!f && treino) { tentativa(); return; } if (!f && rival && (rival.nome || rival.onde === 'campanha')) { revanche(); return; } rival = null; if (f) fase = f; const s = active(), c = lab ? null : cenaAntes(fase.id, s), vai = () => corre((lab ? LABORATORIO : ehAlem(fase) ? DO_ALEM : CAMPANHA).prepara({ fase }, active())); if (!c) vai(); else if (c === 'prologo') jogaPrologo(vai); else encena(c, vai); },
+  play(f) { if (chamando) return; if (!f && !treino && oficina?.testando) { oficina.denovo(); return; } if (!f && treino) { tentativa(); return; } if (!f && rival && (rival.nome || rival.onde === 'campanha')) { revanche(); return; } rival = null; if (f) fase = f; const s = active(), c = lab ? null : cenaAntes(fase.id, s), vai = () => corre((lab ? LABORATORIO : ehAlem(fase) ? DO_ALEM : CAMPANHA).prepara({ fase }, active())); if (!c) vai(); else if (c === 'prologo') jogaPrologo(vai); else encena(c, vai); },
   semFim() { rival = null; const v = valendo.semente(); if (v) proxSemente = v; else if (!pronta(proxSemente)) { const t = [0, 1, 2, 3, 4].filter(temaPronto); if (t.length) proxSemente = sementeCom(new Set(t)); } valendo.larga(proxSemente); corre(INFINITO.prepara({ semente: proxSemente }, active())); voltas++; },
   preparaSemFim() { trazer(0); trazManobras(); const l = [proxSemente, ...valendo.sementes]; if (l.some(s => !pronta(s))) usarTemas([...new Set([...game.level.temas, ...l.map(s => papeisDe(ATUAL, s)[0])])]); },
   dia(outra) { if (chamando) return; if (outra && rival?.onde === 'dia') { revanche(); return; } rival = null; const s = active(), d = (s && emDia(s)?.dia) || diaDe(hora()); corre(CORRIDA_DO_DIA.prepara({ data: d, extra: vigente(d)?.evento.corrida }, s)); },
   preparaDia() { trazer(0); const s = active(), d = (s && emDia(s)?.dia) || diaDe(hora()); usarTemas([...new Set([...CORRIDA_DO_DIA.prepara({ data: d, extra: vigente(d)?.evento.corrida }, s).pista.temas!, ...game.level.temas])]); },
   encerra() { finish(); },
   resume() { ui.show(''); hud.hidden = false; mode = 'volta'; voltaT = 0; voltaN = 0; },
-  quit(s = 'home') { if (treino) { fimDoTreino(false); return; } largou(); passaFolha(); lobby(lab ? 'lab' : s); },
+  quit(s = 'home') { if (treino) { fimDoTreino(false); return; } if (oficina?.testando) { oficina.volta(); return; } largou(); passaFolha(); lobby(lab ? 'lab' : s); },
   fases: () => ABERTAS[fase.mundo], atual: () => fase, borracha: () => { const e = mundoDe(fase.mundo)?.estilo ?? 0; return view.borracha(ESTILOS[e] ? e : 0); },
   abre: m => (sonsDe(mundoDe(m)?.estilo), abreMundo(m)).then(l => l.length > 0, () => false),
   prepara(f) { if (cenaAntes(f.id, active())) void trazCenas(); if (lab) trazer(0); else sonsDe(mundoDe(f.mundo)?.estilo); usarTemas([...pista(f).temas!, ...game.level.temas]); }, // desenha os cenários enquanto o jogador lê os detalhes
   changed() { applyCfg(); if (mode === 'menu' && (ui.screen === 'skin' || ui.screen === 'vitrine')) { game.troca(hexOf(ui.skin)); } },
+  oficina: { abre: abreOficina, testando: () => !!oficina?.testando },
   palco: { // o que o multiplayer pede ao jogo: desenhar a pista, largar, parar
     async prepara(p) { if (p.fonte) { trazer(0); trazManobras(); } else sonsDe(p.estilo); await papeis_(p.temas ?? [0]); },
     larga(p, cria) { largou(); rival = null; disputa = null; adv = null; rec = null; view.rival = null; placa.abre(null); partida = { modo: SALA, fase: null, pista: p, aula: false, ensaio: true }; traje = { ...ui.skin }; sfx.recomeca(); passaFolha(); usarTemas(p.temas ?? [0]); start(new Game(false, false, p)); aoVivo = cria(game); errors = 0; venceu = false; bracos = 0; chegou = false; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end, 0); tutorial.comeca(false); },
@@ -182,21 +185,21 @@ function duela(q: Quem, tipo: Tipo) {
 function repete(id: string) { const s = active(), f = estante.fichas.find(q => q.id === id)?.meta; if (!s || !f?.semente) return; const igual = estante.fichas.map(q => q.meta).filter(m => m.pista === f.pista && situacao(m) === 'ok'), m = maisLonge(igual) ?? f, edicao = edicaoDe(f.pista) ?? ATUAL, P = () => INFINITO.prepara({ semente: f.semente, repete: f.repete ?? f.id, edicao }, s); void contra(P(), m.id, 'tempo', 'infinito', () => P().pista); }
 // ——— Treino ——— o laudo de uma corrida (a que acabou agora ou, no Laboratório 2.0, uma das gravadas) e o treino de um trecho dela. Lê gravações; não escreve em lugar nenhum
 // ultima: a corrida de campanha que acabou de acabar. antes: para onde voltar quando o treino termina
-let TR: typeof import('./treino') | null = null, ultima: { c: Gravada; monta: () => Partida['pista']; nome: string } | null = null, antes: { partida: Partida | null; rival: { onde: 'campanha' | 'dia' | 'infinito'; tipo: Tipo; id: string; nome?: string } | null } | null = null; const trazTR = async () => TR ??= await import('./treino'); if (LAB_2) void trazTR(); let laudo: { c: Gravada; monta: () => Partida['pista']; l: Laudo; nome: string } | null = null, treino: Treino | null = null; const quadroT = document.createElement('div'); quadroT.id = 'treino'; quadroT.hidden = true; $('rival').after(quadroT);
+let TR: typeof import('./treino') | null = null, ultima: { c: Gravada; monta: () => Partida['pista']; nome: string } | null = null, antes: { partida: Partida | null; rival: { onde: 'campanha' | 'dia' | 'infinito'; tipo: Tipo; id: string; nome?: string } | null } | null = null; const trazTR = async () => TR ??= await import('./treino'); if (LAB_2) void trazTR(); let laudo: { c: Gravada; monta: () => Partida['pista']; l: Laudo; nome: string } | null = null, treino: Treino | Trecho | null = null; const quadroT = document.createElement('div'); quadroT.id = 'treino'; quadroT.hidden = true; $('rival').after(quadroT);
 async function abreLaudo(id: string): Promise<{ nome: string; falhas: Falha[] } | null> {
   try { const f = estante.fichas.find(q => q.id === id); if (!f || !TR) return null; if (f.meta.fase && !await buscaFase(f.meta.fase)) return null; const p = pistaDe(f.meta), c = await estante.le(id); if (!c || !serve(f.meta)) return null; laudo = { c, monta: p.monta, l: TR.examina(c, p.monta), nome: TR.nomeDaCorrida(c.meta) }; return { nome: laudo.nome, falhas: laudo.l.falhas }; } catch (e) { console.error('laudo', e); return null; }
 }
 async function examinaUltima(): Promise<Falha[]> { const u = ultima; if (!u) return []; try { const T = await trazTR(); if (laudo?.c !== u.c) laudo = { ...u, l: T.examina(u.c, u.monta) }; return laudo.l.falhas; } catch (e) { console.error('laudo', e); return []; } }
 function treinaFalha(i: number) { const f = laudo?.l.falhas[i]; if (!laudo || !f || !TR) return; if (!LAB_2 && !antes) antes = { partida, rival }; treino = new TR.Treino(laudo.c, laudo.monta, laudo.l, f); usarTemas(laudo.monta().temas ?? [0]); tentativa(); }
 function tentativa() {
-  const T = treino!, g = T.prepara(); passaFolha(); partida = { modo: TREINO, fase: null, pista: { percurso: '' }, aula: false, ensaio: true }; rival = null; disputa = null; adv = null; view.rival = null; rec = null; placa.abre(null); traje = { ...ui.skin }; sfx.recomeca(); start(g); view.snap(g.p.x, g.p.chao); errors = g.errors; venceu = false; mode = 'play'; ui.show(''); hud.hidden = false; tutorial.comeca(false);
+  const T = treino!, g = T.prepara(); passaFolha(); partida = { modo: TREINO, fase: null, pista: { percurso: '' }, aula: false, ensaio: true }; rival = null; disputa = null; adv = null; view.rival = null; rec = null; placa.abre(null); traje = { ...ui.skin }; sfx.recomeca(); start(g); view.snap(g.p.x, g.p.chao); if (oficina?.testando) [view.adesivos, view.etiquetas] = camadasT; errors = g.errors; venceu = false; mode = 'play'; ui.show(''); hud.hidden = false; tutorial.comeca(false);
   meter.reset(hexOf(roupa()), g.level.pages, g.level.end, 0); quadroT.hidden = false; quadroT.className = ''; quadroT.innerHTML = `<b>${T.falha.titulo.split(':')[0]}</b><span>${[0, 1, 2].map(i => `<i class="${i < T.seguidos ? 'on' : ''}"></i>`).join('')}</span><small></small>`;
 }
 function olhaTreino(dt: number) {
   const T = treino!, q = T.olha(game, dt); if (!q) { const f = T.ultima; if (T.estado === 'errou' && f && !quadroT.lastElementChild!.textContent) quadroT.lastElementChild!.textContent = (f.tipo === T.falha.tipo ? f.titulo.split(': ')[1] : f.titulo) + (f.ms ? `, ${(f.ms / 1000).toFixed(2).replace('.', ',')} s` : ''); return; }
   if (q === 'errou') { quadroT.className = 'ruim'; T.ultima = null; } else if (q === 'passou') { quadroT.className = 'bom'; quadroT.querySelectorAll('i')[T.seguidos - 1]?.classList.add('on'); quadroT.lastElementChild!.textContent = 'isso!'; } else if (q === 'dominou') fimDoTreino(true); else tentativa();
 }
-function fimDoTreino(sim: boolean) { const T = treino!; treino = null; partida = null; quadroT.hidden = true; silencia(); passaFolha(); if (!LAB_2) { partida = antes?.partida ?? null; rival = antes?.rival ?? null; antes = null; mode = 'end'; hud.hidden = true; fimT = time; ui.fimDoTreino(sim ? `Trecho dominado na tentativa ${T.tentativa}!` : ''); return; } lobby('lab'); ui.laudo(laudo ? { nome: laudo.nome, falhas: laudo.l.falhas } : null, sim ? `Trecho dominado na tentativa ${T.tentativa}!` : ''); }
+function fimDoTreino(sim: boolean) { const T = treino!; treino = null; partida = null; quadroT.hidden = true; silencia(); passaFolha(); if (oficina?.testando) { oficina.treinou(sim, T.tentativa); return; } if (!LAB_2) { partida = antes?.partida ?? null; rival = antes?.rival ?? null; antes = null; mode = 'end'; hud.hidden = true; fimT = time; ui.fimDoTreino(sim ? `Trecho dominado na tentativa ${T.tentativa}!` : ''); return; } lobby('lab'); ui.laudo(laudo ? { nome: laudo.nome, falhas: laudo.l.falhas } : null, sim ? `Trecho dominado na tentativa ${T.tentativa}!` : ''); }
 // ——— Desafio de outra pessoa ——— o que vem de fora é um palpite até ser refeito aqui. Daqui não sai nada para marcas, moedas ou itens: quem joga é o jogador
 let desafio: { d: Desafio; c: Gravada; codigo: string; aberto: boolean; porque: string } | null = null, pendente = acha(location.hash) ?? '', sala_ = convite(location.hash) ?? '', lendo = false;
 const PORQUE: Record<string, string> = { tamanho: 'Este desafio veio incompleto.', marca: 'Isto não é um desafio do RABISCO.', futuro: 'Este desafio é de outra versão do jogo. Atualize a página e tente de novo.', integridade: 'Este desafio veio estragado ou foi alterado.', estrutura: 'Não deu para ler este desafio.' };
@@ -331,10 +334,33 @@ function finishLab2() {
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const P = partida!, r = resultado(game), monta = () => pista(P.fase!), c = rec?.fecha({ id: novoId(), quando: Date.now(), modo: 'campanha', pista: 'lab2', fisica: game.level.regra ?? FISICA, aula: false, skin: { ...traje! }, fase: P.fase!.id }, { fim: r.fim, pontos: r.pontos, tempo: r.tempo, precisao: r.precisao, notas: [...r.notas], erros: r.erros, combo: r.combo, metros: r.metros, pct: r.pct }) ?? null; rec = null;
   laudo = c && TR ? { c, monta, l: TR.examina(c, monta), nome: P.fase!.nome } : null; ui.end({ r, reg: null, fase: P.fase!, liberou: null, caderno: null, ganhou: null, duelo: null, falhas: laudo?.l.falhas ?? [] });
 }
+// ——— Oficina do Desenhista ——— o editor é um módulo à parte, baixado só quando alguém abre. Daqui ele recebe a folha para desenhar e o jogo para testar; nada do jogo salvo passa por ele
+let oficina: Oficina | null = null;
+async function abreOficina(): Promise<boolean> {
+  try { const m = await import('./oficina'); if (mode !== 'menu') return true; oficina ??= new m.Oficina({
+    view, stage, girado: () => rotated, tamanho: () => [stage.clientWidth, stage.clientHeight], toque: n => { sfx.ui(n); }, temas: l => { usarTemas(l); }, pronto: temaPronto, vira: passaFolha, calmo: () => view.calmo, nivel: () => view.nivel, pele: () => ({ ...ui.skin }), copia: LAB_2 || Q.has('cadernos') || Q.has('test'),
+    abre() { ui.show(''); hud.hidden = true; mode = 'oficina'; silencia(); aosPoucos(false); }, sai() { passaFolha(); lobby(); },
+    async corre(o) {
+      if (chamando) return; chamando = true; sonsDe(o.pista.estilo); trazer(0); trazManobras(); await papeis_(o.pista.temas ?? [0]); chamando = false; if (!oficina?.testando) return; largou(); rival = null; disputa = adv = null; view.rival = null; placa.abre(null); partida = { modo: OFICINA, fase: null, pista: o.pista, aula: false, ensaio: true }; traje = { ...ui.skin }; sfx.recomeca(); passaFolha(); start(new Game(false, false, o.pista, a => { rec?.ato(a); })); o.prepara?.(game); if (game.p.x) view.snap(game.p.x, game.p.y);
+      rec = o.grava ? new Gravador(game) : null; view.tidos = new Set(); [view.adesivos, view.etiquetas] = o.camadas; errors = game.errors; venceu = false; bracos = 0; chegou = false; mode = 'play'; ui.show(''); hud.hidden = false; meter.reset(hexOf(ui.skin), game.level.pages, game.level.end, 0); tutorial.comeca(false);
+    },
+    treina(T, camadas) { sonsDe(oficina!.mundo); trazer(0); trazManobras(); treino = T; camadasT = camadas; tentativa(); },
+    async assiste(c, monta, titulo, camadas, fim) {
+      if (chamando) return; chamando = true; try { const [m, N] = await Promise.all([import('./replay/visor'), import('./replay/corridas'), papeis_(monta().temas ?? [0])]); chamando = false; sonsDe(monta().estilo); trazManobras(); silencia(); passaFolha(); hud.hidden = false; hud.toggleAttribute('data-replay', true); view.rival = null; view.skin = { ...PADRAO, ...c.meta.skin }; view.tidos = new Set(); [view.adesivos, view.etiquetas] = camadas; ui.show('');
+        const v = visor = new m.Visor($('visor'), c, monta, true, { view, painel: { reset: g => meter.reset(hexOf(c.meta.skin), g.level.pages, g.level.end), update: g => meter.update(g) }, girado: () => rotated, titulo, sub: `${N.cent(c.meta.r.tempo)} · ${c.meta.r.pontos.toLocaleString('pt-BR')} pontos · ${N.FIM[c.meta.r.fim]}`, toque: n => sfx.ui(n), fecha: () => { visor = null; v.fecha(); hud.toggleAttribute('data-replay', false); silencia(); passaFolha(); hud.hidden = true; mode = 'oficina'; fim(); } }); mode = 'replay'; } catch (e) { chamando = false; console.error('replay', e); fim(); }
+    },
+    para() { rec = null; partida = null; view.adesivos = view.etiquetas = null; hud.hidden = true; ui.show(''); silencia(); aosPoucos(false); passaFolha(); mode = 'oficina'; },
+    laudo: async (c, monta) => (await trazTR()).examina(c, monta).falhas,
+  }); await oficina.entra(); return true; } catch (e) { console.error('oficina', e); return false; }
+}
+let camadasT: [Renderer['adesivos'], Renderer['etiquetas']] = [null, null];
+function finishOficina() {
+  mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const r = resultado(game), q = oficina!.meta, c = rec?.fecha({ id: novoId(), quando: Date.now(), modo: 'campanha', pista: q.digital, fisica: game.level.regra ?? FISICA, aula: false, skin: { ...traje! }, fase: `oficina:${q.id}`, ...(game.level.rotas ? { rota: game.rota } : {}) }, { fim: r.fim, pontos: r.pontos, tempo: r.tempo, precisao: r.precisao, notas: [...r.notas], erros: r.erros, combo: r.combo, metros: r.metros, pct: r.pct }) ?? null; rec = null; oficina!.acabou(r, c, game.p.x, [...game.level.rotas?.achados ?? []]);
+}
 function finish() {
   if (aoVivo) { ui.salas?.acabou(); return; }
   if (partida?.modo === PROLOGO) { if (game.over === 'fell') doPrologo('buraco'); else acabaPrologo(); return; }
-  if (partida?.modo === LABORATORIO && LAB_2) { finishLab2(); return; } if (partida?.modo === INFINITO) { finishSemFim(); return; } if (partida?.modo === CORRIDA_DO_DIA) { finishDia(); return; } if (partida?.modo === DO_ALEM) { finishAlem(); return; }
+  if (partida?.modo === OFICINA) { finishOficina(); return; } if (partida?.modo === LABORATORIO && LAB_2) { finishLab2(); return; } if (partida?.modo === INFINITO) { finishSemFim(); return; } if (partida?.modo === CORRIDA_DO_DIA) { finishDia(); return; } if (partida?.modo === DO_ALEM) { finishAlem(); return; }
   mode = 'end'; hud.hidden = true; if (game.over !== 'win') sfx.derrota(); fimT = time; const g = game, s = partida?.ensaio ? null : active(), r = resultado(g), duelo = partida?.modo === CAMPANHA ? guarda(r) : null, f = partida?.fase ?? fase, prog = s?.fases ?? {}, lista = ABERTAS[f.mundo], antes = lista.filter(q => faseAberta(q, prog)).length, livros = MUNDOS.filter(m => mundoAberto(m, prog)).length, reg = partida ? partida.modo.registra(partida, r, s) : null, liberou = lista.filter(q => faseAberta(q, prog))[antes] ?? null, caderno = MUNDOS.filter(m => mundoAberto(m, prog))[livros] ?? null; if (caderno) { sonsDe(caderno.estilo); void abreMundo(caderno.id).catch(() => null); } let ganhou = null;
   if (s && reg) { s.record = Math.max(s.record, r.pontos); s.pct = Math.max(s.pct, r.pct); s.combo = Math.max(s.combo, r.combo); s.runs++; if (partida?.modo === CAMPANHA) anotaHabilidades(s, r); if (partida?.modo === CAMPANHA) conta({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, estrelas: reg.concluiu ? reg.estrelas : 0, r }); if (partida?.modo === CAMPANHA) ganha({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, resultado: r }); if (partida?.modo === CAMPANHA) ganhou = rendeu({ modo: 'campanha', fase: f.id, concluiu: reg.concluiu, primeira: reg.primeira, antes: reg.antes, r }); persist(); if (reg?.novo) avisa({ t: 'recorde', fase: f.id, pontos: r.pontos }); } // o resumo do cartão continua no formato antigo
   if (g.tutDone) fimDaAula(); const prox = reg?.concluiu ? lista[lista.indexOf(f) + 1] : null; if (prox) usarTemas([...g.level.temas, ...pista(prox).temas!]); // já vai preparando a próxima
@@ -345,7 +371,7 @@ $('pular').onclick = () => { sfx.ui('ui_click'); if (partida?.modo === PROLOGO) 
 const querSair = () => { if (!aoVivo || !ui.salas) return; if (ui.screen === 'salas') { ui.salas.saindo = false; ui.show(''); } else { ui.salas.pedeSaida(); ui.show('salas'); } };
 $('pause').onclick = () => { sfx.ui('ui_click'); if (aoVivo) querSair(); else pause(); };
 const gestos: { d: Dir; hora: number }[] = []; // esperam o próximo quadro, que os encaixa no passo certo da física
-bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], () => mode === 'play' && !game.over && game.p.pedeCorrida, (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && ui.screen && d === 'up' && time - fimT > .6) { sfx.calaConclusao(); sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
+bindInput(stage, () => rotated, () => [34, 22, 13][cfg.swipe], () => mode === 'play' && !game.over && game.p.pedeCorrida, (d, hora) => { if (mode === 'play') gestos.push({ d, hora }); else if (mode === 'end' && oficina?.testando) { if (d === 'up' && time - fimT > .6) oficina.denovo(); } else if (mode === 'end' && ui.screen && d === 'up' && time - fimT > .6) { sfx.calaConclusao(); sfx.ui('ui_confirm'); ui.again(); } }); // no fim, deslizar para cima já recomeça
 stage.addEventListener('pointerdown', () => { if (mode === 'play' && (game.over === 'caught' || game.over === 'fell' || (game.over === 'win' && game.level.final)) && game.overT > .4 && !treino) finish(); }); // toque pula a cena
 addEventListener('resize', fit); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', pause); addEventListener('blur', pause);
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (aoVivo) querSair(); else if (mode === 'play') pause(); else if (mode === 'pause' && ui.screen === 'pause') { sfx.ui('ui_confirm'); mode = 'pause'; $('ui').querySelector<HTMLElement>('[data-a="voltar-jogo"]')?.click(); } } });
@@ -354,10 +380,10 @@ for (const e of ['gesturestart', 'contextmenu', 'dragstart']) document.addEventL
 document.addEventListener('touchmove', e => { if (rotated || !(e.target as HTMLElement).closest?.('.rola')) e.preventDefault(); }, { passive: false });
 // Com a tela girada por código, a rolagem do navegador usaria o eixo errado: aqui ela é feita à mão, com um pouco de inércia
 { let el: HTMLElement | null = null, x = 0, v = 0, andou = 0, raf = 0;
-  $('ui').addEventListener('pointerdown', e => { cancelAnimationFrame(raf); el = rotated ? (e.target as HTMLElement).closest<HTMLElement>('.rola') : null; x = e.clientX; v = andou = 0; });
+  for (const R of [$('ui'), $('oficina')]) R.addEventListener('pointerdown', e => { cancelAnimationFrame(raf); el = rotated ? (e.target as HTMLElement).closest<HTMLElement>('.rola') : null; x = e.clientX; v = andou = 0; });
   addEventListener('pointermove', e => { if (!el) return; const d = e.clientX - x; x = e.clientX; el.scrollTop += d; v = v * .5 + d * .5; andou += Math.abs(d); });
   const solta = () => { const a = el; el = null; if (!a) return; const f = () => { a.scrollTop += v; v *= .94; if (Math.abs(v) > .3) raf = requestAnimationFrame(f); }; f(); }; addEventListener('pointerup', solta); addEventListener('pointercancel', solta);
-  $('ui').addEventListener('click', e => { if (rotated && andou > 12) { e.stopPropagation(); e.preventDefault(); } }, true); }
+  for (const R of [$('ui'), $('oficina')]) R.addEventListener('click', e => { if (rotated && andou > 12) { e.stopPropagation(); e.preventDefault(); } }, true); }
 
 // Abertura: página em branco, o lápis desenha o nome, o corredor entra, a borracha espia, o menu chega.
 // Quem já jogou vê uma versão curta. Um toque pula. Ela nunca espera mais do que o carregamento de verdade.
@@ -397,6 +423,7 @@ function viagem(g: Game, parado = false) {
 }
 // Um quadro: física em passos fixos, animação e desenho no instante exato entre dois passos
 function tick(dt: number, agora = 0) { // agora = hora deste quadro; sem ela, o gesto vale desde o começo do quadro
+  if (mode === 'oficina') { gestos.length = 0; if (++quadro % 4 === 0) preparar(); oficina?.quadro(dt); music(0, false); return; }
   if (mode === 'cena') { gestos.length = 0; palco?.quadro(dt); music(0, false); return; }
   if (gestos.length) { if (mode === 'play') for (const q of gestos) game.toque(q.d, agora ? Math.max(0, Math.min(.25, (agora - q.hora) / 1000)) : dt); gestos.length = 0; }
   if (mode === 'replay') { gestos.length = 0; if (document.hidden) visor?.pausa(); if (visor?.jogo.proximoPapel !== undefined) viagem(visor.jogo, !visor.tocando); else if (++quadro % 30 === 0) preparar(); visor?.quadro(dt); deslizar(visor?.tocando && !visor.procurando && !document.hidden ? visor.jogo.noPapel() : null); music(visor?.tocando ? visor.jogo.flow.level : 0, !!visor?.tocando && !document.hidden); return; }
@@ -448,7 +475,7 @@ function adapt() {
   let x = 0, y = 0, id = -1; $('ui').addEventListener('pointerdown', e => { id = ui.screen === 'album' || ui.screen === 'desafios' || ui.screen === 'mundos' ? e.pointerId : -1; x = e.clientX; y = e.clientY; });
   $('ui').addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = -1; const a = e.clientX - x, b = e.clientY - y, h = rotated ? b : a, v = rotated ? a : b; if (Math.abs(h) > 46 && Math.abs(h) > Math.abs(v) * 1.5) { girou = performance.now(); ui.arrasta(h < 0 ? 1 : -1); } });
   $('ui').addEventListener('click', e => { if (performance.now() - girou < 80) { e.stopPropagation(); e.preventDefault(); } }, true); }
-const q = Q, api = { cenario: { usarTemas, aosPoucos, temaPronto, preparar, adianta, faixasDe }, estante, get visor() { return visor; }, get adv() { return adv; }, get disputa() { return disputa; }, get rec() { return rec; }, pistaDe, recebe: recebeDuelo, recebidas, aceita, get desafio() { return desafio; }, vePendente, set pendente(v: string) { pendente = v; }, assiste, repete, duela, rivais, encena, get palco() { return palco; }, get chamando() { return chamando; }, tick, pose, ui, trazPintor, pintor, set oficial(v: boolean) { oficial = v; }, get oficial() { return oficial; }, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, ensaio(semente: string, o: Ensaio, edicao: Edicao = ATUAL) { const P = INFINITO.prepara({ semente, ensaio: o, edicao }, active()); usarTemas(P.pista.temas!); corre(P); }, get fonte() { return partida?.pista.fonte ?? null; }, semente(s: string) { proxSemente = s; usarTemas(papeisDe(ATUAL, s)); }, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
+const q = Q, api = { get oficina() { return oficina; }, cenario: { usarTemas, aosPoucos, temaPronto, preparar, adianta, faixasDe }, estante, get visor() { return visor; }, get adv() { return adv; }, get disputa() { return disputa; }, get rec() { return rec; }, pistaDe, recebe: recebeDuelo, recebidas, aceita, get desafio() { return desafio; }, vePendente, set pendente(v: string) { pendente = v; }, assiste, repete, duela, rivais, encena, get palco() { return palco; }, get chamando() { return chamando; }, tick, pose, ui, trazPintor, pintor, set oficial(v: boolean) { oficial = v; }, get oficial() { return oficial; }, start, view, escolheFase, get fase() { return fase; }, get pista() { return pista(fase); }, avisa, anim: () => anim, time: () => time, ensaio(semente: string, o: Ensaio, edicao: Edicao = ATUAL) { const P = INFINITO.prepara({ semente, ensaio: o, edicao }, active()); usarTemas(P.pista.temas!); corre(P); }, get fonte() { return partida?.pista.fonte ?? null; }, semente(s: string) { proxSemente = s; usarTemas(papeisDe(ATUAL, s)); }, begin(m: typeof mode) { mode = m; ui.show(''); hud.hidden = m !== 'play'; }, get game() { return game; }, get mode() { return mode; }, get rig() { return rig; }, get vp() { return game.v; } };
 export type Api = typeof api;
 if (q.has('test')) Object.assign(window, { rab: api });
 else {
