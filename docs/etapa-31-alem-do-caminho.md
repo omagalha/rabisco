@@ -1,6 +1,6 @@
 # Etapa 31: Além do Caminho (v0.31.0)
 
-Três percursos experimentais com escolha de caminho e nove fragmentos escondidos. Ficam em **Seus cadernos → Além do Caminho**. As 45 fases, a física, o Flow, os pontos e a economia não mudaram. Só em prévia até o Thales aprovar.
+Três percursos experimentais com escolha de caminho e nove fragmentos escondidos. Ficam em **Seus cadernos → Além do Caminho**. As 45 fases, a física, o Flow, os pontos e a economia não mudaram. Aprovado pelo Thales e publicado em 28/12/2026.
 
 ## Como se joga
 - Antes da bifurcação aparecem duas placas, e os caminhos à frente ficam a lápis. Uma faixa no chão mostra a zona da escolha.
