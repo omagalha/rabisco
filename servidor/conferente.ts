@@ -15,7 +15,7 @@ export const TETO = { letras: 24000, passos: 30 * 60 * 120, porSegundo: 22, segu
 export const ARRASTO = 5; // metros. Medido: de 1 para trás a 3 para a frente
 export type Recusa = 'ilegivel' | 'versao' | 'modo' | 'pista' | 'aula' | 'longa' | 'frequencia' | 'adulterada' | 'nao_terminou';
 export interface Lida { d: Desafio; semente?: string; dia?: string }
-export interface Conferida { modo: 'infinito' | 'dia' | 'campanha'; pista: string; fisica: number; digital: string; r: { passos: number; pontos: number; metros: number; precisao: number; erros: number; combo: number; fim: string }; sinais: Record<string, number>; suspeita: boolean }
+export interface Conferida { modo: 'infinito' | 'dia' | 'campanha'; pista: string; fisica: number; digital: string; r: { passos: number; pontos: number; metros: number; precisao: number; erros: number; combo: number; fim: string }; sinais: Record<string, number>; suspeita: boolean; rota?: string; fragmentos?: string[] } // rota e fragmentos: só nas pistas com bifurcação, e saem da corrida refeita, nunca do que foi declarado
 export class Recusada extends Error { constructor(readonly motivo: Recusa) { super(motivo); } }
 const nao = (m: Recusa): never => { throw new Recusada(m); };
 // Barato: lê, confere tamanho, modo e ritmo dos gestos. Nada é simulado ainda
@@ -44,7 +44,7 @@ export async function confere({ d }: Lida): Promise<Conferida> {
   if (g.passos !== m.passos || i !== G.length || fim !== r.fim || g.score !== r.pontos || g.errors !== r.erros || g.best !== r.combo || Math.abs(r.metros - metros) > ARRASTO || g.notas.some((v, k) => v !== r.notas[k])) nao('adulterada'); if (m.modo !== 'infinito' && fim !== 'win') nao('nao_terminou');
   // Sinais de robô: não provam nada, só separam para alguém olhar. Um dedo varia uns 20 a 60 ms de um obstáculo para o outro
   const sinais: Record<string, number> = { gestos: G.length, amostras: tempos.length, variacao: tempos.length ? Math.round(desvio(tempos) * 10000) / 10 : 0, pausas: G.filter(q => q[1] === 'retoma').length }, suspeita = tempos.length >= 12 && sinais.variacao < 7;
-  return { modo: m.modo, pista: id, fisica, digital: digital(id, G), r: { passos: g.passos, pontos: g.score, metros, precisao: pr ?? 0, erros: g.errors, combo: g.best, fim }, sinais, suspeita };
+  return { modo: m.modo, pista: id, fisica, digital: digital(id, G), r: { passos: g.passos, pontos: g.score, metros, precisao: pr ?? 0, erros: g.errors, combo: g.best, fim }, sinais, suspeita, ...(g.level.rotas ? { rota: g.rota, fragmentos: [...g.level.rotas.achados] } : {}) };
 }
 export const digital = (pista: string, G: Desafio['gestos']) => { const t = pista + '|' + G.filter(q => q[1] !== 'retoma').map(q => q[0] + q[1][0]).join(); return digere(t) + digere([...t].reverse().join('')); };
 // Mesma corrida com retoques: a mesma sequência de gestos, quase nos mesmos instantes. Duas pessoas diferentes ficam longe disso

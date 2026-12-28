@@ -4,6 +4,7 @@ import { CONFORTO, OBSTACULOS, TIPOS, folgaMinima, grupoDe } from '../obstaculos
 import { NOME } from '../parkour';
 import { REGRAS } from '../regras';
 import { CONDICOES, type Condicao } from './objetivos';
+import { ANTES, DEPOIS, JUNTA, MAX_BIFURCACOES, leRotas } from '../rotas';
 import { TEMAS, TRILHAS } from './temas';
 import type { Fase, Mundo, Requisito } from './tipos';
 import { TRECHOS, expande } from './trechos';
@@ -65,6 +66,17 @@ export function valida(fases: readonly Fase[], mundos: readonly Mundo_[]): Probl
   const cor = new Map<string, number>(), anda = (id: string, trilha: string[]) => { if (cor.get(id) === 2) return; if (cor.get(id) === 1) { P('erro', id, `desbloqueio em círculo: ${[...trilha.slice(trilha.indexOf(id)), id].join(' → ')}`); return; } cor.set(id, 1); for (const q of pede(id)) if (F.has(q)) anda(q, [...trilha, id]); cor.set(id, 2); }; for (const f of fases) anda(f.id, []);
   if (fases.length && !fases.some(f => !f.desbloqueio.length && !M.get(f.mundo)?.desbloqueio.length)) P('erro', 'campanha', 'nenhuma fase começa aberta');
   return L;
+}
+// Regras de uma pista com bifurcações. As medidas das peças são conferidas rota por rota, com linear()
+export function validaRotas(percurso: string): string[] {
+  let A; try { A = leRotas(percurso); } catch (e) { return [(e as Error).message]; } const L: string[] = [], nua = (t: string) => buildLevel({ percurso: t }), corre = (t: string | undefined) => { const q = t ? le(t) : null; return q && typeof q === 'object' && 'corre' in q ? q.corre : 0; };
+  if (A.bifurcacoes.length > MAX_BIFURCACOES) L.push(`no máximo ${MAX_BIFURCACOES} bifurcações`);
+  A.troncos.forEach((t, i) => { const p = t.split(' '); if (i < A.bifurcacoes.length && corre(p[p.length - 1]) < ANTES) L.push(`o tronco ${i + 1} precisa terminar com ${ANTES} livres antes da bifurcação`); if (/[[\]]/.test(t) && t.split('[').length !== t.split(']').length) L.push(`o papel rasgado do tronco ${i + 1} atravessa a bifurcação`); });
+  A.bifurcacoes.forEach((b, i) => { const M = b.map(c => ({ c, p: c.percurso.split(' '), lv: nua(c.percurso) })), [q] = M; for (const { c, p, lv } of M) {
+    const o = `bifurcação ${i + 1}, ${c.ramo}`; if (lv.end !== q.lv.end) L.push(`${o}: ${lv.end} de comprimento, e o primeiro caminho tem ${q.lv.end}`); if (lv.floors[lv.floors.length - 1].y !== q.lv.floors[q.lv.floors.length - 1].y) L.push(`${o}: termina em outra altura`);
+    if (corre(p[0]) < DEPOIS) L.push(`${o}: precisa começar com ${DEPOIS} livres`); if (corre(p[p.length - 1]) < JUNTA) L.push(`${o}: precisa terminar com ${JUNTA} livres`); if (p.includes('P')) L.push(`${o}: virada de página só no tronco`); if (!lv.obs.length) L.push(`${o}: caminho vazio`); if (lv.obs[0]?.kind === 'g' && !['grampo', 'ladeira'].includes(lv.obs[0].tipo)) L.push(`${o}: não pode começar por um buraco`);
+    if (c.chave) { if (!(c.chave.manobra in NOME)) L.push(`${o}: manobra desconhecida`); else { const t = nua(A.troncos[i]); if (!t.obs.some(x => (OBSTACULOS[x.tipo].manobras as readonly string[]).includes(c.chave!.manobra))) L.push(`${o}: o tronco antes dela não tem onde fazer "${c.chave.manobra}"`); } }
+  } }); return L;
 }
 export const validaTrechos = () => Object.entries(TRECHOS).flatMap(([id, t]) => { const r = validaPercurso(`trecho ${id}`, `500 ${t.percurso} 600`).problemas, i = le(pecas(t.percurso)[0]), f = le(pecas(t.percurso).at(-1)!); if (!i || typeof i === 'string' || !('corre' in i) || !f || typeof f === 'string' || !('corre' in f)) r.push({ nivel: 'erro', onde: `trecho ${id}`, texto: 'precisa começar e terminar com corrida livre' }); return r.filter(p => p.texto !== 'nenhum obstáculo'); });
 export const validaCatalogo = (): Problema[] => { const s = TIPOS.map(t => t.sinal), L: Problema[] = []; if (new Set(s).size !== s.length) L.push({ nivel: 'erro', onde: 'catálogo', texto: 'dois obstáculos com o mesmo sinal' }); for (const t of TIPOS) if (t.sinal.length !== 1 || /[\dP@[\]]/.test(t.sinal)) L.push({ nivel: 'erro', onde: t.id, texto: 'o sinal precisa ser uma letra, diferente de P' }); return L; };

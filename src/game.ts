@@ -94,7 +94,7 @@ export class Game {
   get combo() { return this.flow.combo; } get best() { return this.flow.best; }
   folhaAt(x: number) { let i = 0; while (i < this.level.pages.length - 1 && x >= this.level.pages[i + 1]) i++; return i; }
   pageAt(x: number) { return this.level.temas[this.folhaAt(x)]; } // o tema da página, não o número dela
-  swipe(d: Dir) { if (this.over) return; this.aoGesto?.(d); this.p.swipe(d); }
+  swipe(d: Dir) { if (this.over) return; this.aoGesto?.(d); this.level.rotas?.gesto(d, this.p.x); this.p.swipe(d); }
   private pop(s: string, big = false, bad = false, sub = '', nota = 0) { this.pops.push({ x: this.p.x + 30, y: this.p.y + 130, s, sub, life: 1, big, bad, nota }); }
   private burst(n: number, up: number, c = THEMES[this.pageAt(this.p.x)].ink, x = this.p.x) {
     for (let i = 0; i < n; i++) this.emit(x + Math.random() * 16 - 8, this.p.y + 3, this.p.speed * .5 + Math.random() * 180 - 130, Math.random() * up, 1 + Math.random() * 2.4, .3 + Math.random() * .3, c);
@@ -208,6 +208,13 @@ export class Game {
     const p = this.p, f = this.embalo(); this.chiado -= dt; if (this.chiado <= 0) { this.chiado = .11; if (!this.demo) this.voz.raspa(f); }
     if (Math.random() < dt * (40 + 70 * f)) this.emit(p.x - 18 - 12 * Math.random(), p.y + 4, p.speed * .25 - 120 * Math.random(), (90 + 190 * f) * (.4 + .6 * Math.random()), 1.2 + 2.6 * Math.random(), .3 + .3 * Math.random(), Math.random() < .3 ? this.cor : THEMES[this.pageAt(p.x)].ink);
   }
+  // ——— Caminhos ——— a regra está em rotas.ts; aqui, só o que se ouve e se vê
+  aoAchar: ((id: string) => void) | null = null; get rota() { return this.level.rotas?.rota ?? ''; }
+  private percorre(dt: number) {
+    const R = this.level.rotas!, p = this.p, n = R.achados.length; if (R.passo(p.x, p.y, dt, p.st !== 'fall' && p.st !== 'caught')) { this.kick -= .05; this.tatil = [14]; if (!this.demo) this.voz.escolheu(); }
+    for (const id of R.achados.slice(n)) { this.tatil = [12, 30, 24]; if (!this.demo) this.voz.fragmento(); this.pop('Fragmento!', true); this.fx(FX.anel, 0, 66, 190, .5, this.cor); this.burst(14, 260, this.cor); this.aoAchar?.(id); }
+  }
+  private abriuSecreto() { this.pop('Um traço novo apareceu…', true); this.pops[this.pops.length - 1].y += 48; this.tatil = [10, 40, 10, 40, 30]; if (!this.demo) this.voz.segredo(); }
   // ——— Supercorrida ———
   riscos: { x: number; y: number; f: number; t: number }[] = Array.from({ length: 26 }, () => ({ x: 0, y: 0, f: 0, t: 9 })); private riscoN = 0; // marcas de grafite que os pés deixam no chão
   pulso = 9; espetaculo = 9; private sufoco = false; private travessia: Obs | null = null; // tempo desde o último impulso e desde a última travessia espetacular
@@ -270,7 +277,7 @@ export class Game {
   }
   private clean(o: Obs, nota: Nota, move: Move) {
     this.soltou = ''; const r = this.flow.hit(nota), top = r.subiu && this.flow.stage === MAX; this.notas[nota]++; this.seguidos = nota === 3 ? this.seguidos + 1 : 0; this.sequencia = Math.max(this.sequencia, this.seguidos); this.manobras[move] = (this.manobras[move] ?? 0) + 1; if (nota === 3) this.primor[move] = (this.primor[move] ?? 0) + 1; if (o.tipo === 'fresta' || o.tipo === 'chamine') this.parede = Math.max(this.parede, o.h); this.certas[o.tipo] = (this.certas[o.tipo] ?? 0) + 1; this.ato({ t: 'manobra', manobra: move, nota, obstaculo: o.kind, combo: this.combo }); if (r.subiu) this.ato({ t: 'flow', estagio: this.flow.stage });
-    this.score += r.pontos; this.era.hit(nota, this.flow.stage);
+    this.score += r.pontos; this.era.hit(nota, this.flow.stage); if (this.level.rotas?.manobra(move, nota)) this.abriuSecreto();
     if (!top) this.pop(NOTAS[nota], false, false, r.subiu ? '' : NOME[move], nota); this.tinta(nota, top); // ao subir de estágio, o anúncio do Flow já ocupa a tela
     if (nota === 3) this.tatil = [11]; if (top) this.maximo();
     if (!this.demo) { if (r.subiu) this.voz.flow(this.flow.stage); if (nota > 1 && !top) this.voz.perfeito(this.combo, nota === 3 ? r.subiu ? .6 : 1 : .5, nota === 3 ? this.estilo : 0); if (o.hint && o.kind === 'd') this.tutDone = true; }
@@ -317,6 +324,7 @@ export class Game {
     const dt = real * this.scale, p = this.p;
     if (this.demo) this.bot();
     this.flow.update(dt); this.sinceMax += dt; p.mult = this.flow.mult; p.stage = this.flow.stage; p.update(dt);
+    if (this.level.rotas && !this.over) this.percorre(dt);
     if (!this.over) {
       if (this.era.doomed && !(p.trinca > 0) && p.st !== 'fall' && p.st !== 'air' && p.st !== 'climb' && p.st !== 'salva') this.lose();
       else if (p.x > this.level.end || this.encerra?.(this)) { this.over = 'win'; if (!this.demo) this.voz.vitoria(); this.chegada(); }

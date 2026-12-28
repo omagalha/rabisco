@@ -3,6 +3,7 @@ import { MAX } from './flow';
 import type { Game } from './game';
 import * as lab2 from './lab2-desenho';
 import { alturaRegua, subida, type Floor, type Level, type Obs } from './level';
+import { caminhos, placas } from './rotas-desenho';
 import { FUNDO } from './physics';
 import type { Pt, Rig } from './skeleton';
 import { pintor } from './cosmeticos/pintor';
@@ -56,6 +57,7 @@ export class Renderer {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private boil = 0;
   alivio = 0; get carga() { return cargaDe(this.nivel, this.alivio, this.calmo); } // alivio: no Auto, os efeitos dos cosméticos cedem antes do cenário
   nivel = 0; setNivel(n: number) { if (n === this.nivel) return; this.nivel = n; graficos(n); this.resize(); }
+  tidos: ReadonlySet<string> = new Set(); // fragmentos que o jogador já tem: aparecem só como marca
   cam = new Camera(); menu = false; quality = 1; private cw = 0; private ch = 0;
   private chunks: Chunk[] = []; private built: Level | null = null; private obsPath = new WeakMap<Obs, Path2D[]>(); private versao = 0; private prontos = new WeakMap<Floor, number>(); private dots: HTMLCanvasElement[] = [];
   stick = new Stick(); tremor = true; calmo = false; enfeite: ((g: CanvasRenderingContext2D, W: number, H: number, x: number, t: number, escuro: boolean, parado: boolean) => void) | null = null; // evento sazonal, atrás do chão
@@ -158,16 +160,18 @@ export class Renderer {
     const v = this.calmo ? 0 : this.time * 5, o = (u: number) => 7 * u * Math.sin(v - u * 4); g.fillStyle = '#d6322c'; g.beginPath(); g.moveTo(x, y - 158); for (let i = 1; i <= 6; i++) { const u = i / 6; g.lineTo(x + 92 * u, y - 160 + 10 * u + o(u) * 1.4); } for (let i = 6; i >= 0; i--) { const u = i / 6; g.lineTo(x + (i === 6 ? 78 : 92 * u), y - 134 + 10 * u + o(u) * 1.4 - (i === 6 ? 10 : 0)); } g.closePath(); g.fill(); g.lineWidth = 3; g.stroke(); g.restore();
   }
 
-  private build(lv: Level) { this.built = lv; this.chunks = []; this.obsPath = new WeakMap(); this.prontos = new WeakMap(); this.cresce(lv); }
+  private build(lv: Level) { this.built = lv; this.chunks = []; this.obsPath = new WeakMap(); this.prontos = new WeakMap(); this.ponta = null; this.cresce(lv); }
+  private ponta: Floor | null = null; // nas bifurcações, o piso que ainda vai continuar: o último pedaço dele é refeito quando ele cresce
   // Desenha o chão que ainda não foi desenhado. Na campanha é tudo de uma vez; no modo sem fim, só o que acabou de ser gerado
   private cresce(lv: Level) {
     const W = 420, semFim = lv.end === Infinity, ult = lv.floors[lv.floors.length - 1]; this.versao = lv.versao; if (semFim) { const lim = lv.floors[0].x0; while (this.chunks.length && this.chunks[0].x1 <= lim) this.chunks.shift(); }
+    if (this.ponta) { const f = this.ponta, n = (this.prontos.get(f) ?? 1) - 1, i = this.chunks.findIndex(c => c.x0 === f.x0 + n * W && c.y === -f.y); if (i >= 0) { this.chunks.splice(i, 1); this.prontos.set(f, n); } } this.ponta = lv.rotas && !lv.rotas.ultima ? ult : null;
     for (const f of lv.floors) if (!f.papel && !f.desce) for (let k = this.prontos.get(f) ?? 0, x0 = f.x0 + k * W; x0 < f.x1; x0 += W) {
       if (semFim && f === ult && x0 + W > f.x1) break; // este pedaço ainda está crescendo
       if (!semFim && this.chunks.length > 400) break; const x1 = Math.min(f.x1, x0 + W), line = new Path2D(), hatch = new Path2D(), y = -f.y; this.prontos.set(f, ++k);
       for (let x = Math.ceil(x0 / 22) * 22; x < x1; x += 22) this.solo(lv, x, y, f.x0, x1, hatch);
       for (let x = x0; x < x1; x += 140) this.line(x, y, Math.min(x + 140, x1), y, x, 1.1, line);
-      if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1 && !lv.floors[lv.floors.indexOf(f) + 1]?.desce) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
+      if (x0 === f.x0) this.line(x0, y, x0, y + 900, x0, 1.6, line); if (x1 === f.x1 && f !== this.ponta && !lv.floors[lv.floors.indexOf(f) + 1]?.desce) this.line(x1, y, x1, y + 900, x1 + 5, 1.6, line);
       this.chunks.push({ x0, x1, y, dx: 0, line, hatch });
     }
   }
@@ -238,6 +242,7 @@ export class Renderer {
     this.speedLines(gm, a, b, top, vh, t); const C = this.chunks, bot = top + vh + 10;
     if (lv.papel) for (const f of lv.floors) if (f.papel && f.x1 > a - 200 && f.x0 < b) if (lv.regra! >= 2) this.papelNovo(f, t, bot, gm); else this.papelRasgado(f, t, bot, gm);
     for (const f of lv.floors) if (f.desce && f.x1 > a - 20 && f.x0 < b + 20) lab2.rampa(g, f, t, bot);
+    if (lv.rotas) caminhos(g, gm, t, a, b, bot);
     g.fillStyle = t.fill; for (const f of lv.floors) if (!f.papel && !f.desce && f.x1 > a && f.x0 < b) g.fillRect(Math.max(f.x0, a), -f.y, Math.min(f.x1, b) - Math.max(f.x0, a), bot + f.y);
     for (const o of lv.obs) if (o.kind === 'g' && o.x1 > a && o.x0 < b) this.pit(o, t, bot);
     g.strokeStyle = t.soft; g.lineWidth = 1.6; for (const c of C) if (c.x1 > a - 5 && c.x0 < b + 30 && c.y < bot) this.risco(c, c.hatch);
@@ -247,6 +252,7 @@ export class Renderer {
       const z = o.x1 < gm.v.x - 20 ? treme(o.x0) : 0, cai = lv.papel && o.kind === 'h' && gm.p.rasgoFi >= 0 && gm.p.rasgo > (o.x0 + o.x1) / 2 && lv.floors[gm.p.rasgoFi].x0 <= o.x0 && lv.floors[gm.p.rasgoFi].x1 >= o.x1 ? Math.max(gm.p.rasgo, gm.p.x - 40) - (o.x0 + o.x1) / 2 : 0, junto = gm.p.cedeu && lv.regra! >= 2 && gm.p.floor.x0 <= o.x0 && gm.p.floor.x1 >= o.x1 && Math.abs((o.x0 + o.x1) / 2 - gm.p.trincaX) < 130, q = junto ? 450 * gm.rompeu ** 2 : cai ? 620 * (cai / 325) ** 2 : 0; if (q > 700) continue; // o que estava no papel cai com ele
       if (z || q) g.translate(z, q); this.obstacle(o, t, top, gm); if (z || q) g.translate(-z, -q);
     }
+    if (lv.rotas) placas(g, gm, t, a, b, this.time, this.calmo, this.tidos);
     if (lv.end + 20 < b && lv.end + (lv.final ? 1900 : 160) > a) this.chegada(gm, lv, t, top, bot);
   }
 

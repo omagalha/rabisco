@@ -58,6 +58,12 @@ export const PROLOGO: Modo = {
   prepara(p) { const volta = p.extra === 'buraco', fim = 'g150 860 b 560 h 620 h 500 b 470 h 520 b 480 h 1300'; return { modo: this, fase: null, aula: true, ensaio: true, pista: { percurso: volta ? `900 ${fim}` : `1250 h 1000 b 960 h 820 b 760 h 640 h 760 ${fim}`, temas: [0], borracha: { longe: 300, erro: 80, repetido: 10, minimo: 64, aviso: 1e9 }, bilhetes: volta ? [[4, 'de novo, sem pressa']] : [[34, 'aqui era o lugar dele'], [150, 'ela vem por trás']] } }; }, // caiu no buraco? volta pouco antes dele
   registra: () => null,
 };
+// Além do Caminho: percursos com bifurcação. Guarda marcas por rota e fragmentos num campo próprio (alem.ts); não conta para a campanha e não rende Grafite nem XP
+export const DO_ALEM: Modo = {
+  id: 'alem', nome: 'Além do Caminho',
+  prepara(p) { if (!p.fase) throw new Error('falta o percurso'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: false }; },
+  registra: () => null,
+};
 export const CAMPANHA: Modo = {
   id: 'campanha', nome: 'Campanha',
   prepara(p, s) { if (!p.fase) throw new Error('a campanha precisa de uma fase'); return { modo: this, fase: p.fase, pista: pista(p.fase), aula: !!p.fase.tutorial && !s?.tut }; },

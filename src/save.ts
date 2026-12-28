@@ -8,11 +8,12 @@ import type { EstadoDesafios } from './desafios/tipos';
 import type { Economia } from './economia/carteira';
 import type { Inventario } from './cosmeticos/inventario';
 import type { Historia } from './historia/roteiro';
+import type { EstadoAlem } from './alem';
 import { SALVA } from './relogio';
 import type { Vinculo } from './conta/jogo';
 import { leitura, saudavel } from './resgate';
 import { novoTotal, type Progresso, type Total } from './progresso';
-export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; semFimT?: SemFimPorTemporada; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; corridas?: { id: string }; nuvem?: Vinculo } // nuvem: de qual conta é e o que já foi guardado lá; sem ela, é um jogo de visitante. semFim: os recordes clássicos, até a v0.26; semFimT: os de agora, por temporada. Só existem depois da primeira corrida; conquistas, desafios, economia e itens, depois da primeira avaliação
+export interface Save { skin: Skin; record: number; pct: number; combo: number; runs: number; tut: boolean; antigos?: { v: number; record: number }[]; fases: Progresso; total: Total; semFim?: SemFim; semFimT?: SemFimPorTemporada; habilidades?: Habilidades; conquistas?: EstadoConquistas; desafios?: EstadoDesafios; economia?: Economia; itens?: Inventario; historia?: Historia; alem?: EstadoAlem; corridas?: { id: string }; nuvem?: Vinculo } // nuvem: de qual conta é e o que já foi guardado lá; sem ela, é um jogo de visitante. semFim: os recordes clássicos, até a v0.26; semFimT: os de agora, por temporada. Só existem depois da primeira corrida; conquistas, desafios, economia e itens, depois da primeira avaliação
 export interface Config { musica: number; efeitos: number; swipe: number; tremor: boolean; vibrar: boolean; graficos: number; menos?: boolean; fantasma: boolean; sozinho?: boolean } // sozinho: guardar na nuvem sem pedir; ausente = sim. fantasma: desenhar o adversário; desligado, ficam só os números
 
 function read<T>(k: string): T | null { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } }

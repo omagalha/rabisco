@@ -1,7 +1,7 @@
 {
   "name": "rabisco",
   "private": true,
-  "version": "0.30.0",
+  "version": "0.31.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -15,6 +15,7 @@
     "conferente": "node tools/conferente.mjs",
     "papel": "node tools/papel.mjs",
     "validar": "node tools/validar.mjs",
+    "rotas": "node tools/rotas.mjs",
     "campanha": "node tools/campanha.mjs",
     "infinito2": "node tools/infinito2.mjs",
     "folga": "node tools/folga.mjs",
@@ -25,7 +26,7 @@
     "supercorrida": "node tools/supercorrida.mjs",
     "expansao": "node tools/expansao.mjs",
     "infinito": "node --expose-gc tools/infinito.mjs",
-    "test": "node tools/testes.mjs",
+    "test": "node tools/testa.mjs",
     "conta": "node tools/conta.mjs",
     "navegador": "python3 tools/navegador/roda.py",
     "sala": "node tools/sala.mjs"

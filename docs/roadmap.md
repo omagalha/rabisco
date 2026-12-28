@@ -33,7 +33,8 @@ Só em endereços de teste: Laboratório 2.0 (`?lab2`) e bancadas (`?dev=`). Os 
 | 0.28.3 | Papel desmoronável com erro fatal, sinalização antecipada e compatibilidade com replays antigos: em produção na v0.30.0 |
 | 0.29.0 | Perfis públicos e rankings, com a corrida conferida no servidor: publicada na v0.30.0, desligada até existir o banco oficial |
 | 0.30.0 | Multiplayer privado para até quatro jogadores, com Colyseus: alfa pronta para o teste em casa, sem servidor contratado: [como testar](etapa-30-multiplayer.md) |
-| 0.31.0 | Caminhos alternativos e fragmentos secretos |
+| 0.31.0 | Caminhos alternativos e fragmentos secretos: em prévia, [detalhes](etapa-31-alem-do-caminho.md) |
+| (sem número) | Aplicativo para Android e iPhone, numa branch separada, quando o Thales estiver no computador |
 | 0.32.0 | Oficina do Desenhista e criação de pistas |
 | 0.33.0 em diante | Expansão para pelo menos 100 fases |
 

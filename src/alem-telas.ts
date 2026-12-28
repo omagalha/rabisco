@@ -1,0 +1,38 @@
+import { FRAGMENTOS, TIPO_DE, achou, fragmento, leAlem, nomeRota, quantos, resumoAlem, type EstadoAlem, type RegistroAlem } from './alem';
+import { ALEM } from './conteudo/alem';
+import { descreve } from './conteudo/objetivos';
+import type { Fase } from './conteudo/tipos';
+import { ITENS } from './cosmeticos/catalogo';
+import { estrelas, pontas } from './desenhos';
+import { pontos, relogio } from './medidas';
+import type { ResultadoCorrida } from './resultado';
+import type { Save } from './save';
+// As telas de Além do Caminho: percursos, rotas, fragmentos e o resultado. Só texto; quem guarda o estado é a ui
+export interface Vista { aba: 0 | 1; sel: string; frag: string }
+export interface FimAlem { reg: RegistroAlem | null; rota: string; novos: string[] }
+const DIF = ['Fácil', 'Tranquila', 'Média', 'Difícil', 'Muito difícil'], ler = (s: Save | null): EstadoAlem => leAlem(s?.alem), pl = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
+const bifurca = (n: number, tudo: boolean) => `<svg class="bif" viewBox="0 0 150 62" aria-hidden="true"><path d="M4 34H48"/><path class="${tudo ? '' : 'lapis'}" d="M48 34Q62 33 72 20T98 9H146"/><path class="${tudo ? '' : 'lapis'}" d="M48 34Q62 35 72 45T98 54H146"/>${n > 2 ? '<path class="lapis fraco" d="M60 34H74M84 34H98M108 34H122"/>' : ''}${n === 2 ? '<path class="lapis" d="M104 9Q116 10 122 20M104 54Q116 53 122 44"/>' : ''}<circle cx="48" cy="34" r="5"/></svg>`;
+export const papelzinho = (id: string) => { const f = fragmento(id); return f ? `<svg class="frag-d" viewBox="0 0 100 80" aria-hidden="true"><path d="${f.d}"/></svg>` : ''; };
+const segredos = (n: number) => n ? `<span class="seg">${pl(n, 'segredo por achar', 'segredos por achar')}</span>` : '<span class="seg ok">nada mais escondido</span>';
+export function telaAlem(s: Save | null, v: Vista): string {
+  const e = ler(s), n = quantos(e), topo = `<header><button data-a="mundos">Cadernos</button><h2>Além do Caminho</h2><span class="total"><b>${n}</b>de ${FRAGMENTOS.length} fragmentos</span></header>`, abas = `<nav class="abas"><button data-a="alem-aba:0" aria-pressed="${!v.aba}">Percursos</button><button data-a="alem-aba:1" aria-pressed="${!!v.aba}">Fragmentos</button></nav>`;
+  if (v.aba) { const pede = (i: (typeof ITENS)[number]) => i.forma.por === 'fragmentos' ? i.forma.quantos : 0, P = ITENS.filter(i => pede(i)).sort((a, b) => pede(a) - pede(b)); return `<div class="mesa alem">${topo}${abas}<div class="rola frags"><ul>${FRAGMENTOS.map((f, i) => achou(e, f.id) ? `<li><button data-a="alem-frag:${f.id}">${papelzinho(f.id)}<b>${f.titulo}</b><small>${TIPO_DE[f.tipo]}</small></button></li>` : `<li class="falta" aria-label="Fragmento ${i + 1}, por achar"><i>?</i><small>por achar</small></li>`).join('')}</ul><p class="obs">${P.map(i => { const q = pede(i); return `<span class="${n >= q ? 'on' : ''}">${q}: ${i.nome}${n >= q ? ', seu' : ''}</span>`; }).join('')}</p></div></div>${v.frag ? cartao(v.frag) : ''}`; }
+  const f = ALEM.find(q => q.id === v.sel); return `<div class="mesa alem">${topo}${abas}<div class="ensaios tres-c">${ALEM.map((f, i) => { const r = resumoAlem(e, f); return `<button class="ensaio" data-a="alem-ver:${f.id}">${bifurca(i + 1, r.tudo)}<b>${f.nome}</b><span class="est">${estrelas(r.estrelas, 3, 40 + i * 5)}</span><small>${r.feitas} de ${pl(r.total, 'rota', 'rotas')} · ${r.fragmentos} de ${pl(r.deFragmentos, 'fragmento', 'fragmentos')}</small>${segredos(r.segredos)}</button>`; }).join('')}</div><p class="obs">Percursos experimentais: guardam rotas e fragmentos, mas não rendem Grafite, XP nem estrelas da campanha.</p></div>${f ? ficha(e, f) : ''}`;
+}
+function ficha(e: EstadoAlem, f: Fase): string {
+  const r = resumoAlem(e, f), q = e.percursos[f.id];
+  return `<button class="veu" data-a="alem-ver:" aria-label="Fechar"></button><section class="solta detalhe d-alem"><div class="rosto"><small>Além do Caminho</small><h2>${f.nome}</h2><div class="dif">${pontas(f.dificuldade)}<small>${DIF[f.dificuldade - 1]} · ${f.distancia} m</small></div>
+      <ul class="est-l">${f.estrelas.map((c, i) => `<li class="${(q?.estrelas ?? 0) > i ? 'on' : ''}">${estrelas((q?.estrelas ?? 0) > i ? 1 : 0, 1, 60 + i)}${descreve(c)}</li>`).join('')}</ul></div>
+    <div class="metas"><h3>Rotas</h3><ul class="rotas">${r.rotas.map(l => `<li class="${l.marca ? 'on' : ''}"><b>${l.nome}</b><span>${l.marca ? `${pontos(l.marca.pontos)} · ${relogio(l.marca.tempo)} · ${l.marca.precisao}%` : 'por percorrer'}</span></li>`).join('')}</ul><p class="frag-n">${r.fragmentos} de ${pl(r.deFragmentos, 'fragmento', 'fragmentos')} ${segredos(r.segredos)}</p></div>
+    <footer><button data-a="alem-ver:">Fechar</button><button class="tinta verm" data-a="jogar:${f.id}"><b>Correr</b></button></footer></section>`;
+}
+function cartao(id: string): string { const f = fragmento(id); return f ? `<button class="veu" data-a="alem-frag:" aria-label="Fechar"></button><section class="solta cartao-f"><div>${papelzinho(id)}</div><div><small>${TIPO_DE[f.tipo]}</small><h2>${f.titulo}</h2><p>${f.texto}</p></div><footer><button class="tinta" data-a="alem-frag:"><b>Guardar</b></button></footer></section>` : ''; }
+export function fimAlem(s: Save | null, f: Fase, r: ResultadoCorrida, q: FimAlem): string {
+  const e = ler(s), p = e.percursos[f.id], k = resumoAlem(e, f), venceu = r.fim === 'win', n = q.reg?.concluiu ? q.reg.estrelas : 0, m = p?.rotas[q.rota], dado = (n: string, v: string, x = '') => `<div><b>${v}</b><span>${n}${x}</span></div>`, outra = venceu && k.rotas.some(l => !l.marca), i = ALEM.indexOf(f), prox = venceu ? ALEM[i + 1] : undefined;
+  return `<section class="solta fim ${venceu ? 'venceu' : ''}"><div class="placar"><small class="qual">Além do Caminho · ${f.nome}</small><h2>${venceu ? 'Escapou!' : r.fim === 'fell' ? 'Caiu!' : 'Apagado!'}</h2>${venceu ? `<div class="ganhas">${estrelas(n, 3, 5)}${(p?.estrelas ?? 0) > n ? `<small>você já tem ${p!.estrelas}</small>` : ''}</div>` : `<p>${r.motivo || 'A borracha alcançou você'}</p>`}
+      <strong id="soma">${pontos(r.pontos)}</strong>${q.reg?.novo && r.pontos ? '<em class="carimbo">Novo recorde</em>' : `<small>${p?.pontos ? `Recorde ${pontos(p.pontos)}` : ''}</small>`}${venceu ? '' : `<div class="caminho"><i style="--v:${r.pct / 100}"></i><span>${r.pct}% do percurso</span></div>`}</div>
+    <div class="dados"><div class="quatro">${dado('Precisão', r.precisao === null ? '–' : r.precisao + '%')}${dado('Maior combo', String(r.combo))}${dado('Distância', `${pontos(r.metros)} m`)}${dado('Tempo', relogio(r.tempo))}</div>
+      <p class="rota-f"><b>${nomeRota(q.rota) || 'Nenhum caminho escolhido'}</b>${q.reg?.rotaNova ? '<em>rota nova!</em>' : q.reg?.melhorDaRota ? '<em>melhor nela!</em>' : ''}<small>${m && !q.reg?.rotaNova ? `melhor nesta rota: ${pontos(m.pontos)} em ${relogio(m.tempo)}` : ''}</small></p>
+      ${q.novos.length ? `<ul class="achou">${q.novos.map(id => `<li>${papelzinho(id)}<span><small>Fragmento novo</small><b>${fragmento(id)!.titulo}</b></span></li>`).join('')}</ul>` : `<ul class="feitos"><li class="${k.feitas === k.total ? 'on' : ''}">${k.feitas} de ${pl(k.total, 'rota', 'rotas')}</li><li>${k.fragmentos} de ${pl(k.deFragmentos, 'fragmento', 'fragmentos')}</li><li>${segredos(k.segredos)}</li></ul>`}</div>
+    <footer><button data-a="alem">Percursos</button>${q.novos.length ? `<button data-a="alem-ler:${q.novos[0]}">Ler</button>` : ''}${prox && !outra ? `<button data-a="jogar:${prox.id}">Próximo</button>` : ''}<button class="tinta verm" data-a="jogar"><b>${outra ? 'Tentar outra rota' : venceu ? 'Correr de novo' : 'Tentar de novo'}</b><small>ou deslize ↑</small></button></footer></section>`;
+}

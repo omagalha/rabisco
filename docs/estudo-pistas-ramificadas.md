@@ -1,5 +1,7 @@
 # Estudo: pistas ramificadas, fragmentos secretos e Oficina do Desenhista
 
+> Os caminhos e os fragmentos foram feitos na v0.31.0. O que vale é [etapa-31-alem-do-caminho.md](etapa-31-alem-do-caminho.md); este estudo continua útil para a Oficina.
+
 Preparado na v0.26.0. **Nada daqui está implementado.** É uma recomendação técnica, para decidir antes de escrever código.
 
 ## 1. Como uma pista funciona hoje

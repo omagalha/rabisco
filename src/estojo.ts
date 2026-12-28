@@ -5,6 +5,7 @@ import { VAGAS, type Item, type Situacao, type Vaga } from './cosmeticos/tipos';
 import { compra, credita } from './economia/carteira';
 import { nivelDe } from './economia/niveis';
 import { economia } from './paga';
+import { leAlem, quantos } from './alem';
 import { agora, lojaPedida, valendo } from './relogio';
 import { gravacao, persist, type Save } from './save';
 import { PADRAO, type Skin } from './skins';
@@ -15,7 +16,7 @@ const lidos = new WeakMap<object, true>();
 export function inventario(s: Save): Inventario | null { if (doFuturo(s.itens)) return null; if (!s.itens || !lidos.has(s.itens)) { s.itens = normaliza(s.itens); lidos.set(s.itens, true); } return s.itens; }
 // O melhor número de desafios de evento feitos numa só edição, por evento
 function eventos(s: Save) { const n: Record<string, number> = {}, r: Record<string, number> = {}; for (const k of Object.keys(s.desafios?.livro ?? {})) { const m = /^evento\/(([a-z-]+)-(?:\d{4}|teste))\//.exec(k); if (m) { n[m[1]] = (n[m[1]] ?? 0) + 1; r[m[2]] = Math.max(r[m[2]] ?? 0, n[m[1]]); } } return r; }
-export const situacao = (s: Save): Situacao => ({ nivel: nivelDe(s.economia && typeof s.economia.xp === 'number' ? s.economia.xp : 0).nivel, conquistas: s.conquistas?.desbloqueadas ?? {}, eventos: eventos(s) });
+export const situacao = (s: Save): Situacao => ({ nivel: nivelDe(s.economia && typeof s.economia.xp === 'number' ? s.economia.xp : 0).nivel, conquistas: s.conquistas?.desbloqueadas ?? {}, eventos: eventos(s), fragmentos: s.alem ? quantos(leAlem(s.alem)) : 0 });
 // Entrega o que já foi ganho: nível, conquista, evento. Vale para agora e para tudo o que ele fez antes da Papelaria existir. Quem chama grava depois
 export function recebeItens(s: Save, t = agora()): Item[] { const v = inventario(s); if (!v) return []; try { const e = economia(s, t); if (e && lojaPedida) credita(e, { chaves: ['presente/bancada'], tipo: 'especial', origem: 'presente', grafite: lojaPedida, ref: 'bancada', quando: t }); return entrega(v, situacao(s), e?.pagos ?? {}, t).map(k => item(k)!); } catch (x) { console.error('itens', x); return []; } }
 export const eDele = (s: Save | null, i: Item) => i.forma.por === 'livre' || (!!s && possui(s.itens, i.id));

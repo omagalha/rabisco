@@ -17,6 +17,8 @@ import type { Progresso, Registro } from './progresso';
 import type { ResultadoCorrida } from './resultado';
 import type { Album } from './album';
 import { saldoAlbum } from './premia';
+import { fimAlem, telaAlem, type FimAlem, type Vista } from './alem-telas';
+import { ehAlem } from './alem';
 import type { Aba, Agenda } from './agenda';
 import type { Pose, Vitrine } from './vitrine';
 import { personagens, vestido, recebeItens } from './estojo';
@@ -44,9 +46,9 @@ import { curta, diaDe, type Dia } from './desafios/datas';
 import { desafio, type Saldo } from './desafios/motor';
 
 const POR_PRATELEIRA = 4; // cadernos por prateleira da estante
-export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo' | 'comunidade' | 'salas';
+export type Screen = '' | 'home' | 'skin' | 'slots' | 'cfg' | 'pause' | 'end' | 'mundos' | 'mapa' | 'caderno' | 'lab' | 'semfim' | 'fimsf' | 'album' | 'desafios' | 'fimdia' | 'perfil' | 'acerto' | 'vitrine' | 'duelo' | 'confronto' | 'enviar' | 'receber' | 'laudo' | 'comunidade' | 'salas' | 'alem';
 export type { Pose } from './vitrine';
-export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[]; treina?: boolean; erros?: Falha[]; dominou?: string } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
+export interface Resultado { r: ResultadoCorrida; reg: Registro | null; fase: Fase; liberou: Fase | null; caderno: Mundo | null; ganhou: Recibo | null; duelo?: Duelo | null; falhas?: Falha[]; treina?: boolean; erros?: Falha[]; dominou?: string; alem?: FimAlem } // liberou, caderno = o que acabou de abrir; ganhou = Grafite e XP desta corrida
 interface Hooks { palco: Palco; play(f?: Fase): void; semFim(): void; preparaSemFim(): void; dia(outra?: boolean): void; preparaDia(): void; encerra(): void; resume(): void; quit(s?: Screen): void; fases(): readonly Fase[]; atual(): Fase; abre(m: string): Promise<boolean>; prepara(f: Fase): void; borracha(): HTMLCanvasElement; changed(): void; pose(p: Pose): void; retrato(s: Skin): HTMLCanvasElement; nivel(): number; abriu(): void; mudou(s: Screen): void; lab2: { corridas(): { m: Meta; nome: string }[]; abre(id: string): Promise<{ nome: string; falhas: Falha[] } | null> } | null; treino: { treinando(): boolean; examina(): Promise<Falha[]>; treina(i: number): void }; historia: { ver(id: string): void; prologo(): void; traz(): void; pula(): void; noPrologo(): boolean }; corridas: { estante: Estante; rivais(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase; edicao?: Edicao }): { tempo: Meta | null; pontos: Meta | null; longe: Meta | null }; duela(q: { onde: 'campanha' | 'dia' | 'infinito'; fase?: Fase }, t: Tipo): void; assiste(id: string): void; repete(id: string): void; situacao(m: Meta): Situacao; veio(): { onde: string; id: string } | null; gravada(): string; recebidas: Estante; recebe(s: string): Promise<string>; abreRecebida(id: string): Promise<string>; aceita(): void; revanche(): void; desafio(): { meta: Meta; vale: Tipo; porque: string; aberto: boolean } | null } }
 const AVIAO = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 19L35 6L27 34L18 24zM18 24L35 6M18 24L17 34L22 28"/></svg>'; // o aviãozinho de papel
 const FANTASMA = '<svg class="fan" viewBox="0 0 40 40" aria-hidden="true"><circle cx="23" cy="8" r="5"/><path d="M21 13L17 24L24 29L22 37M17 24L11 29L5 27M20 16L28 20L33 16M20 16L12 19"/></svg>';
@@ -187,13 +189,18 @@ export class UI {
       case 'encerrar': this.hk.encerra(); return;
       case 'comecar': this.que = 'fase'; this.garante(); this.hk.play(ABERTAS[MUNDOS[0].id][0]); return; // primeira vez: um toque e já está correndo
       case 'continuar': { this.que = 'fase'; const m = mundoAtual(this.p).id; void this.vai(m, () => { const f = proxima(this.lista, this.p); if (f) this.hk.play(f); else this.show('mundos'); }); return; }
-      case 'jogar': { if (!v && this.externo) { this.hk.corridas.revanche(); return; } if (!v && this.que === 'semfim') { const q = this.hk.corridas.veio(); if (q?.onde === 'infinito') this.hk.corridas.repete(q.id); else this.hk.semFim(); return; } if (!v && this.que === 'dia') { this.hk.dia(true); return; } this.que = 'fase'; const f = v ? [...this.hk.fases(), ...this.lista].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'jogar': { if (!v && this.externo) { this.hk.corridas.revanche(); return; } if (!v && this.que === 'semfim') { const q = this.hk.corridas.veio(); if (q?.onde === 'infinito') this.hk.corridas.repete(q.id); else this.hk.semFim(); return; } if (!v && this.que === 'dia') { this.hk.dia(true); return; } this.que = 'fase'; const f = v ? [...this.hk.fases(), ...this.lista, ...ABERTAS.alem].find(q => q.id === v) : undefined; if (f && f.mundo !== 'laboratorio' && !faseAberta(f, this.p)) return; this.garante(); this.hk.play(f); return; }
+      case 'alem': this.alem = { ...this.alem, sel: '', frag: '' }; if (this.screen === 'pause' || this.screen === 'end') this.hk.quit('alem'); else this.show('alem'); return;
+      case 'alem-aba': this.alem = { aba: v === '1' ? 1 : 0, sel: '', frag: '' }; this.render(); return;
+      case 'alem-ver': { const f = ABERTAS.alem.find(q => q.id === v); this.alem.sel = f?.id ?? ''; if (f) this.hk.prepara(f); this.render(); return; }
+      case 'alem-frag': this.alem.frag = v; this.render(); return;
+      case 'alem-ler': this.alem = { aba: 1, sel: '', frag: v }; this.hk.quit('alem'); return;
       case 'mundos': if (this.screen === 'end') this.hk.quit('mundos'); else this.show('mundos'); return;
       case 'mundo': { const m = mundoDe(v); if (!m || !mundoAberto(m, this.p)) { this.sel = this.sel === v ? '' : v; this.render(); return; } const fim = this.screen === 'end'; void this.vai(v, () => { this.sel = ''; if (fim) { this.folha = 0; this.hk.quit('mapa'); } else this.mapa(); }); return; }
       case 'prateleira': this.prateleira = Math.max(0, Math.min(Math.ceil(MUNDOS.length / POR_PRATELEIRA) - 1, this.prateleira + i)); this.sel = ''; this.render(); return;
       case 'virar': { const n = Math.ceil(this.lista.length / POR_FOLHA); this.folha = Math.max(0, Math.min(n - 1, this.folha + i)); this.sel = ''; this.render(); return; }
       case 'lab': this.recado = ''; this.show('lab'); return;
-      case 'mapa': if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.mundo = this.hk.atual().mundo; this.folha = Math.floor((this.hk.atual().ordem - 1) / POR_FOLHA); this.hk.quit('mapa'); } else this.mapa(); return;
+      case 'mapa': if ((this.screen === 'pause' || this.screen === 'end') && ehAlem(this.hk.atual())) { this.act('alem', ''); return; } if (this.screen === 'mapa') { this.sel = ''; this.render(); } else if (this.screen === 'pause' || this.screen === 'end' || this.screen === 'caderno') { this.sel = ''; this.mundo = this.hk.atual().mundo; this.folha = Math.floor((this.hk.atual().ordem - 1) / POR_FOLHA); this.hk.quit('mapa'); } else this.mapa(); return;
       case 'fase': { const f = this.lista.find(q => q.id === v); if (!f) return; this.sel = v; if (faseAberta(f, this.p)) this.hk.prepara(f); this.render(); return; }
       case 'resultado': this.show('end'); return;
       case 'voltar-jogo': this.hk.resume(); return;
@@ -246,8 +253,10 @@ export class UI {
     if (this.screen === 'end' && !pronta) this.sobe(this.res!.r.pontos); if (this.screen === 'fimsf' && !pronta) this.sobe(this.inf!.r.pontos); if (this.screen === 'fimdia' && !pronta) this.sobe(this.doDia!.r.pontos); const e = t.querySelector<HTMLCanvasElement>('canvas.foge'); if (e) { const b = this.hk.borracha(); e.width = b.width; e.height = b.height; e.getContext('2d')!.drawImage(b, 0, 0); }
     if (focus) t.querySelector<HTMLElement>(`[data-a="${focus}"]`)?.focus({ preventScroll: true });
   }
+  private alem: Vista = { aba: 0, sel: '', frag: '' };
   private html() {
     switch (this.screen) {
+      case 'alem': return telaAlem(active(), this.alem);
       case 'home': return this.home(); case 'skin': return this.skinPanel(); case 'slots': return this.slotsPanel();
       case 'cfg': return this.cfgPanel(); case 'pause': return this.pausePanel(); case 'end': return this.endPanel(); case 'mundos': return this.mundosPanel(); case 'lab': return this.labPanel(); case 'mapa': return this.mapaPanel(); case 'caderno': return this.cadernoPanel(); case 'semfim': return this.semFimPanel(); case 'fimsf': return this.fimSemFimPanel(); case 'album': return this.album?.html() ?? ''; case 'desafios': return this.agenda?.html() ?? ''; case 'fimdia': return this.fimDiaPanel(); case 'perfil': return this.meu?.html() ?? ''; case 'vitrine': return this.vitrine?.html() ?? ''; case 'duelo': return this.dueloPanel(); case 'confronto': return this.confrontoPanel(); case 'enviar': return this.enviarPanel(); case 'receber': return this.receberPanel(); case 'laudo': return this.laudoPanel(); case 'acerto': return this.acertoPanel(); case 'salas': return this.salas?.html() ?? ''; case 'comunidade': return this.comum?.html() ?? '';
     }
@@ -350,7 +359,7 @@ export class UI {
     return `<section class="solta ajustes"><nav>${SECOES.map((n, i) => `<button data-a="aba:${i}" aria-pressed="${this.aba === i}">${n}</button>`).join('')}</nav><div class="folha"><h2>${SECOES[this.aba]}</h2><div class="rola">${corpo}</div><footer><button class="tinta" data-a="cfg-ok"><b>Pronto</b></button></footer></div></section>`;
   }
 
-  private numero(f: Fase) { return f.mundo === 'laboratorio' ? `Teste ${f.ordem > 12 ? f.ordem - 12 : f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
+  private numero(f: Fase) { return ehAlem(f) ? 'Além do Caminho' : f.mundo === 'laboratorio' ? `Teste ${f.ordem > 12 ? f.ordem - 12 : f.ordem}` : `Fase ${mundoDe(f.mundo)?.ordem ?? 1}-${f.ordem}`; }
   // ——— Pausa ———
   private pausePanel() {
     if (this.hk.treino.treinando()) return `<section class="solta pausa"><small>Treino</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Repetir o trecho</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="sair">Encerrar o treino</button></section>`;
@@ -358,14 +367,14 @@ export class UI {
     if (this.que === 'semfim') return `<section class="solta pausa"><small>Sem Última Página</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="encerrar">Encerrar e guardar</button></section>`;
     if (this.que === 'dia') return `<section class="solta pausa"><small>Corrida do Dia</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="desafios:corrida">Voltar aos desafios</button></section>`;
     if (this.armed === 'sair') return `<section class="solta pausa"><h2>Largar esta corrida?</h2><p>Os pontos e o combo desta tentativa se perdem. Seu recorde continua guardado.</p><div class="lado"><button data-a="mapa">Sair</button><button class="tinta" data-a="nao"><b>Ficar</b></button></div></section>`;
-    return `<section class="solta pausa"><small>${this.numero(this.hk.atual())} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : 'Voltar ao mapa'}</button></section>`;
+    return `<section class="solta pausa"><small>${this.numero(this.hk.atual())} · ${this.hk.atual().nome}</small><h2>Pausa</h2><button class="tinta" data-a="voltar-jogo"><b>Continuar</b></button><button class="linha" data-a="jogar">Reiniciar</button><button class="linha" data-a="cfg">Ajustes</button><button class="linha" data-a="perguntar:sair">${this.hk.atual().mundo === 'laboratorio' ? 'Outros testes' : ehAlem(this.hk.atual()) ? 'Voltar aos percursos' : 'Voltar ao mapa'}</button></section>`;
   }
 
   // ——— Campanha ———
   private mundosPanel() {
     const t = this.tudo(), n = Math.ceil(MUNDOS.length / POR_PRATELEIRA);
     return `<div class="estante"><header><button data-a="home">Menu</button><h2>Seus cadernos</h2><span class="total">${estrelas(1, 1, 91)}<b>${t.estrelas}</b>de ${t.n * 3}</span></header><div class="cadernos" style="--n:${Math.min(POR_PRATELEIRA, MUNDOS.length)}">
-      ${MUNDOS.map((m, i) => { if (Math.floor(i / POR_PRATELEIRA) !== this.prateleira) return ''; const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div>${n > 1 ? `<nav class="folhas"><button data-a="prateleira:-1" ${this.prateleira ? '' : 'disabled'} aria-label="Cadernos anteriores">‹</button><span>${this.prateleira + 1} de ${n}</span><button data-a="prateleira:1" ${this.prateleira < n - 1 ? '' : 'disabled'} aria-label="Próximos cadernos">›</button></nav>` : ''}</div>`;
+      ${MUNDOS.map((m, i) => { if (Math.floor(i / POR_PRATELEIRA) !== this.prateleira) return ''; const q = saldo(m, this.p), ok = mundoAberto(m, this.p), antes = MUNDOS[i - 1], baixa = this.espera === m.id; return `<button class="caderno ${ok ? '' : 'preso'} ${this.sel === m.id ? 'avisa' : ''} ${ok && m.id === mundoAtual(this.p).id && q.feitas < q.n ? 'vez' : ''}" data-a="mundo:${m.id}" aria-label="Caderno ${m.ordem}, ${m.nome}${ok ? '' : ', bloqueado'}">${capa(m, q.feitas === q.n)}${ok ? '' : cadeado()}<b>${m.nome}</b><small>${baixa ? 'Abrindo…' : this.falhou === m.id ? 'Sem conexão. Toque de novo' : ok ? `${q.feitas} de ${q.n} fases<br>${q.estrelas} de ${q.n * 3} estrelas` : `Conclua<br>${antes?.nome ?? 'o anterior'}`}</small></button>`; }).join('')}</div>${n > 1 ? `<nav class="folhas"><button data-a="prateleira:-1" ${this.prateleira ? '' : 'disabled'} aria-label="Cadernos anteriores">‹</button><span>${this.prateleira + 1} de ${n}</span><button data-a="prateleira:1" ${this.prateleira < n - 1 ? '' : 'disabled'} aria-label="Próximos cadernos">›</button></nav>` : ''}<button class="vai-alem" data-a="alem"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 20H15Q21 20 24 12T35 8M15 20Q21 20 24 28T35 32"/></svg>Além do Caminho</button></div>`;
   }
   // Mesa de testes das mecânicas novas (?lab)
   private abaLab = 1; // 0 = mecânicas da etapa 15, 1 = Supercorrida
@@ -482,6 +491,7 @@ export class UI {
 
   // ——— Resultado ———
   private endPanel() {
+    if (this.res!.alem) return fimAlem(active(), this.res!.fase, this.res!.r, this.res!.alem);
     const { r, reg, fase, liberou, caderno, duelo } = this.res!, venceu = !!reg?.concluiu || (!reg && r.fim === 'win'), p = this.p[fase.id], prox = venceu ? this.seguinte() : null, n = venceu ? reg?.estrelas ?? fase.estrelas.filter(e => cumpreTudo(e, r)).length : 0, melhor = p?.estrelas ?? 0, novo = fase.final ? MUNDOS.find((m, i) => MUNDOS[i - 1]?.id === fase.mundo && mundoAberto(m, this.p)) : undefined;
     const dado = (n: string, v: string, marca = false) => `<div><b>${v}</b><span>${n}${marca ? ' <em>melhor!</em>' : ''}</span></div>`;
     return `<section class="solta fim ${venceu ? 'venceu' : ''}">

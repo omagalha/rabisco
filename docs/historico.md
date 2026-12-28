@@ -4,6 +4,7 @@ Tirado dos commits. Datas de quando o código entrou.
 
 | Versão | Data | O que trouxe |
 |---|---|---|
+| 0.31.0 (prévia) | 28/12/2026 | Além do Caminho: três percursos com escolha de rota, um caminho escondido e nove fragmentos. [Detalhes](etapa-31-alem-do-caminho.md) |
 | **0.30.0** (produção; multiplayer alfa, desligado lá) | 27/12/2026 | Multiplayer privado de 2 a 4: salas por código, Corrida e Sobrevivência, com a corrida refeita no servidor. [Detalhes](etapa-30-multiplayer.md) |
 | 0.29.0 | 27/12/2026 | Comunidade: perfil público opcional, cartão de jogador e rankings com a corrida refeita no servidor. [Detalhes](etapa-29-comunidade.md) |
 | 0.28.3 | 27/12/2026 | Papel rasgado com erro fatal, sinalização e ruptura; Sem Última Página edição 3. [Detalhes](etapa-28-3-papel-rasgado.md) |

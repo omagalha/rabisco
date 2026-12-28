@@ -29,7 +29,7 @@ const doDepois = (v: unknown) => objeto(v) && typeof v.versao === 'number' && v.
 export function desembrulha(t: string, pontuacao: number): Aberto {
   let d: unknown; try { d = JSON.parse(t); } catch { return { erro: 'ruim' }; }
   if (!objeto(d) || typeof d.v !== 'number' || typeof d.esquema !== 'number' || !objeto(d.save)) return { erro: 'ruim' }; const s = d.save;
-  if (d.v > pontuacao || d.esquema > ESQUEMA || doFuturo(s.economia) || doDepois(s.itens) || doDepois(s.semFimT)) return { erro: 'novo' }; // guardado por um jogo mais novo que este: ninguém mexe
+  if (d.v > pontuacao || d.esquema > ESQUEMA || doFuturo(s.economia) || doDepois(s.itens) || doDepois(s.semFimT) || doDepois(s.alem)) return { erro: 'novo' }; // guardado por um jogo mais novo que este: ninguém mexe
   if (!objeto(s.skin) || !objeto(s.fases) || !objeto(s.total) || typeof s.runs !== 'number') return { erro: 'ruim' };
   delete s.nuvem; const q: Dados = { v: d.v, esquema: d.esquema, active: 0, slots: [s as unknown as Save] }; try { migra(q, pontuacao); } catch { return { erro: 'ruim' }; } return { save: q.slots[0]! };
 }

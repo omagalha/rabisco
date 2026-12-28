@@ -1,0 +1,6 @@
+// npm run rotas [corridas]  — equilíbrio das bifurcações: cada caminho de cada percurso, jogado por seis perfis de jogador simulado. É simulação, não gente
+import { carrega } from './carrega.mjs';
+const M = await carrega(), N = Math.max(10, +(process.argv[2] ?? 120)), so = process.argv[3];
+for (const f of M.ABERTAS.alem) { if (so && !f.id.includes(so)) continue; console.log(`\n${f.nome}`); console.log('perfil'.padEnd(15) + 'rota'.padEnd(15) + 'chega'.padStart(7) + 'pontos'.padStart(8) + 'melhor 10%'.padStart(12) + 'tempo'.padStart(8) + 'combo'.padStart(7) + 'erros'.padStart(7));
+  const P = M.pista(f); for (const pf of M.PERFIS) for (const r of M.combinacoes(f.percurso)) { const R = Array.from({ length: N }, (_, i) => M.jogar(M.Game, pf, i + 1, { ...P, percurso: M.linear(f.percurso, r), fragmentos: undefined })), v = R.filter(c => c.fim === 'win'), m = g => v.length ? v.reduce((a, c) => a + g(c), 0) / v.length : 0, top = v.map(c => c.pontos).sort((a, b) => b - a)[Math.floor(v.length * .1)] ?? 0;
+    console.log(pf.nome.padEnd(15) + r.join('.').padEnd(15) + `${Math.round(v.length / N * 100)}%`.padStart(7) + String(Math.round(m(c => c.pontos))).padStart(8) + String(top).padStart(12) + m(c => c.tempo).toFixed(2).padStart(8) + m(c => c.combo).toFixed(1).padStart(7) + m(c => c.erros).toFixed(2).padStart(7)); } }

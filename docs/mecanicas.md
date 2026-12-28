@@ -34,5 +34,8 @@ Não corrigir nem reduzir. Quem precisa acompanhar é a câmera: ela prevê a ve
 ## Experimentais
 Só em endereços de teste, sem prêmio: `?lab2` (laboratório de manobras), `?dev=play` (bancada), `?dev=infinito`.
 
+## Caminhos alternativos (v0.31, em prévia)
+Três percursos fora dos cadernos, com escolha por ↑ ou ↓, um caminho escondido e fragmentos: [`etapa-31-alem-do-caminho.md`](etapa-31-alem-do-caminho.md).
+
 ## Planejadas
-Caminhos alternativos e fragmentos secretos (v0.31): [`estudo-pistas-ramificadas.md`](estudo-pistas-ramificadas.md).
+Ideias guardadas da pesquisa: Corrimão de Grafite, Folha Elevatória, Ponte de Clipe e Margem Fechando.

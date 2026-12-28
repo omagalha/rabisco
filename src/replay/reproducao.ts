@@ -13,6 +13,7 @@ export class Reprodutor {
   }
   get passo() { return Math.min(this.game.passos, this.corrida.meta.passos); }
   get terminou() { return this.game.passos >= this.corrida.meta.passos; }
+  get rotaCerta() { const q = this.corrida.meta.rota; return q === undefined || !this.terminou || q === this.game.rota; } // refeita, passou pelos mesmos caminhos?
   get parada() { return this.terminou && !this.game.over; } // sem fim encerrado pelo jogador: congela ali
   avanca(dt: number) { if (!this.parada) this.game.advance(dt); }
   // Vai até um passo. Para trás, recomeça e corre em silêncio. ms = quanto pode gastar agora; devolve se chegou
@@ -21,5 +22,5 @@ export class Reprodutor {
     for (let n = 0; g.passos < alvo && (n % 240 || performance.now() - t < ms); n++) { g.antes!(); g.update(STEP); } g.assenta(); g.limpa(); som?.(); return g.passos >= alvo;
   }
   // Refaz tudo de uma vez e diz se saiu igual ao gravado
-  confere(ms = Infinity): boolean | null { return this.vai(this.corrida.meta.passos, ms) || !this.fiel ? this.fiel : null; }
+  confere(ms = Infinity): boolean | null { return this.vai(this.corrida.meta.passos, ms) || !this.fiel ? this.fiel && this.rotaCerta : null; }
 }

@@ -22,6 +22,7 @@ export class Camera {
     const I = gm.p.imp, o = I.ativo ? gm.level.obs.find(q => q.pista && q.x1 > p.x) : undefined; if (I.v || I.e) { foco -= .07 * Math.max(I.e, I.prep * .6); z -= .1 * I.prep + .2 * I.e; } // Supercorrida: abre o quadro aos poucos, para caber o vão e o outro lado
     if (p.st === 'caught') z = 1.17; else if (p.st === 'fall') z = 1.04; else if (I.v || I.e) { z = Math.min(z, ALTURA * proporcao * (1 - foco) / (Math.max(v, p.speed) * 1.45)); if (o && o.x0 - p.x < p.speed * 1.5) z = Math.min(z, ALTURA * proporcao * (1 - foco) / (o.x1 + 170 - p.x)); z = Math.max(.5, z); } else z = Math.max(p.emb ? lerp(ZOOM_MIN, ZOOM_VELOZ, p.vento) : ZOOM_MIN, Math.min(z, ALTURA * proporcao * (1 - foco) / (Math.max(v, this.ladeira(gm, p)) * VISAO)));
     const funda = livre && p.st !== 'caught' && p.st !== 'fall' && !I.v ? this.queda(gm, p) : 0; if (funda) z = Math.min(z, Math.max(ZOOM_FUNDO, (ALTURA - PAINEL) / (funda + CABE))); // abre antes da beirada, para o chão de baixo já estar na tela quando ele cair
+    if (livre && gm.level.rotas?.perto(p.x) && p.st !== 'caught' && p.st !== 'fall') z = Math.min(z, .74); // bifurcação à vista: os dois caminhos precisam caber
     if (!livre) { z = 1 - .12 * fl; foco = .33; }
     if (this.novo) { this.novo = false; this.zoom = z; this.focus = foco; }
     if (gm.kick) { this.vz += gm.kick; gm.kick = 0; } if (gm.impX || gm.impY) { this.vix += gm.impX; this.viy += gm.impY; gm.impX = gm.impY = 0; }

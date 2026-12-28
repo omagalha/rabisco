@@ -1,11 +1,18 @@
-// npm run validar   — confere fases, mundos, trechos, catálogo e arquivos; depois joga cada fase para provar que dá para terminar
-import { existsSync } from 'node:fs'; import { join } from 'node:path'; import { carrega, raiz } from './carrega.mjs';
-const M = await carrega(), TESTES = [...M.EXPERIMENTOS, ...M.LAB2], campanha = await M.todasAsFases(), LAB = { id: 'laboratorio', nome: 'Laboratório', ordem: 0, tema: 'escolar', desbloqueio: [], lista: TESTES.map(f => f.id) }, fases = [...campanha, ...M.EXPERIMENTOS], L = [...M.validaCatalogo(), ...M.validaTrechos(), ...M.valida(campanha, M.MUNDOS), ...M.valida(TESTES, [LAB])];
+// npm run validar   — (a parte jogada roda em vários processos, um pedaço das fases em cada)
+// confere fases, mundos, trechos, catálogo e arquivos; depois joga cada fase para provar que dá para terminar
+import { existsSync } from 'node:fs'; import { join } from 'node:path'; import { fork } from 'node:child_process'; import { availableParallelism } from 'node:os'; import { carrega, raiz } from './carrega.mjs';
+const M = await carrega(), TESTES = [...M.EXPERIMENTOS, ...M.LAB2], campanha = await M.todasAsFases(), LAB = { id: 'laboratorio', nome: 'Laboratório', ordem: 0, tema: 'escolar', desbloqueio: [], lista: TESTES.map(f => f.id) }, fases = [...campanha, ...M.EXPERIMENTOS], L = [...M.validaCatalogo(), ...M.validaTrechos(), ...M.valida(campanha, M.MUNDOS), ...M.valida(TESTES, [LAB]), ...M.validaAlem().map(texto => ({ nivel: 'erro', onde: 'alem', texto }))];
+// Além do Caminho: cada combinação de caminhos é conferida e jogada como uma fase comum, e as regras da bifurcação à parte
+const rotas = M.ABERTAS.alem.flatMap(f => M.combinacoes(f.percurso).map(r => ({ ...f, id: `${f.id}-${r.join('-')}`, percurso: M.linear(f.percurso, r), fragmentos: undefined, placas: undefined }))); rotas.forEach((f, i) => { f.ordem = i + 1; });
+L.push(...M.valida(rotas, [{ id: 'alem', nome: 'Além do Caminho', ordem: 0, tema: 'escolar', desbloqueio: [], lista: rotas.map(f => f.id) }]), ...M.ABERTAS.alem.flatMap(f => M.validaRotas(f.percurso).map(texto => ({ nivel: 'erro', onde: f.id, texto })))); fases.push(...rotas);
 for (const [id, t] of Object.entries(M.TEMAS)) if (!existsSync(join(raiz, 'src/kit', t.arte))) L.push({ nivel: 'erro', onde: `tema ${id}`, texto: `arquivo ausente: src/kit/${t.arte}` });
 const ROBO = { nome: 'robô', ruido: 0, vies: 0, esquece: 0, troca: 0, susto: 1, reacao: .3 };
-if (!L.some(p => p.nivel === 'erro')) for (const f of fases) {
+const PARTE = process.env.PARTE?.split('/').map(Number), PARTES = Math.max(1, Math.min(6, availableParallelism())), estrutura = L.length;
+if (!PARTE && PARTES > 1 && !L.some(p => p.nivel === 'erro')) { const R = await Promise.all(Array.from({ length: PARTES }, (_, i) => new Promise((bom, mau) => { let l = null; const q = fork(import.meta.filename, { env: { ...process.env, PARTE: `${i}/${PARTES}` } }); q.on('message', m => { l = m; }); q.on('exit', c => l ? bom(l) : mau(new Error(`parte ${i} parou sem responder (${c})`))); }))); L.push(...R.flat()); }
+else if (!L.some(p => p.nivel === 'erro')) for (const f of fases.filter((_, i) => !PARTE || i % PARTE[1] === PARTE[0])) {
   const pista = M.pista(f), r = M.jogar(M.Game, ROBO, 1, pista); if (r.fim !== 'win' || r.erros) L.push({ nivel: 'erro', onde: f.id, texto: `jogando no tempo certo, terminou em "${r.fim}" com ${r.erros} erro(s), no obstáculo #${r.onde}` });
   const n = new M.Game(false, false, pista).level.obs.length; for (const e of [0, 2, 4]) for (let i = 0; i < n; i++) { const j = M.janela(M.Game, i, e, undefined, pista); if (j.passa < 150) L.push({ nivel: 'aviso', onde: f.id, texto: `#${i} ${j.tipo}: só ${j.passa} ms para passar no estágio ${e} do Flow` }); if (!j.perfeito) L.push({ nivel: 'erro', onde: f.id, texto: `#${i} ${j.tipo}: PERFEITO impossível no estágio ${e} do Flow` }); }
 }
+if (PARTE) { await new Promise(f => process.send(L.slice(estrutura), f)); process.exit(0); }
 for (const p of L) console.log(`${p.nivel === 'erro' ? 'ERRO ' : 'aviso'}  ${p.onde}: ${p.texto}`);
-const e = L.filter(p => p.nivel === 'erro').length; console.log(`${campanha.length} fase(s), ${TESTES.length} teste(s), ${M.MUNDOS.length} mundo(s), ${Object.keys(M.TRECHOS).length} trechos: ${e} erro(s), ${L.length - e} aviso(s)`); process.exit(e ? 1 : 0);
+const e = L.filter(p => p.nivel === 'erro').length; console.log(`${campanha.length} fase(s), ${M.ABERTAS.alem.length} percurso(s) com ${rotas.length} rotas, ${TESTES.length} teste(s), ${M.MUNDOS.length} mundo(s), ${Object.keys(M.TRECHOS).length} trechos: ${e} erro(s), ${L.length - e} aviso(s)`); process.exit(e ? 1 : 0);

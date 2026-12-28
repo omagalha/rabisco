@@ -68,6 +68,9 @@ Lida da esquerda para a direita, separada por espaços. 60 unidades = 1 metro; a
 
 Dois buracos com menos de 260 entre eles formam uma plataforma curta. Uma parede deixa o chão mais alto até a próxima queda. O jogo é sempre um caminho só, então obstáculos não se sobrepõem.
 
+### Bifurcações (só em Além do Caminho)
+`{ cima: … | baixo: … | secreto(grampo,2): … }`. Os caminhos têm o mesmo comprimento e terminam na mesma altura. Antes da chave, 860 de chão livre; cada caminho começa com 560 e termina com 300 livres. `secreto` pede a manobra e a nota mínima (1 BOM, 2 ÓTIMO, 3 PERFEITO), que precisa existir no trecho anterior. Sem bifurcação dentro de bifurcação. `placas` traz o texto de cada caminho, e `fragmentos` a posição de cada um (`metro`, `altura`, e a bifurcação e o ramo onde está). Detalhes em [etapa-31-alem-do-caminho.md](etapa-31-alem-do-caminho.md).
+
 ### Opcionais
 - `bilhetes`: `[[metro, 'texto']]`, anotações soltas na página. O validador avisa se ficarem atrás de uma régua ou parede.
 - `final: true`: última fase do mundo. A folha acaba depois da chegada, ele salta para fora e o caderno fecha.
@@ -135,6 +138,7 @@ Fases desbloqueadas são calculadas por `aberta()`, nunca salvas. `v` muda quand
 | Comando | O que faz |
 |---|---|
 | `npm run validar` | dados, arquivos e uma partida automática por fase. Sai com erro se algo estiver errado |
+| `npm run rotas [n] [percurso]` | caminhos de Além do Caminho lado a lado, por perfil |
 | `npm test` | contrato, validador, salvamento, atos, modos e a referência da Fase 1 |
 | `npm test -- grava` | aceita um equilíbrio novo como referência. Só quando a mudança for de propósito |
 | `npm run balanco [n] [perfil] [fase ou @trecho]` | dificuldade por perfil |

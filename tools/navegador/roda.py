@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Testes no navegador (Chromium, sem tela). Uso, na raiz do projeto:
-  python3 tools/navegador/roda.py                 roda todos, menos conta e desempenho (uns 10 a 15 minutos)
+  python3 tools/navegador/roda.py                 roda todos, menos conta e desempenho (uns 5 a 10 minutos)
   python3 tools/navegador/roda.py sem_fim_2 replays   só esses
   python3 tools/navegador/roda.py conta conta_telas conta_nuvem conta_nuvem_telas conta_sozinho conta_falhas conta_trocas conta_aparelhos conta_resgate conta_fatos conta_comunidade conta_salas   precisa de Docker e de `npx supabase start` antes
 Antes, uma vez: pip install -r tools/navegador/requisitos.txt && python3 -m playwright install chromium
@@ -9,9 +9,9 @@ Compara com versões antigas do jogo: baixa do git e compila em .versoes/ (fora 
 import os, re, subprocess, sys, tarfile, io, time
 from concurrent.futures import ThreadPoolExecutor
 AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(os.path.dirname(AQUI)); V = os.path.join(RAIZ, '.versoes'); SAIDA = os.path.join(V, 'saida')
-ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724'), 4327: ('0.27.1', 'a48ba75')}
-USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301], conta_nuvem=[4327], papel_rasgado=[4327])
-TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'papel_rasgado', 'sons_da_viagem', 'virada', 'estabilidade', 'conta', 'conta_telas', 'conta_nuvem', 'conta_nuvem_telas', 'conta_sozinho', 'conta_falhas', 'conta_trocas', 'conta_aparelhos', 'conta_resgate', 'conta_fatos', 'conta_comunidade', 'conta_peso', 'conta_salas', 'desempenho']
+ANTIGAS = {4198: ('0.20.0', '6c6e11d'), 4197: ('0.23.1', '1450432'), 4196: ('0.24.0', 'e5b0eb7'), 4194: ('0.25.2', 'ab4f056'), 4300: ('0.26.1', 'ac70c53'), 4301: ('0.27.0', 'c5e5724'), 4327: ('0.27.1', 'a48ba75'), 4302: ('0.30.0', '50a68af')}
+USA = dict(historia=[4197], replays=[4196], cadernos_6_e_7=[4194], sem_fim_2=[4300], papelaria=[4198], desempenho=[4301], conta_nuvem=[4327], papel_rasgado=[4327], alem_volta=[4302])
+TODOS = ['historia', 'replays', 'desafio_por_link', 'papelaria', 'laboratorio', 'paredes', 'cadernos_6_e_7', 'estante_no_celular', 'sons_manobras', 'sons_download', 'sem_fim_2', 'papel_rasgado', 'sons_da_viagem', 'virada', 'estabilidade', 'alem', 'alem_volta', 'conta', 'conta_telas', 'conta_nuvem', 'conta_nuvem_telas', 'conta_sozinho', 'conta_falhas', 'conta_trocas', 'conta_aparelhos', 'conta_resgate', 'conta_fatos', 'conta_comunidade', 'conta_peso', 'conta_salas', 'desempenho']
 quais = sys.argv[1:] or TODOS[:-14] # conta e desempenho, só pedindo pelo nome
 for q in quais:
     if q not in TODOS: sys.exit(f'não conheço "{q}". Existem: {", ".join(TODOS)}')
@@ -53,8 +53,11 @@ try:
         if not bem: ruins.append(q)
     juntos = [q for q in quais if q.startswith('conta')] # estes passam o tempo esperando o servidor: rodam ao mesmo tempo, cada um com as suas contas
     with ThreadPoolExecutor(4) as T: list(T.map(roda, juntos))
+    # os que só andam o jogo passo a passo rodam três de cada vez; os que medem tempo de verdade, som ou ritmo, um por vez, depois. FILA=1 põe todos em fila
+    lado = [q for q in quais if q not in juntos and not q.startswith('sons') and q not in ('desempenho', 'estabilidade', 'virada')] if not os.environ.get('FILA') else []
+    with ThreadPoolExecutor(3) as T: list(T.map(roda, lado))
     for q in quais:
-        if q not in juntos: roda(q)
+        if q not in juntos and q not in lado: roda(q)
 finally:
     for s in S: s.terminate()
 print('Tudo certo' if not ruins else f'Com problema: {", ".join(ruins)}'); sys.exit(bool(ruins))

@@ -151,6 +151,10 @@ export const sfx = {
   // Feitos por código: respiração antes do bote, a pancada no papel, a fuga e o coração
   arma: () => { chiado(500, 2600, .5, .12); grave(70, 96, .5, .3); },
   pancada: (f: number) => { grave(150, 38, .26, .3 + .6 * f); chiado(1600, 500, .16, .1 + .3 * f); },
+  // Caminhos alternativos: o lápis passando a tinta no caminho escolhido, um fragmento achado e um caminho que se abre. Por código, como os outros à espera de arquivo
+  escolheu: () => { chiado(1500, 3600, .16, .22); grave(330, 392, .12, .09, .05); },
+  fragmento: () => { chiado(2600, 5200, .12, .16); for (const [i, f] of [659, 784, 988].entries()) grave(f, f * 1.003, .16, .09, i * .07); },
+  segredo: () => { chiado(700, 2400, .5, .2); for (const [i, f] of [392, 370, 494].entries()) grave(f, f, .3, .07, i * .13); },
   escapou: () => { chiado(900, 5200, .22, .34); if (!ac || !pronto() || !vol.efeitos) return; const t = ac.currentTime; [0, 5, 12].forEach((n, i) => { const o = ac!.createOscillator(), g = ac!.createGain(), h = t + .2 + i * .06; o.type = 'triangle'; o.frequency.value = 523 * 2 ** (n / 12); g.gain.setValueAtTime(0, h); g.gain.linearRampToValueAtTime(.16, h + .01); g.gain.exponentialRampToValueAtTime(.001, h + .5); o.connect(g).connect(bus); o.start(h); o.stop(h + .55); o.onended = () => g.disconnect(); }); },
   coracao: (f: number) => { grave(78, 44, .13, .5 * f); grave(66, 40, .12, .34 * f, .15); },
   // Supercorrida. e = esforço, de 0 a 1: os impulsos sobem de tom conforme ele acelera

@@ -71,7 +71,7 @@ export class Vitrine {
   }
   private carta(s: Save | null, i: Item) {
     const meu = eDele(s, i), usa = podeUsar(s, i), f = i.forma, base: Skin & { foco?: string } = i.classe === 'personagem' ? veste(PADRAO, i) : { ...veste(PADRAO, i), foco: i.classe === 'acessorio' ? i.lugar : i.classe === 'lenco' ? '' : `${i.classe}:${i.id}` };
-    const preco = meu ? '<span class="etq seu">seu</span>' : f.por === 'grafite' ? `<span class="etq">${pedra()}${pontos(f.preco)}</span>` : `<span class="etq exc">${f.por === 'nivel' ? `Nível ${f.nivel}` : f.por === 'conquista' ? 'Conquista' : f.por === 'evento' ? 'Evento' : ''}</span>`;
+    const preco = meu ? '<span class="etq seu">seu</span>' : f.por === 'grafite' ? `<span class="etq">${pedra()}${pontos(f.preco)}</span>` : `<span class="etq exc">${f.por === 'nivel' ? `Nível ${f.nivel}` : f.por === 'conquista' ? 'Conquista' : f.por === 'evento' ? 'Evento' : f.por === 'fragmentos' ? 'Fragmentos' : ''}</span>`;
     return `<button class="item ${i.raridade} ${usa ? '' : 'preso'}" data-a="vitrine-pega:${i.id}" data-i="${i.id}" aria-label="${i.nome}, ${NOME[i.raridade].toLowerCase()}, ${meu ? 'seu' : f.por === 'grafite' ? `${f.preco} de Grafite` : 'exclusivo'}"><canvas data-mini="${JSON.stringify(base).replace(/"/g, '&quot;')}" width="152" height="150"></canvas><span class="n">${i.nome}</span>${preco}<i class="marcas-i"></i></button>`;
   }
   private colecoes(s: Save | null) { return `<div class="livros">${COLECOES.map(c => { const l = daColecao(c.id), n = l.filter(i => eDele(s, i)).length; return `<button class="lombada" style="--c:${c.cor}" data-a="vitrine-col:${c.id}"><b>${c.nome}</b><small>${c.frase}</small><span class="barra"><i style="--v:${n / l.length}"></i></span><em>${n === l.length ? 'completa' : `${n} de ${l.length}`}</em></button>`; }).join('')}</div>`; }
@@ -95,8 +95,9 @@ export class Vitrine {
     return `<button class="favo" data-a="vitrine-fav:${i.id}" aria-pressed="${!!fav}" aria-label="${fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${estrela(!!fav, 901)}</button><p class="cond">${cond}</p>${usa && !meu && f.por === 'grafite' ? `<button data-a="vitrine-comprar:${i.id}" ${falta ? 'disabled' : ''}>Comprar</button>` : ''}${agir}`;
   }
   private como(i: Item, s: Save | null): string {
-    const f = i.forma, q = s ? situacao(s) : { nivel: 1, conquistas: {}, eventos: {} as Record<string, number> }; if (f.por === 'nivel') return `Chegue ao nível ${f.nivel}.${q.nivel < f.nivel ? ` Você está no ${q.nivel}.` : ''}`; if (f.por === 'conquista') { const c = conquista(f.id); return c ? `“${c.nome}”: ${c.descricao}` : ''; }
+    const f = i.forma, q = s ? situacao(s) : { nivel: 1, conquistas: {}, eventos: {} as Record<string, number>, fragmentos: 0 }; if (f.por === 'nivel') return `Chegue ao nível ${f.nivel}.${q.nivel < f.nivel ? ` Você está no ${q.nivel}.` : ''}`; if (f.por === 'conquista') { const c = conquista(f.id); return c ? `“${c.nome}”: ${c.descricao}` : ''; }
     if (f.por === 'evento') { const e = eventoDe(f.evento), dia = diaDe(agora()); if (!e) return ''; const [a, b] = periodo(e, dia) ?? (([x, y]) => dia > y ? e.quando(partes(dia)[0] + 1) : [x, y] as const)(e.quando(partes(dia)[0])); return `Faça ${f.quantos === 1 ? '1 desafio' : `${f.quantos} desafios`} de ${e.nome}${e.pronto ? `, de ${curta(a)} a ${curta(b)}. Volta todo ano` : '. O evento ainda está sendo desenhado'}.${q.eventos[f.evento] ? ` Feitos: ${q.eventos[f.evento]}.` : ''}`; }
+    if (f.por === 'fragmentos') return `Ache ${f.quantos} fragmentos em Além do Caminho.${q.fragmentos ? ` Achados: ${q.fragmentos}.` : ''}`;
     return '';
   }
 }

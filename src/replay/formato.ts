@@ -10,7 +10,7 @@ export type ModoGravado = 'campanha' | 'infinito' | 'dia';
 export interface Resumo { fim: 'win' | 'caught' | 'fell' | 'parou'; pontos: number; tempo: number; precisao: number | null; notas: number[]; erros: number; combo: number; metros: number; pct: number }
 export interface Meta {
   id: string; quando: number; modo: ModoGravado; pista: string; fisica: number;   // pista = impressão digital do percurso (identidade.ts)
-  fase?: string; dia?: string; extra?: string; semente?: string; aula: boolean; repete?: string; // repete = o id da corrida cuja pista foi repetida
+  fase?: string; dia?: string; extra?: string; semente?: string; aula: boolean; repete?: string; rota?: string; // rota = os caminhos escolhidos, em ordem (cima.baixo), nas pistas com bifurcação. Os gestos já dizem isso: serve para conferir e para mostrar. repete = o id da corrida cuja pista foi repetida
   passos: number; skin: Skin; r: Resumo;
 }
 export interface Trilha { x: Float64Array; y: Float64Array; st: Uint8Array; pontos: Float64Array } // o ponto i é o de depois de i × AMOSTRA passos
@@ -51,6 +51,6 @@ export function confere(m: unknown): Meta {
   const r = (o.r && typeof o.r === 'object' ? o.r : invalida('estrutura', 'resultado')) as Record<string, unknown>, modo = o.modo as ModoGravado, fim = r.fim as Resumo['fim']; if (!['campanha', 'infinito', 'dia'].includes(modo) || !['win', 'caught', 'fell', 'parou'].includes(fim)) invalida('estrutura', 'modo'); if (!Array.isArray(r.notas) || r.notas.length !== 4) invalida('estrutura', 'notas');
   const sk = (o.skin && typeof o.skin === 'object' ? o.skin : {}) as Record<string, unknown>, skin: Record<string, string> = {}; for (const [k, v] of Object.entries(sk)) if (/^[a-zA-Z]{1,16}$/.test(k) && Object.keys(skin).length < 16) skin[k] = txt(v); if (!skin.acc || !skin.cor || !skin.traco) invalida('estrutura', 'aparência');
   const id = txt(o.id); if (!id) invalida('estrutura', 'sem id'); if (modo === 'campanha' && !o.fase || modo === 'dia' && !o.dia || modo === 'infinito' && !o.semente) invalida('estrutura', 'sem pista');
-  return { id, quando: num(o.quando, 0, 1e14), modo, pista: txt(o.pista), fisica: num(o.fisica, 1, 1e6), ...talvez('fase'), ...talvez('dia'), ...talvez('extra'), ...talvez('semente'), ...talvez('repete'), aula: o.aula === true, passos: num(o.passos, 1, LIMITE.passos), skin: skin as unknown as Skin,
+  return { id, quando: num(o.quando, 0, 1e14), modo, pista: txt(o.pista), fisica: num(o.fisica, 1, 1e6), ...talvez('fase'), ...talvez('dia'), ...talvez('extra'), ...talvez('semente'), ...talvez('repete'), ...talvez('rota'), aula: o.aula === true, passos: num(o.passos, 1, LIMITE.passos), skin: skin as unknown as Skin,
     r: { fim, pontos: num(r.pontos), tempo: num(r.tempo, 0, 1e5), precisao: r.precisao === null ? null : num(r.precisao, 0, 100), notas: (r.notas as unknown[]).map(v => num(v)), erros: num(r.erros), combo: num(r.combo), metros: num(r.metros), pct: num(r.pct, 0, 100) } };
 }

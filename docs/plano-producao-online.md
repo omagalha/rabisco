@@ -189,6 +189,8 @@ As colunas do meio são do caso provável. Fora da conta: Apple (US$ 99 por ano)
 As páginas de preço não abrem neste ambiente. **Conferir cada uma antes de pagar.**
 
 ## Decisões do Thales
+**Respondido em 27/12/2026:** responsável é pessoa física durante os testes, avaliando empresa antes do lançamento comercial; nenhuma despesa nova agora, e US$ 50 por mês é só o teto futuro; a v0.31.0 é caminhos alternativos e fragmentos; Android e iPhone vão numa branch separada, quando ele estiver no computador; a interação social começa sem chat aberto, com salas privadas, e as exigências legais são avaliadas antes do lançamento público. **Em aberto:** itens 2, 4 e 5.
+
 1. **Responsável:** pessoa física ou empresa? Vale para a política, as lojas e o Google (conta de empresa não precisa dos 12 testadores).
 2. **Idade mínima** para ter conta. Decidir com o advogado.
 3. **Teto de gasto mensal.** Sugiro US$ 50 no começo.
